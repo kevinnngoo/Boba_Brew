@@ -97,6 +97,18 @@ T.describe("Config integrity", function()
 			seen[key] = r.id
 		end
 	end)
+	T.it("themes: valid hex colors for every role, one free default", function()
+		local Themes = deps.Themes
+		local free = 0
+		for _, t in Themes.List do
+			for _, role in { "wall", "floor", "trim", "roof", "awning" } do
+				assert(string.match(t.colors[role], "^#%x%x%x%x%x%x$"), t.id .. "." .. role)
+			end
+			if t.colors.accent then assert(string.match(t.colors.accent, "^#%x%x%x%x%x%x$"), t.id .. ".accent") end
+			if t.cost == 0 then free += 1 end
+		end
+		T.eq(free, 1); T.truthy(Themes.ById[Themes.Default])
+	end)
 	T.it("starter recipes are free and level 1", function()
 		for _, id in deps.Recipes.StarterIds do
 			local r = deps.Recipes.ById[id]

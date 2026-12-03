@@ -41,6 +41,7 @@ Needs Rust/cargo once to build the tiny Luau runner in `tools/luau-runner` (uses
 | Add an ingredient | `src/shared/Config/Ingredients.luau` |
 | Tune the economy | `src/shared/Config/Economy.luau`, then run the sim — see [docs/ECONOMY_BALANCE.md](docs/ECONOMY_BALANCE.md) |
 | Add a customer personality | `src/shared/Config/Customers.luau` |
+| Add a shop theme | `src/shared/Config/Themes.luau` (tests check every colour) |
 | Add a shop upgrade / cosmetic | `Economy.Upgrades` + a prebuilt model in `WorldService.buildShop` cosmetics |
 | Add audio | Fill asset IDs in `src/shared/Config/Audio.luau` — see [docs/ASSET_REGISTRY.md](docs/ASSET_REGISTRY.md) |
 | Monetization | Off by flag; see [docs/MONETIZATION.md](docs/MONETIZATION.md) |

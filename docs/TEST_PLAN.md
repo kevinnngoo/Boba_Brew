@@ -6,15 +6,19 @@ Legend — **Automated** (runs code), **Static** (compile/syntax only), **Simula
 ## A. Automated / static / simulated — run `./scripts/test.sh`
 | Check | Type | Result (2026-12-03) |
 |---|---|---|
-| All 42 .luau files compile (Luau VM via mlua) | Static | ✅ 0 errors |
-| Unit tests: drink rules, scoring, recipe match, orders, serve, duplicate-serve prevention, remakes, discovery, purchases, levels, rewards, data migration/sanitize/locks/receipts, rate limiter, config integrity, guide | Automated | ✅ 43/43 |
+| All 46 .luau files compile (Luau VM via mlua) | Static | ✅ 0 errors |
+| Unit tests: drink rules, scoring, recipe match, orders, serve, duplicate-serve prevention, remakes, discovery, purchases, themes, shop expansion, levels, rewards, data migration/sanitize/locks/receipts, rate limiter, config & theme-colour integrity, guide | Automated | ✅ 46/46 |
 | Mutation check: removing the "consume drink before evaluate" line makes 2 tests fail | Automated | ✅ caught |
-| Smoke: CupBuilder for all recipes; world build (6 shops, all stations/prompts); plot claim/release + distance ownership; all 9 NPCs; HUD/panel/menus init; every station × 7 drink states; all menus | Simulated | ✅ 11/11 |
+| Smoke: CupBuilder for all recipes; world build (6 shops, all stations/prompts); plot claim/release + distance ownership; all 9 NPCs; HUD/panel/menus init; every station × 7 drink states; all menus incl. Decorate; themes + Tier 2 patio on/off | Simulated | ✅ 12/12 |
+| Roblox API validation inside the mock: every property read/write, method call and Enum item checked against the real API dump (~127k checks per run); unknown or read-only members fail | Simulated | ✅ 0 violations |
+| Server end-to-end: real services + remotes with virtual time — join/claim, tutorial order, acting in another shop → too_far, bad arguments, full drink with minimum minigame times, serve pays once, spam-serve pays nothing, next customer arrives, shop purchase validation, theme + expansion → 2-customer line, patience leave with no penalty, settings/tutorial remotes, rate limit, leave frees plot | Simulated | ✅ 12/12 (found & fixed the "every order is a tutorial order" bug) |
+| HUD layout: 9 device sizes (iPhone SE … 1920×1080) × HUD/station-open × 2 worst-case orders; asserts no overlaps between HUD elements, nothing under chat/thumbstick/jump zones, nothing off-screen | Simulated (estimated text heights) | ✅ 396 checks, 0 problems (found & fixed 13 overlaps on phones/small windows) |
+| Mutation check: disabling the order-card line budget makes the layout test fail (25 problems) | Simulated | ✅ caught |
 | Mutation check: invalid palette color in Menus is caught by smoke test | Simulated | ✅ caught |
 | Economy simulation | Simulated | Ran — see ECONOMY_BALANCE.md (targets partly missed, documented) |
 | Type checking (luau-analyze strict) | Static | ❌ Not run — tool unavailable in this environment |
 
-The mock does **not** validate Roblox property names, rendering, physics, replication, DataStores or input.
+The mock validates API names/types but **not** rendering, physics, replication, DataStores, real text metrics or input.
 
 ## B. Studio playtests — NOT YET RUN (owner to run; record results here)
 | # | Scenario | Expected | Result |
@@ -37,3 +41,7 @@ The mock does **not** validate Roblox property names, rendering, physics, replic
 | B16 | Shutdown during play | BindToClose saves | ☐ |
 | B17 | Output window | No errors/warnings beyond documented ones | ☐ |
 | B18 | MicroProfiler on mobile emulation | Stable frame rate with 6 shops + 6 NPCs | ☐ |
+| B19 | Buy Tier 2 (give coins via command bar) | Patio appears, 2 customers queue, served ones sit on the patio | ☐ |
+| B20 | Decorate: buy & switch themes | Shop recolours, persists after rejoin; other players see it | ☐ |
+| B21 | Real phone: open a station | Thumbstick/jump hide, come back on ✕; nothing overlaps | ☐ |
+| B22 | Desktop small window with chat open + station | Panel sits below/beside chat | ☐ |

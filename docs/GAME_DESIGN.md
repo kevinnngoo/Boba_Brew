@@ -27,10 +27,15 @@ Design choices:
   reduced-motion setting, separate music/SFX volume.
 
 ## Progression (implemented)
-Level from XP (10 levels). Levels unlock ingredients and make recipes learnable (coins). Upgrades
+Level from XP (15 levels). Levels unlock ingredients and make recipes learnable (coins). Upgrades
 are coin sinks that change play (tip jar, patience, wider minigame zones) or the look of your shop
-(fairy lights, flower boxes). No rebirth. Shop tiers (expansions) are Phase 2.
+(fairy lights, flower boxes). No rebirth.
+**Tier 2 expansion** (550 coins, Lv 3) adds a patio with 2 tables and lets 2 customers queue — the
+first big savings goal, pinned at the top of Upgrades. **Decorate** offers 8 colour themes
+(Classic free, others 250–550 coins, Lv 2–6): buy once, switch freely, cosmetic only.
+Customers form a line; only the front customer's patience counts down, and a customer who runs
+out of patience simply leaves (no penalty).
 
 ## Out of scope for Phase 1 (by design)
-Garden, rush hour, festivals, shop expansion tiers, furniture placement, gifting/trading, arcade.
+Garden, rush hour, festivals, Tier 3+, furniture placement, gifting/trading, arcade.
 District storefronts in the village are labelled "Opening soon!".

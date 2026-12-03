@@ -13,6 +13,10 @@ echo "== Unit tests"
 "$RUNNER" tests/run_all.luau
 echo "== Headless smoke tests (Roblox API mock)"
 "$RUNNER" tests/smoke/run_smoke.luau
+echo "== Server end-to-end (real services, mocked Roblox, virtual time)"
+"$RUNNER" tests/smoke/run_server_e2e.luau
+echo "== HUD layout across device sizes"
+"$RUNNER" tests/smoke/run_layout.luau | grep -v '^      '
 echo "== Economy simulation"
 "$RUNNER" tools/economy_sim.luau > docs/economy_sim_output.txt
 tail -n 30 docs/economy_sim_output.txt

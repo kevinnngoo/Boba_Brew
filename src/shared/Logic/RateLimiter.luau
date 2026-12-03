@@ -7,7 +7,9 @@ export type RateLimiter = typeof(setmetatable({} :: { capacity: number, refill: 
 
 -- capacity = burst size; perSecond = sustained rate.
 function RateLimiter.new(capacity: number, perSecond: number, clock: (() -> number)?): RateLimiter
-	return setmetatable({ capacity = capacity, refill = perSecond, clock = clock or os.clock, buckets = {} }, RateLimiter)
+	return setmetatable({ capacity = capacity, refill = perSecond, clock = clock or function()
+		return os.clock()
+	end, buckets = {} }, RateLimiter)
 end
 
 function RateLimiter.allow(self: RateLimiter, key: any): boolean

@@ -19,13 +19,16 @@ function Store.onFx(fn: (string, any) -> ())
 	table.insert(fxListeners, fn)
 end
 
+local function apply(state: any)
+	Store.state = state
+	for _, fn in listeners do
+		task.spawn(fn, state)
+	end
+end
+Store._apply = apply -- used by headless layout tests
+
 function Store.init()
-	Net.event(Net.Events.State).OnClientEvent:Connect(function(state)
-		Store.state = state
-		for _, fn in listeners do
-			task.spawn(fn, state)
-		end
-	end)
+	Net.event(Net.Events.State).OnClientEvent:Connect(apply)
 	Net.event(Net.Events.Fx).OnClientEvent:Connect(function(kind, payload)
 		for _, fn in fxListeners do
 			task.spawn(fn, kind, payload)

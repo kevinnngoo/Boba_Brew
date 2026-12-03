@@ -102,6 +102,33 @@ T.describe("ShopSession", function()
 		T.truthy(s:learnRecipe("matcha_latte")); T.eq(data.coins, 5000 - deps.Recipes.ById.matcha_latte.unlockCost)
 		T.truthy(table.find(s:availableRecipes(), "matcha_latte"))
 	end)
+	T.it("themes: buy once, then equip for free; level/coin gated", function()
+		local data = DataSchema.migrate(nil)
+		local s = ShopSession.new(deps, data)
+		T.eq(data.cosmetics.equipped.theme, "classic")
+		T.eq(select(2, s:theme("strawberry_cafe")), "level")
+		data.xp = 60
+		T.eq(select(2, s:theme("strawberry_cafe")), "coins")
+		data.coins = 300
+		local ok, _, how = s:theme("strawberry_cafe")
+		T.truthy(ok); T.eq(how, "bought"); T.eq(data.coins, 50); T.eq(data.cosmetics.equipped.theme, "strawberry_cafe")
+		local _, _, how2 = s:theme("classic")
+		T.eq(how2, "equipped"); T.eq(data.coins, 50)
+		local _, _, how3 = s:theme("strawberry_cafe")
+		T.eq(how3, "equipped"); T.eq(data.coins, 50, "re-equipping is free")
+		T.eq(select(2, s:theme("nope")), "unknown")
+	end)
+	T.it("shop expansion: tier 2 doubles the queue, cannot exceed max tier", function()
+		local data = DataSchema.migrate(nil)
+		local s = ShopSession.new(deps, data)
+		T.eq(s:queueSize(), 1)
+		data.coins = 5000
+		T.eq(select(2, s:expand()), "level")
+		data.xp = 360 -- level 4
+		T.truthy(s:expand()); T.eq(data.shopTier, 2); T.eq(s:queueSize(), 2)
+		T.eq(data.coins, 5000 - deps.Economy.ShopTiers[2].cost)
+		T.eq(select(2, s:expand()), "max")
+	end)
 end)
 
 return T

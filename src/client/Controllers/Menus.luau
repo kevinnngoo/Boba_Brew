@@ -4,6 +4,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Ingredients = require(Shared.Config.Ingredients)
 local Recipes = require(Shared.Config.Recipes)
 local Economy = require(Shared.Config.Economy)
+local Themes = require(Shared.Config.Themes)
 
 local Theme = require(script.Parent.Theme)
 local Store = require(script.Parent.Store)
@@ -18,7 +19,13 @@ local body: ScrollingFrame
 local currentMenu: string? = nil
 local toastFn: (string, string?) -> () = function() end
 
-local SHOP_ERRORS = { coins = "Not enough coins yet. Serve a few more drinks!", level = "Reach a higher shop level first!", owned = "You already have this!" }
+local SHOP_ERRORS = { coins = "Not enough coins yet. Serve a few more drinks!", level = "Reach a higher shop level first!", owned = "You already have this!", max = "Your shop is fully expanded!" }
+local BUY_TOASTS = {
+	recipe = "📖 New recipe learned! Customers can order it now.",
+	upgrade = "🛠 Upgrade bought!",
+	theme = "🎨 Your shop has a fresh new look!",
+	expand = "🏡 Shop expanded! A second customer can wait in line, and your patio is open.",
+}
 
 local function clear()
 	for _, c in body:GetChildren() do
@@ -46,7 +53,7 @@ local function buy(kind: string, id: string)
 	local ok, err = Store.shop(kind, id)
 	if ok then
 		AudioController.play("upgrade")
-		toastFn(if kind == "recipe" then "📖 New recipe learned! Customers can order it now." else "🛠 Upgrade bought!", "Matcha")
+		toastFn(BUY_TOASTS[kind] or "Done!", "Matcha")
 	else
 		AudioController.play("gentle_oops")
 		toastFn(SHOP_ERRORS[err or ""] or "Couldn't buy that right now.", "Strawberry")
@@ -118,6 +125,50 @@ end
 
 local function renderUpgrades(state: any)
 	titleLabel.Text = "🛠 Shop Upgrades"
+	-- Shop expansion: the big savings goal.
+	local nextTier = Economy.ShopTiers[(state.shopTier or 1) + 1]
+	do
+		local c = card(110, 0)
+		c.BackgroundColor3 = Theme.C("Taro")
+		Theme.label("🏡", 44, Theme.Heading, Theme.C("Ink"), { Size = UDim2.fromOffset(70, 90), Position = UDim2.fromOffset(10, 8), TextXAlignment = Enum.TextXAlignment.Center }).Parent = c
+		local info = Instance.new("Frame")
+		info.BackgroundTransparency = 1
+		info.Position = UDim2.fromOffset(90, 10)
+		info.Size = UDim2.new(1, -280, 1, -20)
+		Theme.list(info, false, 2).VerticalAlignment = Enum.VerticalAlignment.Top
+		info.Parent = c
+		local current = Economy.ShopTiers[state.shopTier or 1]
+		if nextTier then
+			Theme.label("Expand: " .. nextTier.name, 22, Theme.Heading, Theme.C("Ink")).Parent = info
+			Theme.label(nextTier.description, 15, Theme.Body, Theme.C("Ink"), { Size = UDim2.new(1, 0, 0, 40) }).Parent = info
+		else
+			Theme.label(current.name, 22, Theme.Heading, Theme.C("Ink")).Parent = info
+			Theme.label("Fully expanded for now. More tiers are coming in future updates!", 15, Theme.Body, Theme.C("Ink"), { Size = UDim2.new(1, 0, 0, 40) }).Parent = info
+		end
+		local side = Instance.new("Frame")
+		side.BackgroundTransparency = 1
+		side.AnchorPoint = Vector2.new(1, 0.5)
+		side.Position = UDim2.new(1, -10, 0.5, 0)
+		side.Size = UDim2.fromOffset(170, 90)
+		Theme.list(side, false, 4, Enum.HorizontalAlignment.Center)
+		side.Parent = c
+		if not nextTier then
+			Theme.label("✓ Tier " .. current.tier, 20, Theme.Heading, Theme.C("Ink"), { TextXAlignment = Enum.TextXAlignment.Center }).Parent = side
+		elseif nextTier.unlockLevel > state.level then
+			Theme.label("🔒 Reach Lv " .. nextTier.unlockLevel, 17, Theme.Heading, Theme.C("Ink"), { TextXAlignment = Enum.TextXAlignment.Center }).Parent = side
+			Theme.label("then " .. nextTier.cost .. " 🪙", 15, Theme.Bold, Theme.C("Ink"), { TextXAlignment = Enum.TextXAlignment.Center }).Parent = side
+		else
+			local can = state.coins >= nextTier.cost
+			local b = Theme.button("Expand · " .. nextTier.cost .. " 🪙", if can then "Matcha" else "Stone", function()
+				buy("expand", "next")
+			end, { Size = UDim2.fromOffset(160, 50) })
+			b.TextSize = 17
+			b.Parent = side
+			if not can then
+				Theme.label(string.format("Saving: %d / %d", state.coins, nextTier.cost), 13, Theme.Bold, Theme.C("Ink"), { TextXAlignment = Enum.TextXAlignment.Center }).Parent = side
+			end
+		end
+	end
 	for i, u in Economy.Upgrades do
 		local c = card(96, i)
 		Theme.label(u.icon, 44, Theme.Heading, Theme.C("Ink"), { Size = UDim2.fromOffset(70, 80), Position = UDim2.fromOffset(10, 8), TextXAlignment = Enum.TextXAlignment.Center }).Parent = c
@@ -152,6 +203,67 @@ local function renderUpgrades(state: any)
 	end
 	local note = Theme.label("Bigger shop expansions arrive in a future update. 🏡", 15, Theme.Body, Theme.C("InkSoft"), { LayoutOrder = 999, TextXAlignment = Enum.TextXAlignment.Center })
 	note.Parent = body
+end
+
+local function renderThemes(state: any)
+	titleLabel.Text = "🎨 Decorate: Shop Themes"
+	local roles = { { "wall", "Walls" }, { "floor", "Floor" }, { "trim", "Trim" }, { "roof", "Roof" }, { "accent", "Accent" } }
+	for i, t in Themes.List do
+		local c = card(112, i)
+		local info = Instance.new("Frame")
+		info.BackgroundTransparency = 1
+		info.Position = UDim2.fromOffset(14, 8)
+		info.Size = UDim2.new(1, -200, 1, -16)
+		Theme.list(info, false, 4).VerticalAlignment = Enum.VerticalAlignment.Top
+		info.Parent = c
+		Theme.label(t.name, 22, Theme.Heading, Theme.C("Ink")).Parent = info
+		Theme.label(t.description, 14, Theme.Body, Theme.C("InkSoft")).Parent = info
+		local swatches = Instance.new("Frame")
+		swatches.BackgroundTransparency = 1
+		swatches.Size = UDim2.new(1, 0, 0, 36)
+		Theme.list(swatches, true, 6)
+		swatches.Parent = info
+		for j, role in roles do
+			local hex = (t.colors :: any)[role[1]] or "#F4B8C8"
+			local sw = Instance.new("TextLabel")
+			sw.Size = UDim2.fromOffset(62, 32)
+			sw.BackgroundColor3 = Theme.C(hex)
+			sw.Text = role[2]
+			sw.Font = Theme.Bold
+			sw.TextSize = 11
+			sw.TextColor3 = Theme.C("Ink")
+			sw.LayoutOrder = j
+			Theme.corner(sw, 8)
+			Theme.stroke(sw, Theme.C("BrownSugar"), 1)
+			sw.Parent = swatches
+		end
+		local side = Instance.new("Frame")
+		side.BackgroundTransparency = 1
+		side.AnchorPoint = Vector2.new(1, 0.5)
+		side.Position = UDim2.new(1, -10, 0.5, 0)
+		side.Size = UDim2.fromOffset(170, 90)
+		Theme.list(side, false, 4, Enum.HorizontalAlignment.Center)
+		side.Parent = c
+		local owned = t.cost == 0 or (state.ownedCosmetics and state.ownedCosmetics[t.id])
+		if state.theme == t.id then
+			Theme.label("✓ In use", 20, Theme.Heading, Theme.C("Good"), { TextXAlignment = Enum.TextXAlignment.Center }).Parent = side
+		elseif owned then
+			Theme.button("Use theme", "Cream", function()
+				buy("theme", t.id)
+			end, { Size = UDim2.fromOffset(160, 50) }).Parent = side
+		elseif t.unlockLevel > state.level then
+			Theme.label("🔒 Reach Lv " .. t.unlockLevel, 17, Theme.Heading, Theme.C("InkSoft"), { TextXAlignment = Enum.TextXAlignment.Center }).Parent = side
+			Theme.label("then " .. t.cost .. " 🪙", 15, Theme.Bold, Theme.C("InkSoft"), { TextXAlignment = Enum.TextXAlignment.Center }).Parent = side
+		else
+			local can = state.coins >= t.cost
+			local b = Theme.button("Buy · " .. t.cost .. " 🪙", if can then "Matcha" else "Stone", function()
+				buy("theme", t.id)
+			end, { Size = UDim2.fromOffset(160, 50) })
+			b.TextSize = 17
+			b.Parent = side
+		end
+	end
+	Theme.label("Themes recolor your walls, floor, trim, roof and awning. Buy once, switch anytime for free.", 14, Theme.Body, Theme.C("InkSoft"), { LayoutOrder = 999, TextXAlignment = Enum.TextXAlignment.Center }).Parent = body
 end
 
 local pendingSettings: any = nil
@@ -207,6 +319,8 @@ local function render()
 		renderRecipes(Store.state)
 	elseif currentMenu == "upgrades" then
 		renderUpgrades(Store.state)
+	elseif currentMenu == "themes" then
+		renderThemes(Store.state)
 	elseif currentMenu == "settings" then
 		renderSettings(Store.state)
 	end

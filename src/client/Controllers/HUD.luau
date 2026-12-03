@@ -3,8 +3,10 @@
 -- toasts, the serve-result card, and the tutorial coach (teaches through play, skippable).
 -- Layout avoids the Roblox top bar (CoreUISafeInsets), chat (top-left) and the mobile
 -- thumbstick (bottom-left) / jump button (bottom-right).
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Ingredients = require(Shared.Config.Ingredients)
@@ -18,6 +20,7 @@ local AudioController = require(script.Parent.AudioController)
 local HUD = {}
 HUD.root = nil :: Frame?
 HUD.scale = 1
+HUD.designSize = nil :: Vector2?
 
 local gui: ScreenGui
 local root: Frame
@@ -35,6 +38,12 @@ local coachButtons: Frame
 local menuButtons: Frame
 local lastCoins: number? = nil
 local hideOrderCard = false
+local stationOpen = false
+local coachWanted = false
+local maxOrderRows = 20
+local compactOrder = false
+local statsFrame: Frame
+local lastState: any = nil
 
 local STATION_NAMES = { Brewer = "Tea Brewer", Mixins = "Mix-in Fridge", Toppings = "Topping Bar", IceSugar = "Ice & Sugar station", ShakeSeal = "Shaker & Sealer", Counter = "Counter" }
 
@@ -97,22 +106,67 @@ local function renderOrder(state: any)
 		return
 	end
 	local recipe = Recipes.ById[order.recipeId]
-	Theme.label("Order for " .. (order.customer or "a customer"), 14, Theme.Bold, Theme.C("InkSoft")).Parent = orderBody
-	Theme.label(recipe.name, 24, Theme.Heading, Theme.C("Ink")).Parent = orderBody
-	for i, c in Guide.checklist(recipe, order, state.drink) do
+	if not compactOrder then
+		Theme.label("Order for " .. (order.customer or "a customer"), 14, Theme.Bold, Theme.C("InkSoft")).Parent = orderBody
+	end
+	Theme.label(recipe.name, 24, Theme.Heading, Theme.C("Ink"), { TextTruncate = Enum.TextTruncate.AtEnd }).Parent = orderBody
+	local checks = Guide.checklist(recipe, order, state.drink)
+	local extras = Guide.extras(recipe, state.drink)
+	-- Short screens: every row costs one line of a fixed budget (maxOrderRows). Wrong extras
+	-- always show (they are the most useful feedback); finished steps collapse into one line
+	-- and leftover steps into "…and N more", so the card never reaches the jump button.
+	local extraLines = math.min(#extras, math.max(1, maxOrderRows - 3))
+	local avail = math.max(3, maxOrderRows - extraLines)
+	local rows = checks
+	if #checks > avail then
+		rows = {}
+		local done = 0
+		local undone = {}
+		for _, c in checks do
+			if c.done then
+				done += 1
+			else
+				table.insert(undone, c)
+			end
+		end
+		local slots = avail - (if done > 0 then 1 else 0)
+		if #undone > slots then
+			slots -= 1 -- room for the "…and N more" line
+		end
+		slots = math.max(1, slots)
+		for i = 1, math.min(slots, #undone) do
+			table.insert(rows, undone[i])
+		end
+		local hidden = #undone - #rows
+		if done > 0 then
+			Theme.label("✓  " .. done .. " step" .. (if done == 1 then "" else "s") .. " done", 16, Theme.Bold, Theme.C("Good"), { Size = UDim2.new(1, 0, 0, 22), LayoutOrder = 5 }).Parent = orderBody
+		end
+		if hidden > 0 then
+			Theme.label("…and " .. hidden .. " more", 14, Theme.Body, Theme.C("InkSoft"), { Size = UDim2.new(1, 0, 0, 22), LayoutOrder = 98 }).Parent = orderBody
+		end
+	end
+	for i, c in rows do
 		local l = Theme.label((if c.done then "✓  " else "○  ") .. itemName(c.kind, c.id), 16, if c.done then Theme.Bold else Theme.Body,
 			if c.done then Theme.C("Good") else Theme.C("Ink"), { Size = UDim2.new(1, 0, 0, 22), LayoutOrder = 10 + i })
 		l.Parent = orderBody
 	end
-	for _, id in Guide.extras(recipe, state.drink) do
-		local l = Theme.label("✕  " .. Ingredients.ById[id].name .. " (not in this order)", 14, Theme.Bold, Theme.C("Warn"), { LayoutOrder = 99 })
+	-- If the extras don't all fit, the last line summarises the rest.
+	local named = if #extras > extraLines then extraLines - 1 else #extras
+	for i = 1, extraLines do
+		local text = if i <= named
+			then "✕  Extra: " .. Ingredients.ById[extras[i]].name
+			else "✕  " .. (#extras - named) .. (if named > 0 then " more extras" else " extras not in this order")
+		local l = Theme.label(text, 15, Theme.Bold, Theme.C("Warn"),
+			{ Size = UDim2.new(1, 0, 0, 22), LayoutOrder = 99 + i, TextTruncate = Enum.TextTruncate.AtEnd })
 		l.Parent = orderBody
 	end
 end
 
 -- ------------------------------------------------------------------ coach / tutorial
+local coachSuppressed = false
 local function setCoach(text: string?, buttons: { { any } }?)
-	coach.Visible = text ~= nil
+	coachWanted = text ~= nil
+	coach.Visible = coachWanted and not coachSuppressed
 	coachText.Text = text or ""
 	for _, c in coachButtons:GetChildren() do
 		if c:IsA("TextButton") then
@@ -280,24 +334,158 @@ local function onFx(kind: string, p: any)
 end
 
 -- ------------------------------------------------------------------ layout
-local function rescale()
-	local cam = workspace.CurrentCamera
-	local size = cam.ViewportSize
-	-- Design space is ~1000x560; never shrink below 0.8 so touch targets stay >= ~44px.
-	local s = math.clamp(math.min(size.X / 1000, size.Y / 440), 0.8, 1.25)
+-- Screen-aware layout. All numbers are design px (screen px / HUD.scale).
+-- Reserved areas we never put UI under: Roblox chat (top-left, when shown), the mobile
+-- thumbstick (bottom-left) and jump button (bottom-right). The top bar is excluded by
+-- ScreenInsets. The player list is disabled (it would cover the top-right stats).
+HUD.zones = {} :: { [string]: { x: number, y: number, w: number, h: number } }
+-- vp = full viewport (where Roblox draws touch controls); pos = where our ScreenGui starts
+-- inside it (safe-area insets). Returned rects are in our design space.
+local function computeZones(vp: Vector2, pos: Vector2, s: number, touch: boolean)
+	local z = {}
+	local phone = math.min(vp.X, vp.Y) < 500
+	local function rect(x: number, y: number, w: number, h: number)
+		return { x = (x - pos.X) / s, y = (y - pos.Y) / s, w = w / s, h = h / s }
+	end
+	if touch then
+		local jump = if phone then 120 else 170
+		local stickW, stickH = if phone then 260 else 330, if phone then 200 else 260
+		z.jump = rect(vp.X - jump, vp.Y - jump, jump, jump)
+		z.thumbstick = rect(0, vp.Y - stickH, stickW, stickH)
+	else
+		z.chat = { x = 0, y = 0, w = 430 / s, h = 250 / s } -- chat window sits at the top-left of the safe area
+	end
+	return z
+end
+
+local MENU_W, MENU_H = 4 * 84 + 3 * 10, 70
+local ORDER_W = 270
+
+local function layout()
+	local vp = workspace.CurrentCamera.ViewportSize
+	local area, pos = gui.AbsoluteSize, gui.AbsolutePosition
+	if area.X < 1 or area.Y < 1 then
+		area, pos = vp, Vector2.zero
+	end
+	-- Design space is ~1000x380+; never shrink below 0.8 so touch targets stay >= ~44px.
+	local s = math.clamp(math.min(area.X / 1000, area.Y / 380), 0.8, 1.25)
 	HUD.scale = s
 	local uiScale = root:FindFirstChildOfClass("UIScale") :: UIScale
 	uiScale.Scale = s
 	root.Size = UDim2.fromScale(1 / s, 1 / s)
+	local W, H = area.X / s, area.Y / s
+	HUD.designSize = Vector2.new(W, H)
+	local touch = UserInputService.TouchEnabled
+	local zones = computeZones(vp, pos, s, touch)
+	HUD.zones = zones
+
+	-- Menu: bottom row centred in the gap between the thumbstick and jump zones (touch),
+	-- shrunk with its own UIScale if the gap is narrower than the row.
+	local gapL, gapR = 0, W
+	if zones.thumbstick then
+		gapL = zones.thumbstick.x + zones.thumbstick.w
+	end
+	if zones.jump then
+		gapR = zones.jump.x
+	end
+	local menuScale = math.clamp((gapR - gapL - 16) / MENU_W, 0.75, 1)
+	local menuUiScale = menuButtons:FindFirstChildOfClass("UIScale") :: UIScale
+	menuUiScale.Scale = menuScale
+	menuButtons.AnchorPoint = Vector2.new(0.5, 1)
+	menuButtons.Position = UDim2.new(0, (gapL + gapR) / 2, 1, -10)
+	menuButtons.Size = UDim2.fromOffset(MENU_W, MENU_H)
+	local menuTop = H - 10 - MENU_H * menuScale
+	local menuLeft = (gapL + gapR) / 2 - MENU_W * menuScale / 2
+
+	-- Order card: right side, must end above the jump button (touch) and the menu row if they overlap.
+	local bottomLimit = H - 12
+	if zones.jump then
+		bottomLimit = math.min(bottomLimit, zones.jump.y - 8)
+	end
+	if menuLeft + MENU_W * menuScale > W - 12 - ORDER_W then
+		bottomLimit = math.min(bottomLimit, menuTop - 8)
+	end
+	local cardMax = bottomLimit - 70
+	-- Fixed parts: padding 24, title 32 (+ "Order for" 22 unless compact), list gaps of 2.
+	compactOrder = cardMax < 24 + 22 + 32 + 6 * 24
+	local header = 24 + 32 + (if compactOrder then 0 else 24)
+	maxOrderRows = math.max(2, math.floor((cardMax - header) / 24))
+
+	-- Coach: top-left when there is room beside the stat pills (phones: keeps it above the
+	-- thumbstick), otherwise below the pills between chat (if any) and the order card.
+	local statsW = 86 + 128 + 130 + 2 * 8
+	local left = 12
+	if zones.chat then
+		left = math.max(left, zones.chat.x + zones.chat.w + 12)
+	end
+	local topRight = W - 12 - statsW - 12
+	local coachX, coachY, width
+	if topRight - left >= 320 then
+		width = math.min(topRight - left, 470)
+		coachX, coachY = left, 10
+	else
+		local right = W - 12 - ORDER_W - 12
+		width = math.clamp(right - left, 260, 470)
+		coachX, coachY = left + math.max(0, (right - left - width) / 2), 64
+	end
+	coach.AnchorPoint = Vector2.new(0, 0)
+	coach.Position = UDim2.fromOffset(coachX, coachY)
+	coach.Size = UDim2.fromOffset(width, 0)
+	toastHolder.Position = UDim2.new(0, coachX + width / 2, 0, coachY + 126)
+
+	-- Station panel: full size at the bottom centre, unless it would sit under the desktop
+	-- chat window; then shrink it to fit below (or beside) the chat.
+	local sp = root:FindFirstChild("StationPanel") :: GuiObject?
+	if sp then
+		local spScale = sp:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
+		spScale.Parent = sp
+		local pw, ph = 700, 340
+		local k, cx = 1, W / 2
+		if zones.chat then
+			local chatBottom, chatRight = zones.chat.y + zones.chat.h, zones.chat.x + zones.chat.w
+			local fullLeft, fullTop = W / 2 - pw / 2, H - 10 - ph
+			if fullLeft < chatRight and fullTop < chatBottom then
+				local below = math.min(1, (H - 10 - chatBottom - 8) / ph, (W - 24) / pw)
+				local beside = math.min(1, (W - chatRight - 24) / pw, (H - 20) / ph)
+				if beside > below then
+					k, cx = beside, (chatRight + W) / 2
+				else
+					k = below
+				end
+			end
+		end
+		spScale.Scale = k
+		sp.Position = UDim2.new(0, cx, 1, -10)
+	end
+	-- Short screens: the stat pills would sit under an open station panel.
+	statsFrame.Visible = not (stationOpen and H - 10 - 340 < 64)
+
+	-- While a station panel is open the coach would sit under it on short screens.
+	coachSuppressed = stationOpen and (H - 350) < 64 + 130
+	coach.Visible = coachWanted and not coachSuppressed
+	if lastState then
+		renderOrder(lastState)
+	end
 end
+HUD._layout = layout
 
 function HUD.setStationOpen(open: boolean)
+	stationOpen = open
 	-- On narrow screens the station panel and the order card would overlap; the panel
-	-- shows the order itself, so hide the card while it is open.
-	local designWidth = workspace.CurrentCamera.ViewportSize.X / HUD.scale
+	-- shows the order itself, so hide the card while it is open. The menu row sits under
+	-- the panel, so it hides too.
+	local designWidth = if HUD.designSize then HUD.designSize.X else 1000
 	hideOrderCard = open and designWidth < 1150
 	orderCard.Visible = not hideOrderCard
-	menuButtons.Visible = not open or designWidth >= 1150
+	menuButtons.Visible = not open
+	-- Touch: hide Roblox's thumbstick/jump while working a station so taps can't hit them.
+	-- (The ✕ button closes the panel; walking away is not needed.)
+	if UserInputService.TouchEnabled then
+		pcall(function()
+			GuiService.TouchControlsEnabled = not open
+		end)
+	end
+	layout()
 end
 
 function HUD.init(): Frame
@@ -317,6 +505,8 @@ function HUD.init(): Frame
 
 	-- Top-right stats
 	local stats = Instance.new("Frame")
+	statsFrame = stats
+	stats.Name = "Stats"
 	stats.BackgroundTransparency = 1
 	stats.AnchorPoint = Vector2.new(1, 0)
 	stats.Position = UDim2.new(1, -12, 0, 10)
@@ -343,23 +533,22 @@ function HUD.init(): Frame
 	stats.Parent = root
 
 	-- Order card (right side)
-	orderCard = Theme.panel({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 70), Size = UDim2.fromOffset(270, 0), AutomaticSize = Enum.AutomaticSize.Y })
+	orderCard = Theme.panel({ Name = "OrderCard", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 70), Size = UDim2.fromOffset(270, 0), AutomaticSize = Enum.AutomaticSize.Y })
 	Theme.pad(orderCard, 12)
 	orderBody = orderCard
 	Theme.list(orderCard, false, 2)
 	orderCard.Parent = root
 
-	-- Left menu buttons (between chat and thumbstick)
+	-- Menu buttons: bottom-center row (positioned by layout()).
 	menuButtons = Instance.new("Frame")
+	menuButtons.Name = "MenuButtons"
+	Instance.new("UIScale").Parent = menuButtons
 	menuButtons.BackgroundTransparency = 1
-	menuButtons.AnchorPoint = Vector2.new(0, 0.5)
-	menuButtons.Position = UDim2.new(0, 12, 0.42, 0)
-	menuButtons.Size = UDim2.fromOffset(84, 250)
-	Theme.list(menuButtons, false, 10)
+	Theme.list(menuButtons, true, 10, Enum.HorizontalAlignment.Center)
 	menuButtons.Parent = root
 
 	-- Coach (top center)
-	coach = Theme.panel({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(470, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = Theme.C("Cream"), Visible = false, ZIndex = 6 })
+	coach = Theme.panel({ Name = "Coach", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(470, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = Theme.C("Cream"), Visible = false, ZIndex = 6 })
 	Theme.pad(coach, 10)
 	Theme.list(coach, false, 6, Enum.HorizontalAlignment.Center)
 	coachText = Theme.label("", 17, Theme.Bold, Theme.C("Ink"), { AutomaticSize = Enum.AutomaticSize.Y, TextXAlignment = Enum.TextXAlignment.Center, LayoutOrder = 1 })
@@ -393,10 +582,12 @@ function HUD.init(): Frame
 	resultCard.Parent = root
 
 	gui.Parent = player:WaitForChild("PlayerGui")
-	rescale()
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+	layout()
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
 
 	Store.onChange(function(state)
+		lastState = state
 		if lastCoins and state.coins > lastCoins then
 			Theme.pop(coinLabel.Parent :: GuiObject)
 		end

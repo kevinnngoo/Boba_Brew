@@ -9,6 +9,7 @@ local Net = require(Shared.Net)
 local Recipes = require(Shared.Config.Recipes)
 local Ingredients = require(Shared.Config.Ingredients)
 local Economy = require(Shared.Config.Economy)
+local Themes = require(Shared.Config.Themes)
 local ShopSession = require(Shared.Logic.ShopSession)
 local DrinkLogic = require(Shared.Logic.DrinkLogic)
 local EconomyLogic = require(Shared.Logic.EconomyLogic)
@@ -23,7 +24,7 @@ local BobaAnalytics = require(Services.BobaAnalytics)
 
 local OrderService = {}
 
-local deps = { Ingredients = Ingredients, Recipes = Recipes, Economy = Economy }
+local deps = { Ingredients = Ingredients, Recipes = Recipes, Economy = Economy, Themes = Themes }
 local sessions: { [Player]: any } = {}
 local rng = Random.new()
 local actLimiter = RateLimiter.new(14, 7)
@@ -77,6 +78,9 @@ local function pushState(player: Player)
 		drink = DrinkLogic.snapshot(s.drink),
 		recipes = data.recipes,
 		upgrades = data.upgrades,
+		shopTier = data.shopTier,
+		theme = data.cosmetics.equipped.theme,
+		ownedCosmetics = data.cosmetics.owned,
 		tutorial = data.tutorial,
 		settings = data.settings,
 		stats = data.stats,
@@ -127,7 +131,8 @@ local function refreshMenu(player: Player)
 		table.insert(names, Recipes.ById[id].name)
 	end
 	WorldService.setMenu(plot, names)
-	WorldService.applyCosmetics(plot, s.data.upgrades)
+	WorldService.applyCosmetics(plot, s.data.upgrades, s.data.shopTier, s.data.cosmetics.equipped.theme)
+	CustomerService.configure(player, EconomyLogic.totalEffect(Economy, s.data.upgrades, "patience"), s:queueSize())
 end
 
 local function spawnAtShop(player: Player, char: Model)
@@ -151,7 +156,9 @@ local function onCustomerArrive(player: Player, def: any)
 	if not s or not data then
 		return nil
 	end
-	local tutorial = not data.tutorial.done
+	-- Only the very first order is the scripted tutorial order (Classic, infinite patience).
+	-- After that, orders are normal even if the player never taps the coach's "Got it".
+	local tutorial = not data.tutorial.done and (data.stats.served or 0) == 0
 	local order = s:newOrder(function()
 		return rng:NextNumber()
 	end, def.favorites, if tutorial then Recipes.TutorialRecipeId else nil)
@@ -276,23 +283,29 @@ local function onShop(player: Player, kind: any, id: any): (boolean, string?)
 		return false, "slow_down"
 	end
 	local s = sessions[player]
-	if not s or typeof(id) ~= "string" then
+	if not s or typeof(id) ~= "string" or #id > 40 then
 		return false, "bad_request"
 	end
-	local ok, err
+	local ok, err, how
 	if kind == "upgrade" then
 		ok, err = s:buyUpgrade(id)
 	elseif kind == "recipe" then
 		ok, err = s:learnRecipe(id)
+	elseif kind == "theme" then
+		ok, err, how = s:theme(id)
+	elseif kind == "expand" then
+		ok, err = s:expand()
 	else
 		return false, "bad_request"
 	end
 	if ok then
 		PlayerDataService.markDirty(player)
 		local data = PlayerDataService.get(player) :: any
-		BobaAnalytics.funnel(player, 6, "FirstPurchase")
-		BobaAnalytics.event(player, if kind == "upgrade" then "UpgradeBought" else "RecipeLearned", 1, { id = id })
-		CustomerService.setPatienceBonus(player, EconomyLogic.totalEffect(Economy, data.upgrades, "patience"))
+		if how ~= "equipped" then
+			BobaAnalytics.funnel(player, 6, "FirstPurchase")
+		end
+		local names = { upgrade = "UpgradeBought", recipe = "RecipeLearned", theme = "ThemeChanged", expand = "ShopExpanded" }
+		BobaAnalytics.event(player, names[kind], if kind == "expand" then data.shopTier else 1, { id = id })
 		refreshMenu(player)
 		pushState(player)
 	end
@@ -361,7 +374,7 @@ local function setupPlayer(player: Player)
 	if player.Character then
 		spawnAtShop(player, player.Character)
 	end
-	CustomerService.startFor(player, plot, EconomyLogic.totalEffect(Economy, data.upgrades, "patience"))
+	CustomerService.startFor(player, plot, EconomyLogic.totalEffect(Economy, data.upgrades, "patience"), sessions[player]:queueSize())
 	pushState(player)
 end
 

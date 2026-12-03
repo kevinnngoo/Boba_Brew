@@ -1,7 +1,61 @@
 -- Minimal Roblox API mock for headless SMOKE tests. It executes our Roblox-facing code to
 -- catch runtime errors (nil access, typos, bad colors). It does NOT validate rendering,
 -- physics, replication or real API property names. Real Studio playtests are still required.
-local M = { created = 0, byClass = {} }
+local M = { created = 0, byClass = {}, apiChecks = 0, now = 0, errors = {} }
+
+-- ---------------------------------------------------------------- cooperative scheduler (virtual time)
+local sleeping = {} -- { { co = thread, wake = number, args = {...} } }
+local function schedule(co, wake, ...)
+	table.insert(sleeping, { co = co, wake = wake, args = table.pack(...) })
+end
+local function resume(co, ...)
+	local ok, err = coroutine.resume(co, ...)
+	if not ok then
+		table.insert(M.errors, tostring(err))
+	end
+end
+function M.clock() return M.now end
+-- Advance virtual time, waking threads in order.
+function M.runFor(seconds)
+	local target = M.now + seconds
+	for _ = 1, 200000 do
+		local best, bi = nil, nil
+		for i, item in sleeping do
+			if item.wake <= target and (best == nil or item.wake < best.wake) then
+				best, bi = item, i
+			end
+		end
+		if not best then break end
+		table.remove(sleeping, bi)
+		M.now = math.max(M.now, best.wake)
+		resume(best.co, table.unpack(best.args, 1, best.args.n))
+	end
+	M.now = target
+end
+local function sleep(t)
+	t = math.max(t or 0, 0.0166)
+	if coroutine.isyieldable() then
+		schedule(coroutine.running(), M.now + t, t)
+		return coroutine.yield()
+	end
+	M.runFor(t) -- main test thread: just advance time
+	return t
+end
+M.sleep = sleep
+local Api = require("tests/smoke/RobloxApi")
+
+-- Find a member's kind on a class or its ancestors ("P", "R", "F", "E", "C", maybe +"d" if deprecated).
+local function memberKind(className, name)
+	local c = Api.Classes[className]
+	while c do
+		local k = c.members[name]
+		if k then return k end
+		c = Api.Classes[c.super]
+	end
+	return nil
+end
+M.memberKind = memberKind
+local function apiKnows(className) return Api.Classes[className] ~= nil end
 
 -- ---------------------------------------------------------------- signals
 local Signal = {}
@@ -9,7 +63,7 @@ Signal.__index = Signal
 function Signal.new() return setmetatable({ fns = {} }, Signal) end
 function Signal:Connect(fn) table.insert(self.fns, fn); return { Disconnect = function() end, Connected = true } end
 Signal.Once = Signal.Connect
-function Signal:Wait() return nil end
+function Signal:Wait() return sleep(self.waitTime or 0) end
 function Signal:Fire(...) for _, f in self.fns do f(...) end end
 M.Signal = Signal
 
@@ -118,12 +172,17 @@ function UD2.fromOffset(x, y) return UD2.new(0, x, 0, y) end
 local V2 = { new = function(x, y) return { X = x or 0, Y = y or 0, __t = "Vector2" } end }
 V2.zero = V2.new(0, 0)
 
-local function enumProxy(path)
-	return setmetatable({ Name = string.match(path, "[^%.]+$"), __path = path }, {
-		__index = function(_, k) return enumProxy(path .. "." .. k) end,
-		__tostring = function() return path end,
-	})
+local function enumType(name)
+	local items = Api.Enums[name]
+	assert(items, "Enum." .. tostring(name) .. " is not a valid Enum")
+	return setmetatable({ Name = name }, { __index = function(_, k)
+		if k == "GetEnumItems" then return function() return {} end end
+		assert(items[k], tostring(k) .. " is not a valid EnumItem of Enum." .. name)
+		M.apiChecks += 1
+		return { Name = k, EnumType = name, __t = "EnumItem" }
+	end })
 end
+local EnumRoot = setmetatable({}, { __index = function(_, k) return enumType(k) end })
 
 -- ---------------------------------------------------------------- Instances
 local ISA = {
@@ -146,25 +205,57 @@ function Inst.new(className, parent)
 		self._props.Size = V3.new(4, 1, 2); self._props.CFrame = CF.new()
 	elseif isGui(className) then
 		self._props.Size = UD2.new(); self._props.Position = UD2.new()
+		self._props.AnchorPoint = V2.new(0, 0)
+		self._props.AutomaticSize = { Name = "None", EnumType = "AutomaticSize" }
+	end
+	if className == "ScreenGui" then
+		self._props.AbsoluteSize = V2.new(0, 0); self._props.AbsolutePosition = V2.new(0, 0)
 	end
 	local obj = setmetatable(self, Inst)
 	if parent then obj.Parent = parent end
 	return obj
 end
+local function check(self, k, writing)
+	local cn = rawget(self, "ClassName")
+	if not apiKnows(cn) then return end -- classes outside the generated subset are not validated
+	local kind = memberKind(cn, k)
+	if not kind then
+		error(string.format("%s is not a valid member of %s", tostring(k), cn), 3)
+	end
+	M.apiChecks += 1
+	if string.find(kind, "d") then
+		M.deprecated[cn .. "." .. k] = true
+	end
+	local first = string.sub(kind, 1, 1)
+	if writing and first ~= "P" and first ~= "C" then
+		error(string.format("Unable to assign %s.%s (read-only or not a property)", cn, k), 3)
+	end
+	return kind
+end
+M.deprecated = {}
+
 Inst.__index = function(self, k)
-	local own = rawget(Inst, k)
-	if own ~= nil then return own end
 	if k == "Parent" then return rawget(self, "_parent") end
-	if k == "Position" and rawget(self, "ClassName") == "Part" then return self._props.CFrame.Position end
-	local v = self._props[k]
-	if v ~= nil then return v end
-	for _, c in self._children do
+	-- Children are found by name (Roblox resolves properties first, but names here never collide).
+	local props = rawget(self, "_props")
+	local v = props[k]
+	if v ~= nil and not rawget(Inst, k) then
+		return v
+	end
+	for _, c in rawget(self, "_children") do
 		if c.Name == k then return c end
 	end
-	-- Unknown member: treat as an event signal (Changed, Activated, Touched...).
-	local s = self._signals[k]
-	if not s then s = Signal.new(); self._signals[k] = s end
-	return s
+	local kind = check(self, k, false)
+	local own = rawget(Inst, k)
+	if own ~= nil then return own end
+	if kind and string.sub(kind, 1, 1) == "F" then
+		return function() return nil end
+	end
+	if k == "Position" and rawget(self, "ClassName") == "Part" then return props.CFrame.Position end
+	-- Events (and unset properties) resolve to a signal object.
+	local sig = rawget(self, "_signals")[k]
+	if not sig then sig = Signal.new(); rawget(self, "_signals")[k] = sig end
+	return sig
 end
 Inst.__newindex = function(self, k, v)
 	if k == "Parent" then
@@ -177,12 +268,15 @@ Inst.__newindex = function(self, k, v)
 		if v then table.insert(v._children, self) end
 		return
 	end
+	check(self, k, true)
 	if k == "Name" then rawset(self, "Name", v); return end
 	if k == "Position" and rawget(self, "ClassName") == "Part" then
 		self._props.CFrame = CF.new(v); return
 	end
 	self._props[k] = v
 end
+-- Test-only setter that bypasses validation (for read-only engine-owned values like UserId).
+function M.setInternal(inst, k, v) rawget(inst, "_props")[k] = v end
 function Inst:GetChildren() return table.clone(self._children) end
 function Inst:GetDescendants()
 	local out = {}
@@ -196,18 +290,19 @@ function Inst:FindFirstChildOfClass(cn) for _, c in self._children do if c.Class
 function Inst:WaitForChild(n)
 	local c = self:FindFirstChild(n)
 	if c then return c end
-	if self.__waitHook then return self.__waitHook(n) end
+	local hook = rawget(self, "__waitHook"); if hook then return hook(n) end
 	return Inst.new("Folder", nil)
 end
 function Inst:Destroy() self.Parent = nil; rawset(self, "_destroyed", true) end
 function Inst:ClearAllChildren() for _, c in self:GetChildren() do c:Destroy() end end
 function Inst:SetAttribute(k, v) self._attrs[k] = v end
 function Inst:GetAttribute(k) return self._attrs[k] end
-function Inst:GetPropertyChangedSignal(p) return self["__changed_" .. p] end
+function Inst:GetPropertyChangedSignal(p) check(self, p, false); return Signal.new() end
 function Inst:GetPivot() return self.PrimaryPart and self.PrimaryPart.CFrame or CF.new() end
 function Inst:PivotTo(cf) if self.ClassName == "Part" then self.CFrame = cf end end
 function Inst:ScaleTo(s) assert(type(s) == "number" and s > 0, "ScaleTo") end
 function Inst:FireClient() end
+function Inst:Fire(...) self.Event:Fire(...) end -- BindableEvent
 function Inst:FireServer() end
 function Inst:InvokeServer() return true end
 function Inst:Kick(msg) error("KICKED: " .. tostring(msg)) end
@@ -226,29 +321,33 @@ local function service(name)
 	s = Inst.new(name)
 	services[name] = s
 	if name == "TweenService" then
-		function s:Create(inst, info, props)
-			for k, v in props do inst[k] = v end -- jump to end state
-			return { Play = function() end, Cancel = function() end, Completed = Signal.new() }
-		end
+		rawset(s, "Create", function(_, inst, info, props)
+			for k, v in props do inst[k] = v end -- jump to end state (validates property names too)
+			local done = Signal.new()
+			done.waitTime = (info and info[1]) or 0 -- Completed:Wait() lasts the tween's duration
+			return { Play = function() end, Cancel = function() end, Completed = done }
+		end)
 	elseif name == "CollectionService" then
 		local tags = {}
-		function s:AddTag(i, t) tags[t] = tags[t] or {}; table.insert(tags[t], i) end
-		function s:GetTagged(t) return tags[t] or {} end
-		function s:GetInstanceAddedSignal() return Signal.new() end
+		rawset(s, "AddTag", function(_, i, t) tags[t] = tags[t] or {}; table.insert(tags[t], i) end)
+		rawset(s, "GetTagged", function(_, t) return tags[t] or {} end)
+		rawset(s, "GetInstanceAddedSignal", function() return Signal.new() end)
+	elseif name == "UserInputService" then
+		M.setInternal(s, "TouchEnabled", false)
 	elseif name == "HttpService" then
-		function s:JSONEncode(v) return tostring(v) .. tostring(math.random()) end
+		rawset(s, "JSONEncode", function(_, v) return tostring(v) .. tostring(math.random()) end)
 	elseif name == "RunService" then
-		function s:IsServer() return true end
-		function s:IsStudio() return true end
-		function s:IsClient() return true end
+		rawset(s, "IsServer", function() return true end)
+		rawset(s, "IsStudio", function() return true end)
+		rawset(s, "IsClient", function() return true end)
 	elseif name == "DataStoreService" then
-		function s:GetDataStore() return { GetAsync = function() error("no api access in smoke") end } end
+		rawset(s, "GetDataStore", function() return { GetAsync = function() error("no api access in smoke") end } end)
 	end
 	return s
 end
 M.workspace = Inst.new("Workspace")
 local cam = Inst.new("Camera")
-cam.ViewportSize = V2.new(844, 390) -- iPhone landscape logical size
+M.setInternal(cam, "ViewportSize", V2.new(844, 390)) -- iPhone landscape logical size
 M.workspace.CurrentCamera = cam
 services.Workspace = M.workspace
 
@@ -269,28 +368,40 @@ function M.install(sharedPathProxy)
 	_G.UDim = UDimM
 	_G.UDim2 = UD2
 	_G.Vector2 = V2
-	_G.Enum = enumProxy("Enum")
+	_G.Enum = EnumRoot
 	_G.TweenInfo = { new = function(...) return { ... } end }
 	_G.Random = { new = function() return { NextNumber = function(_, a, b) return (a or 0) + ((b or 1) - (a or 0)) * 0.5 end, NextInteger = function(_, a, b) return a end } end }
 	_G.warn = function() end
 	_G.task = {
-		spawn = function(fn, ...) local ok, err = pcall(fn, ...); if not ok and not string.find(tostring(err), "MOCK_YIELD") then error(err, 0) end end,
-		defer = function(fn, ...) local ok, err = pcall(fn, ...); if not ok and not string.find(tostring(err), "MOCK_YIELD") then error(err, 0) end end,
-		delay = function() end,
-		wait = function() error("MOCK_YIELD") end,
+		spawn = function(fn, ...)
+			local co = coroutine.create(fn)
+			resume(co, ...)
+			return co
+		end,
+		defer = function(fn, ...)
+			local co = coroutine.create(fn)
+			schedule(co, M.now, ...)
+			return co
+		end,
+		delay = function(t, fn, ...)
+			local co = coroutine.create(fn)
+			schedule(co, M.now + (t or 0), ...)
+			return co
+		end,
+		wait = sleep,
 	}
 	local rs = service("ReplicatedStorage")
-	rs.__waitHook = function(n)
+	rawset(rs, "__waitHook", function(n)
 		if n == "Shared" then return sharedPathProxy end
 		return Inst.new("Folder", rs)
-	end
+	end)
 	local players = service("Players")
 	local lp = Inst.new("Player")
-	lp.UserId = 1
-	lp.DisplayName = "Tester"
+	M.setInternal(lp, "UserId", 1)
+	M.setInternal(lp, "DisplayName", "Tester")
 	local pg = Inst.new("PlayerGui", lp)
 	pg.Name = "PlayerGui"
-	players.LocalPlayer = lp
+	M.setInternal(players, "LocalPlayer", lp)
 	M.localPlayer = lp
 	return M
 end

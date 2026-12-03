@@ -44,7 +44,16 @@ type Npc = {
 	token: number,
 }
 
-type ShopCtx = { player: Player, plot: any, npc: Npc?, running: boolean, lastDef: string?, patienceBonus: number }
+type ShopCtx = {
+	player: Player,
+	plot: any,
+	line: { Npc }, -- customers waiting, front (index 1) is at the counter
+	all: { [Npc]: boolean }, -- every live NPC for this shop (incl. seated/leaving)
+	seats: { [number]: Npc },
+	running: boolean,
+	capacity: number,
+	patienceBonus: number,
+}
 
 local shops: { [Player]: ShopCtx } = {}
 local rng = Random.new()
@@ -310,40 +319,87 @@ local function hop(npc: Npc)
 end
 
 -- ------------------------------------------------------------------ lifecycle
-local function despawn(ctx: ShopCtx)
-	local npc = ctx.npc
-	ctx.npc = nil
-	if npc then
-		npc.model:Destroy()
+local QUEUE_SPACING = 4.5
+
+local function slotCF(ctx: ShopCtx, idx: number): CFrame
+	-- queueCF faces the counter (-Z), so +Z in its space is further back in line.
+	return ctx.plot.queueCF * CFrame.new(0, 0, (idx - 1) * QUEUE_SPACING)
+end
+
+local function removeFromLine(ctx: ShopCtx, npc: Npc)
+	local i = table.find(ctx.line, npc)
+	if i then
+		table.remove(ctx.line, i)
 	end
+end
+
+local function despawn(ctx: ShopCtx, npc: Npc)
+	removeFromLine(ctx, npc)
+	for i, who in ctx.seats do
+		if who == npc then
+			ctx.seats[i] = nil
+		end
+	end
+	ctx.all[npc] = nil
+	npc.model:Destroy()
 end
 
 local function leave(ctx: ShopCtx, npc: Npc)
 	npc.state = "leaving"
+	removeFromLine(ctx, npc)
 	npc.bubble.Enabled = false
 	walkTo(npc, ctx.plot.approachCF)
 	walkTo(npc, ctx.plot.customerSpawnCF)
-	if ctx.npc == npc then
-		despawn(ctx)
+	if ctx.all[npc] then
+		despawn(ctx, npc)
 	end
 end
 
+local function pickDef(ctx: ShopCtx): any
+	local present = {}
+	for npc in ctx.all do
+		present[npc.def.id] = true
+	end
+	local options = {}
+	for _, def in Customers do
+		if not present[def.id] then
+			table.insert(options, def)
+		end
+	end
+	return if #options > 0 then pick(options) else pick(Customers)
+end
+
 local function runCustomer(ctx: ShopCtx)
-	-- Choose a personality, avoiding the same one twice in a row.
-	local def
-	repeat
-		def = pick(Customers)
-	until def.id ~= ctx.lastDef or #Customers == 1
-	ctx.lastDef = def.id
+	local def = pickDef(ctx)
 	local npc = buildNpc(def, ctx.plot.customerSpawnCF)
-	ctx.npc = npc
-	if not walkTo(npc, ctx.plot.approachCF) or not walkTo(npc, ctx.plot.queueCF) then
+	ctx.all[npc] = true
+	table.insert(ctx.line, npc)
+	if not walkTo(npc, ctx.plot.approachCF) then
 		return
 	end
-	if ctx.npc ~= npc or not ctx.running then
+	-- Shuffle forward in line until we reach the counter.
+	while ctx.running and ctx.all[npc] do
+		local idx = table.find(ctx.line, npc)
+		if not idx then
+			return
+		end
+		if not walkTo(npc, slotCF(ctx, idx)) then
+			return
+		end
+		face(npc, ctx.plot.queueCF)
+		if idx == 1 then
+			break
+		end
+		if npc.state ~= "queued" then
+			npc.state = "queued"
+			npc.face.Text = FACES.idle
+			say(npc, "Ooh, this place is popular!", 3)
+		end
+		task.wait(0.5)
+	end
+	if not ctx.running or not ctx.all[npc] then
 		return
 	end
-	face(npc, ctx.plot.queueCF)
 	npc.state = "ordering"
 	npc.face.Text = FACES.waiting
 	local order = hooks.onArrive and hooks.onArrive(ctx.player, def)
@@ -359,7 +415,7 @@ local function runCustomer(ctx: ShopCtx)
 	-- Gentle patience: leave politely, no penalty. Infinite during the tutorial.
 	local patience = if order.tutorial then Economy.TutorialPatience else Economy.CustomerPatience + (ctx.patienceBonus or 0)
 	local started = os.clock()
-	while ctx.npc == npc and npc.state == "ordering" do
+	while ctx.line[1] == npc and npc.state == "ordering" do
 		task.wait(1)
 		local waited = os.clock() - started
 		if waited > patience * 0.6 and npc.face.Text == FACES.waiting then
@@ -367,6 +423,7 @@ local function runCustomer(ctx: ShopCtx)
 		end
 		if waited > patience then
 			say(npc, "No worries, I'll come back another time!", 4)
+			removeFromLine(ctx, npc)
 			if hooks.onLeave then
 				hooks.onLeave(ctx.player)
 			end
@@ -379,13 +436,12 @@ end
 local function loop(ctx: ShopCtx)
 	task.wait(2)
 	while ctx.running do
-		if ctx.npc == nil then
-			runCustomer(ctx)
-		end
-		task.wait(1)
-		if ctx.npc == nil and ctx.running then
+		if #ctx.line < ctx.capacity then
+			task.spawn(runCustomer, ctx)
 			local d = Economy.CustomerSpawnDelay
 			task.wait(rng:NextNumber(d[1], d[2]))
+		else
+			task.wait(1)
 		end
 	end
 end
@@ -399,19 +455,29 @@ function CustomerService.setHooks(onArrive: (Player, any) -> any, onLeave: (Play
 	hooks.onLeave = onLeave
 end
 
-function CustomerService.startFor(player: Player, plot: any, patienceBonus: number)
+function CustomerService.startFor(player: Player, plot: any, patienceBonus: number, capacity: number?)
 	if shops[player] then
 		return
 	end
-	local ctx: ShopCtx = { player = player, plot = plot, npc = nil, running = true, patienceBonus = patienceBonus }
+	local ctx: ShopCtx = {
+		player = player,
+		plot = plot,
+		line = {},
+		all = {},
+		seats = {},
+		running = true,
+		capacity = capacity or 1,
+		patienceBonus = patienceBonus,
+	}
 	shops[player] = ctx
 	task.spawn(loop, ctx)
 end
 
-function CustomerService.setPatienceBonus(player: Player, bonus: number)
+function CustomerService.configure(player: Player, patienceBonus: number, capacity: number)
 	local ctx = shops[player]
 	if ctx then
-		ctx.patienceBonus = bonus
+		ctx.patienceBonus = patienceBonus
+		ctx.capacity = capacity
 	end
 end
 
@@ -421,24 +487,36 @@ function CustomerService.stopFor(player: Player)
 		return
 	end
 	ctx.running = false
-	despawn(ctx)
+	for npc in ctx.all do
+		despawn(ctx, npc)
+	end
 	shops[player] = nil
 end
 
-function CustomerService.isWaitingAtCounter(player: Player): boolean
+local function front(player: Player): Npc?
 	local ctx = shops[player]
-	return ctx ~= nil and ctx.npc ~= nil and (ctx.npc :: Npc).state == "ordering"
+	local npc = ctx and ctx.line[1]
+	return if npc and npc.state == "ordering" then npc else nil
+end
+
+function CustomerService.isWaitingAtCounter(player: Player): boolean
+	return front(player) ~= nil
 end
 
 function CustomerService.customerName(player: Player): string?
+	local npc = front(player)
+	return npc and npc.def.name
+end
+
+function CustomerService.lineLength(player: Player): number
 	local ctx = shops[player]
-	return ctx and ctx.npc and (ctx.npc :: Npc).def.name
+	return ctx and #ctx.line or 0
 end
 
 -- React to a serve result from OrderService.
 function CustomerService.react(player: Player, result: any, snapshot: any)
 	local ctx = shops[player]
-	local npc = ctx and ctx.npc
+	local npc = front(player)
 	if not ctx or not npc then
 		return
 	end
@@ -453,6 +531,7 @@ function CustomerService.react(player: Player, result: any, snapshot: any)
 		return
 	end
 	npc.state = "served"
+	removeFromLine(ctx, npc) -- the next customer can step up
 	npc.bubble.Enabled = false
 	npc.face.Text = if result.evaluation.perfect then FACES.starry else FACES.happy
 	local line = pick(npc.def.happy)
@@ -473,20 +552,34 @@ function CustomerService.react(player: Player, result: any, snapshot: any)
 
 	task.spawn(function()
 		task.wait(1.6)
-		local seat = ctx.plot.seatCFs[rng:NextInteger(1, #ctx.plot.seatCFs)]
-		if ctx.npc ~= npc then
+		if not ctx.all[npc] then
 			return
 		end
+		-- Find a free seat; if the patio is full, take the drink to go.
+		local free = {}
+		for i = 1, #ctx.plot.seatCFs do
+			if ctx.seats[i] == nil then
+				table.insert(free, i)
+			end
+		end
+		if #free == 0 then
+			leave(ctx, npc)
+			return
+		end
+		local seatIndex = free[rng:NextInteger(1, #free)]
+		local seat = ctx.plot.seatCFs[seatIndex]
+		ctx.seats[seatIndex] = npc
 		walkTo(npc, ctx.plot.approachCF)
 		walkTo(npc, seat)
-		if ctx.npc ~= npc then
+		if not ctx.all[npc] then
 			return
 		end
 		-- Sit: lower and face the table.
 		TweenService:Create(npc.root, TweenInfo.new(0.3), { CFrame = seat * CFrame.new(0, HIP - 0.2, 0) }):Play()
 		npc.face.Text = FACES.happy
 		task.wait(rng:NextNumber(5, 8))
-		if ctx.npc == npc then
+		ctx.seats[seatIndex] = nil
+		if ctx.all[npc] then
 			leave(ctx, npc)
 		end
 	end)

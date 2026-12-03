@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.2.0 — Phase 2 start + hardening (unreleased, not yet Studio-tested)
+- **Customer line:** customers now queue (1 at Tier 1, 2 at Tier 2), shuffle forward, and only the
+  front customer's patience runs. Served customers sit at a free seat or wave goodbye.
+- **Tier 2 shop expansion** ("Neighborhood Boba Shop", 550 coins, Lv 3): patio deck, planters,
+  lanterns, 2 extra tables/seats, longer line. Shown as a savings goal at the top of Upgrades.
+- **Decorate menu:** 8 shop colour themes (Classic free; 250–550 coins, Lv 2–6), shown as labelled
+  swatches; buy once, switch any time. Purely cosmetic, server-validated, saved.
+- **Mobile/desktop layout rewrite:** HUD lays out in the ScreenGui safe area and keeps clear of
+  the chat window (desktop), thumbstick and jump button (touch). Menu row sits between the
+  thumbstick and jump zones and shrinks to fit; the coach moves top-left when there is room;
+  the order card has a line budget (collapses finished steps, "…and N more", summarised extras).
+  While a station panel is open the touch controls and menu row hide, the stat pills hide on
+  short screens, and on small desktop windows the panel shrinks below the chat window.
+  Player list and backpack core GUIs are disabled.
+- **Bug fixes:** every order stayed a forced, never-expiring tutorial order until "Got it" was
+  tapped (now only the first order); RateLimiter captured the clock at construction; stale
+  session lock if a player left during data load; play time now saved; NaN guard on NPC turn.
+- **Economy:** max level 15 (was 10); tier 2 tuned so goal-savers expand at ~25–65 min.
+- **Tooling:** Roblox mock now validates every property/method/enum against the real API dump;
+  coroutine virtual-time scheduler; new server end-to-end test (12 scenarios), HUD layout test
+  (9 devices × 2 scenarios × 2 worst cases), unit tests now 46.
+
 ## 0.1.0 — Phase 1 vertical slice (unreleased, not yet Studio-tested)
 - Procedural pastel village: plaza, fountain, cherry trees, lanterns, stream & bridge, district storefronts.
 - Six player shops with six stations: Tea Brewer, Mix-in Fridge, Topping Bar, Ice & Sugar, Shaker & Sealer, Counter.

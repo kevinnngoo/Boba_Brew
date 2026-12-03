@@ -8,7 +8,9 @@ local DataSchema = require("src/shared/Logic/DataSchema")
 local Recipes = require("src/shared/Config/Recipes")
 local Economy = require("src/shared/Config/Economy")
 local Ingredients = require("src/shared/Config/Ingredients")
-local deps = { Recipes = Recipes, Economy = Economy, Ingredients = Ingredients }
+local Themes = require("src/shared/Config/Themes")
+local deps = { Recipes = Recipes, Economy = Economy, Ingredients = Ingredients, Themes = Themes }
+local WALK_IN = 5 -- seconds for a new customer to walk to the counter (tier 1)
 
 local profiles = {
 	{ name = "Casual (age ~9, first session)", drinkSec = 70, pMinor = 0.30, pReject = 0.10, quality = 0.55 },
@@ -47,27 +49,42 @@ local function brew(s, order, t, rand, p)
 	s:act("seal", nil, t + 10)
 end
 
--- Simple greedy shopper: buys the cheapest affordable recipe OR upgrade as soon as possible.
-local function shop(s, t, log)
+-- Shopping policies:
+--  "cheapest": buys the cheapest affordable recipe/upgrade/theme as soon as possible.
+--  "goal":     same, but once the shop expansion is unlocked by level, saves for it first.
+local function shop(s, t, log, policy)
 	local bought = true
 	while bought do
 		bought = false
+		local nextTier = Economy.ShopTiers[s.data.shopTier + 1]
+		if nextTier and s:level() >= nextTier.unlockLevel and (policy == "goal" or s.data.coins >= nextTier.cost) then
+			if s.data.coins >= nextTier.cost and s:expand() then
+				table.insert(log, { t = t, kind = "expand", id = "tier" .. nextTier.tier, cost = nextTier.cost })
+				bought = true
+				continue
+			elseif policy == "goal" then
+				return
+			end
+		end
 		local best, bestCost, kind = nil, math.huge, nil
+		local function consider(id, cost, lvl, k)
+			if lvl <= s:level() and cost < bestCost and s.data.coins >= cost then
+				best, bestCost, kind = id, cost, k
+			end
+		end
 		for _, r in Recipes.List do
 			local e = s.data.recipes[r.id]
-			if not r.hidden and not (e and e.learned) and r.unlockLevel <= s:level() and r.unlockCost < bestCost and s.data.coins >= r.unlockCost then
-				best, bestCost, kind = r.id, r.unlockCost, "recipe"
-			end
+			if not r.hidden and not (e and e.learned) then consider(r.id, r.unlockCost, r.unlockLevel, "recipe") end
 		end
-		do
-			for _, u in Economy.Upgrades do
-				if not s.data.upgrades[u.id] and u.unlockLevel <= s:level() and u.cost < bestCost and s.data.coins >= u.cost then
-					best, bestCost, kind = u.id, u.cost, "upgrade"
-				end
-			end
+		for _, u in Economy.Upgrades do
+			if not s.data.upgrades[u.id] then consider(u.id, u.cost, u.unlockLevel, "upgrade") end
+		end
+		for _, th in Themes.List do
+			if th.cost > 0 and not s.data.cosmetics.owned[th.id] then consider(th.id, th.cost, th.unlockLevel, "theme") end
 		end
 		if best then
-			local ok = if kind == "recipe" then s:learnRecipe(best) else s:buyUpgrade(best)
+			local ok
+			if kind == "recipe" then ok = s:learnRecipe(best) elseif kind == "upgrade" then ok = s:buyUpgrade(best) else ok = s:theme(best) end
 			if ok then
 				bought = true
 				table.insert(log, { t = t, kind = kind, id = best, cost = bestCost })
@@ -76,12 +93,12 @@ local function shop(s, t, log)
 	end
 end
 
-local function simulate(p, seed)
+local function simulate(p, seed, policy)
 	local rand = lcg(seed)
 	local data = DataSchema.migrate(nil)
 	local s = ShopSession.new(deps, data)
 	local t, log = 0, {}
-	local m = { firstDrink = nil, firstPurchase = nil, firstRecipe = nil, bigUpgrade = nil }
+	local m = { firstDrink = nil, firstPurchase = nil, firstRecipe = nil, bigUpgrade = nil, expand = nil }
 	local levelAt = {}
 	local earned = 0
 	local snapshots = {}
@@ -102,14 +119,19 @@ local function simulate(p, seed)
 				if r.leveledUp then levelAt[r.level] = t end
 			end
 		end
-		t += Economy.CustomerSpawnDelay[1] + rand() * (Economy.CustomerSpawnDelay[2] - Economy.CustomerSpawnDelay[1])
+		if s:queueSize() >= 2 then
+			t += 1 -- next customer is already waiting in line
+		else
+			t += WALK_IN + Economy.CustomerSpawnDelay[1] + rand() * (Economy.CustomerSpawnDelay[2] - Economy.CustomerSpawnDelay[1])
+		end
 		local n = #log
-		shop(s, t, log)
+		shop(s, t, log, policy)
 		for i = n + 1, #log do
 			local e = log[i]
 			m.firstPurchase = m.firstPurchase or e.t
 			if e.kind == "recipe" then m.firstRecipe = m.firstRecipe or e.t end
 			if e.cost >= 350 then m.bigUpgrade = m.bigUpgrade or e.t end
+			if e.kind == "expand" then m.expand = m.expand or e.t end
 		end
 		for _, mark in { 30, 60, 120 } do
 			if not snapshots[mark] and t >= mark * 60 then
@@ -124,14 +146,17 @@ local function fmtMin(x)
 	return if x then string.format("%5.1f min", x / 60) else "   never "
 end
 
-print(string.format("Boba Brew economy simulation: %d runs x %d min per profile\n", RUNS, SESSION_MIN))
+print(string.format("Boba Brew economy simulation: %d runs x %d min per profile x 2 shopping policies\n", RUNS, SESSION_MIN))
+for _, policy in { "cheapest", "goal" } do
+print("######## policy: " .. policy .. (if policy == "goal" then " (saves for the shop expansion once unlocked)" else " (buys the cheapest thing it can)"))
 for _, p in profiles do
-	local agg = { firstDrink = 0, firstPurchase = 0, firstRecipe = 0, bigUpgrade = 0 }
-	local cnt = { firstDrink = 0, firstPurchase = 0, firstRecipe = 0, bigUpgrade = 0 }
+	local keys = { "firstDrink", "firstPurchase", "firstRecipe", "bigUpgrade", "expand" }
+	local agg, cnt = {}, {}
+	for _, k in keys do agg[k] = 0; cnt[k] = 0 end
 	local lv = {}
 	local snaps = { [30] = { 0, 0, 0, 0 }, [60] = { 0, 0, 0, 0 }, [120] = { 0, 0, 0, 0 } }
 	for run = 1, RUNS do
-		local m, levelAt, s = simulate(p, run * 7919)
+		local m, levelAt, s = simulate(p, run * 7919, policy)
 		for k, v in m do
 			agg[k] += v; cnt[k] += 1
 		end
@@ -145,8 +170,9 @@ for _, p in profiles do
 		end
 	end
 	print("== " .. p.name .. string.format(" (%ds/drink, quality %.2f)", p.drinkSec, p.quality))
-	for _, k in { "firstDrink", "firstPurchase", "firstRecipe", "bigUpgrade" } do
-		print(string.format("  %-14s %s  (%d/%d runs)", if k == "bigUpgrade" then "350+ purchase" else k, fmtMin(cnt[k] > 0 and agg[k] / cnt[k] or nil), cnt[k], RUNS))
+	local labels = { bigUpgrade = "350+ purchase", expand = "tier 2 shop" }
+	for _, k in keys do
+		print(string.format("  %-14s %s  (%d/%d runs)", labels[k] or k, fmtMin(cnt[k] > 0 and agg[k] / cnt[k] or nil), cnt[k], RUNS))
 	end
 	local lvLine = "  levels:"
 	for l = 2, #Economy.LevelXp + 1 do
@@ -160,4 +186,5 @@ for _, p in profiles do
 		print(string.format("  @%3d min: unspent %4.0f coins, earned %5.0f, level %.1f, drinks %.0f", mark, a[1] / RUNS, a[3] / RUNS, a[2] / RUNS, a[4] / RUNS))
 	end
 	print()
+end
 end

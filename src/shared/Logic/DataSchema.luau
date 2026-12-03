@@ -16,7 +16,8 @@ function DataSchema.defaults(): { [string]: any }
 		settings = { music = 0.6, sfx = 0.8, reducedMotion = false },
 		stats = { served = 0, perfect = 0, remakes = 0, playSeconds = 0 },
 		receipts = {}, -- [purchaseId] = unix time (idempotent developer-product grants)
-		cosmetics = { owned = {}, equipped = {} },
+		shopTier = 1,
+		cosmetics = { owned = {}, equipped = { theme = "classic" } },
 		garden = {},
 	}
 end
@@ -73,6 +74,7 @@ function DataSchema.sanitize(data: { [string]: any })
 	data.coins = nonNegInt(data.coins)
 	data.xp = nonNegInt(data.xp)
 	data.reputation = nonNegInt(data.reputation)
+	data.shopTier = math.max(1, nonNegInt(data.shopTier))
 	for _, s in { "music", "sfx" } do
 		local val = data.settings[s]
 		data.settings[s] = if typeof(val) == "number" and val == val then math.clamp(val, 0, 1) else 0.7

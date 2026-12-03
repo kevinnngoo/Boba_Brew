@@ -7,14 +7,23 @@
 - No strict type-check run (luau-analyze unavailable here). Run Luau LSP/`luau-analyze` locally.
 
 ## Gameplay / content
-- One customer at a time per shop (queue planned for Phase 2).
+- Line length is 1 (Tier 1) or 2 (Tier 2); no Tier 3 yet.
 - NPCs walk straight lines between waypoints (by design); they pass through props without collision.
 - Seated customers are approximated (lowered root), no sit animation.
 - No audio until asset IDs are supplied; the game is silent today.
 - District storefronts ("Ingredient Market", "Decor & Furniture") and the garden patch are decorative, labelled "soon".
 - Minigame quality is client-reported (clamped, min-duration enforced); a cheater can always get the 3rd star (~+30% coins).
-- Economy: big-ticket purchases arrive later than the 20–40 min target; max level reachable in ~2 h by skilled players.
+- Economy: players who always buy the cheapest item first never save for Tier 2 (the sim's "cheapest"
+  policy). The Upgrades screen pins Expand at the top as a goal, but real behaviour is unmeasured.
+- Casual income (~12 coins/min) rests on assumed drink times; recheck after the first playtest.
+- Shop themes recolour walls/floor/trim/roof/awning only; no furniture variants yet.
 
 ## Technical
+- HUD layout is verified only by a geometric test with **estimated** text heights and reserved zones
+  approximating Roblox's thumbstick (260×200 px phone / 330×260 tablet), jump button (120/170 px) and
+  chat window (430×250 px). Real sizes vary by Roblox version — confirm in the Device Emulator and on a phone.
+- Hiding the touch controls while a station panel is open (`GuiService.TouchControlsEnabled`) is untested
+  on a real device. If it misbehaves, remove that line in `HUD.setStationOpen`; the layout does not depend on it.
+- The menu row shrinks to ~75 % on the smallest phones (buttons ~50 px tall on screen, still above the 44 px guideline).
 - `StreamingEnabled` is off for the slice; revisit if the world grows.
 - Analytics custom fields use AnalyticsService; confirm events appear in the Creator Dashboard after publishing.

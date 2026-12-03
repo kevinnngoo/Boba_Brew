@@ -1,0 +1,194 @@
+-- Headless END-TO-END server run: a player joins, gets a shop, a customer orders, the player
+-- walks to each station and calls the real remote handlers, serves, and gets rewarded.
+-- Also exercises exploits (wrong shop, spam serve, bad args). Uses RobloxMock (API-validated).
+local Mock = require("tests/smoke/RobloxMock")
+local sharedProxy = setmetatable({ __path = "src/shared" }, {
+	__index = function(_, k)
+		local function px(path)
+			return setmetatable({ __path = path }, { __index = function(_, kk) return px(path .. "/" .. kk) end })
+		end
+		return px("src/shared/" .. k)
+	end,
+})
+Mock.install(sharedProxy)
+local passed, failed = 0, 0
+local function check(name, fn)
+	local ok, err = pcall(fn)
+	if ok then passed += 1; print("ok   " .. name) else failed += 1; print("FAIL " .. name .. "\n     " .. tostring(err)) end
+end
+
+-- Boot the real server
+local Net = require("src/shared/Net")
+Net.setupServer()
+local names = { "PlayerDataService", "WorldService", "BobaAnalytics", "CustomerService", "OrderService", "PurchaseService" }
+local S = {}
+for _, n in names do S[n] = require("src/server/Services/" .. n) end
+for _, n in names do S[n].Init() end
+for _, n in names do S[n].Start() end
+
+local rs = game:GetService("ReplicatedStorage")
+local remotes = rs:FindFirstChild("BobaRemotes")
+local lastState, fx = nil, {}
+rawset(remotes:FindFirstChild("State"), "FireClient", function(_, _, payload) lastState = payload end)
+rawset(remotes:FindFirstChild("Fx"), "FireClient", function(_, _, kind, payload) table.insert(fx, { kind = kind, p = payload }) end)
+local Act = remotes:FindFirstChild("Act").OnServerInvoke
+local Shop = remotes:FindFirstChild("Shop").OnServerInvoke
+
+local function makePlayer(id, name)
+	local p = Instance.new("Player")
+	Mock.setInternal(p, "UserId", id)
+	Mock.setInternal(p, "DisplayName", name)
+	p.Parent = game:GetService("Players")
+	local char = Instance.new("Model")
+	local hrp = Instance.new("Part", char); hrp.Name = "HumanoidRootPart"
+	local hand = Instance.new("Part", char); hand.Name = "RightHand"
+	p.Character = char
+	return p, hrp
+end
+
+local ana, anaHrp = makePlayer(101, "Ana")
+local ben, benHrp = makePlayer(102, "Ben")
+
+os.clock = Mock.clock -- services measure minigame time and rate limits with os.clock
+local function advance(sec) Mock.runFor(sec) end
+
+check("players join, data loads (memory mode), each claims a different shop", function()
+	game:GetService("Players").PlayerAdded:Fire(ana)
+	assert(lastState and lastState.plotId, "Ana got state + plot")
+	assert(lastState.memoryOnly == true, "memory mode flagged in Studio without API access")
+	local anaPlot = lastState.plotId
+	game:GetService("Players").PlayerAdded:Fire(ben)
+	assert(lastState.plotId ~= anaPlot, "Ben has a different plot")
+	advance(25) -- customers spawn and walk to the counters
+end)
+
+local plotA = S.WorldService.get(ana)
+local plotB = S.WorldService.get(ben)
+local function at(hrp, plot, station)
+	hrp.CFrame = plot.stations[station].CFrame
+	advance(1.5) -- walking between stations takes a moment
+end
+
+check("first customer arrived with the tutorial order (Classic Milk Tea)", function()
+	local sess = S.OrderService.getSession(ana)
+	assert(sess.order, "Ana has an order")
+	assert(sess.order.recipeId == "classic_milk_tea", "tutorial order")
+	assert(S.CustomerService.isWaitingAtCounter(ana), "customer waiting at counter")
+end)
+
+check("cannot use stations from far away or in someone else's shop", function()
+	at(anaHrp, plotB, "Brewer") -- Ana walks into Ben's shop
+	local ok, err = Act(ana, "cup", "cup_regular")
+	assert(ok == false and err == "too_far", "got " .. tostring(err))
+	at(anaHrp, plotA, "Counter")
+	ok, err = Act(ana, "cup", "cup_regular")
+	assert(ok == false and err == "too_far", "counter is far from brewer")
+end)
+
+check("rejects malformed arguments", function()
+	at(anaHrp, plotA, "Brewer")
+	assert(select(2, Act(ana, 42)) == "bad_request")
+	assert(select(2, Act(ana, "cup", {})) == "bad_arg")
+	assert(select(2, Act(ana, "cup", string.rep("x", 100))) == "bad_arg")
+	assert(select(2, Act(ana, "giveCoins", 1)) == "unknown_action")
+end)
+
+
+check("full drink at each station, held cup appears, serve pays + XP", function()
+	at(anaHrp, plotA, "Brewer")
+	assert(Act(ana, "cup", "cup_regular"))
+	assert(ana.Character:FindFirstChild("HeldCup"), "held cup welded to hand")
+	assert(Act(ana, "brewStart", "black_tea"))
+	assert(select(2, Act(ana, "brewFinish", 1)) == "too_fast", "min brew time enforced")
+	advance(2)
+	assert(Act(ana, "brewFinish", 0.95))
+	at(anaHrp, plotA, "Mixins"); assert(Act(ana, "addin", "milk"))
+	at(anaHrp, plotA, "Toppings"); assert(Act(ana, "topping", "tapioca"))
+	at(anaHrp, plotA, "IceSugar")
+	assert(Act(ana, "ice", lastState.order.ice)); assert(Act(ana, "sweet", lastState.order.sweet))
+	at(anaHrp, plotA, "ShakeSeal")
+	assert(Act(ana, "shakeStart")); advance(2); assert(Act(ana, "shakeFinish", 0.9)); assert(Act(ana, "seal"))
+	assert(lastState.drink.sealed)
+	at(anaHrp, plotA, "Counter")
+	local ok, err = Act(ana, "serve")
+	assert(ok, "serve failed: " .. tostring(err))
+	local served = fx[#fx]
+	assert(served.kind == "served" and served.p.accepted and served.p.stars == 3, "3-star serve")
+	assert(lastState.coins == served.p.coins and lastState.coins > 0, "coins credited")
+	assert(lastState.xp == 20, "xp credited")
+	assert(lastState.tutorial.step == 2, "tutorial advanced to the menu intro")
+	assert(not ana.Character:FindFirstChild("HeldCup"), "cup handed over")
+	assert(not S.CustomerService.isWaitingAtCounter(ana), "served customer stepped away")
+	advance(40) -- customer sits, sips, leaves; next customer arrives
+	assert(S.CustomerService.isWaitingAtCounter(ana), "next customer arrived and ordered")
+	assert(lastState.order and lastState.order.id == 2, "second order")
+end)
+
+check("spamming serve after serving pays nothing", function()
+	local coins = lastState.coins
+	for _ = 1, 5 do Act(ana, "serve") end
+	assert(lastState.coins == coins, "no extra coins")
+end)
+
+check("shop purchases validate coins/level and update the shop", function()
+	local ok, err = Shop(ana, "upgrade", "pro_kettle")
+	assert(not ok and err == "level")
+	ok = Shop(ana, "upgrade", "tip_jar")
+	-- ~43 coins after first 3-star drink with bonus: not enough for the 80-coin tip jar yet
+	assert(ok == false, "tip jar should be unaffordable after one drink")
+	assert(select(2, Shop(ana, "hack", "tip_jar")) == "bad_request")
+end)
+
+check("theme + expansion through the Shop remote; tier 2 lets two customers line up", function()
+	local data = S.PlayerDataService.get(ana)
+	data.coins = 2000
+	data.xp = 400 -- level 4
+	advance(5)
+	assert(Shop(ana, "theme", "strawberry_cafe"))
+	assert(lastState.theme == "strawberry_cafe" and lastState.coins == 1750, "theme bought")
+	advance(5)
+	assert(Shop(ana, "expand", "next"))
+	assert(lastState.shopTier == 2, "expanded")
+	assert(plotA.cosmetics.tier2.Parent == plotA.model, "patio built")
+	advance(30) -- with tier 2, a second customer comes and queues behind the first
+	assert(S.CustomerService.lineLength(ana) == 2, "two customers in line, got " .. S.CustomerService.lineLength(ana))
+end)
+
+check("customers wait patiently, then leave politely with no penalty; line moves up", function()
+	local coins = lastState.coins
+	local firstOrder = lastState.order and lastState.order.id
+	advance(300) -- beyond normal patience (240s)
+	assert(lastState.coins == coins, "no coin penalty")
+	assert(lastState.order == nil or lastState.order.id ~= firstOrder, "impatient customer left; next one stepped up")
+end)
+
+check("tutorial finish + settings are validated and stored", function()
+	local tut = remotes:FindFirstChild("Tutorial")
+	tut.OnServerEvent:Fire(ana, "finish")
+	assert(lastState.tutorial.done == true)
+	local set = remotes:FindFirstChild("Settings")
+	set.OnServerEvent:Fire(ana, { music = 5, sfx = 0 / 0, reducedMotion = true })
+	local data = S.PlayerDataService.get(ana)
+	assert(data.settings.music == 1 and data.settings.sfx == 0.8 and data.settings.reducedMotion == true)
+end)
+
+check("rate limiter throttles a remote spam burst", function()
+	local throttled = 0
+	for _ = 1, 40 do
+		local _, err = Act(ana, "ice", "regular")
+		if err == "slow_down" then throttled += 1 end
+	end
+	assert(throttled > 0, "expected throttling")
+end)
+
+check("player leaving frees the shop and customer", function()
+	game:GetService("Players").PlayerRemoving:Fire(ana)
+	assert(S.WorldService.get(ana) == nil)
+	assert(plotA.model:GetAttribute("OwnerUserId") == 0)
+	assert(not S.CustomerService.isWaitingAtCounter(ana))
+end)
+
+advance(60)
+for _, e in Mock.errors do failed += 1; print("FAIL (in thread) " .. e) end
+print(string.format("\nAPI checks: %d · e2e: %d passed, %d failed", Mock.apiChecks, passed, failed))
+if failed > 0 then error("e2e failed") end

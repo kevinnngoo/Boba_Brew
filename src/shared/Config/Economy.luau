@@ -15,7 +15,7 @@ return {
 	XpPerDrinkBase = 10,
 	XpPerExtraStar = 5,
 	-- Cumulative XP needed to REACH level i+1 (index 1 => level 2).
-	LevelXp = { 60, 180, 360, 600, 900, 1300, 1800, 2400, 3100, 3900 } :: { number },
+	LevelXp = { 60, 180, 360, 600, 900, 1300, 1800, 2400, 3100, 3900, 4800, 5800, 6900, 8100 } :: { number },
 
 	-- Customer timing (seconds). Generous by design.
 	CustomerPatience = 240,
@@ -42,9 +42,11 @@ return {
 			description = "Pink window flower boxes for your storefront.", effect = { cosmetic = "flower_boxes" } },
 	},
 
-	-- Shop tiers (Phase 2 will add physical expansions). Only tier 1 & 2 are in scope for MVP.
+	-- Shop tiers: physical expansions that change how the shop plays (a savings goal, not a rebirth).
 	ShopTiers = {
-		{ tier = 1, name = "Little Boba Stand", cost = 0, unlockLevel = 1 },
-		{ tier = 2, name = "Neighborhood Boba Shop", cost = 1500, unlockLevel = 5 },
+		{ tier = 1, name = "Little Boba Stand", cost = 0, unlockLevel = 1, queue = 1,
+			description = "Your cozy starting stand." },
+		{ tier = 2, name = "Neighborhood Boba Shop", cost = 550, unlockLevel = 3, queue = 2,
+			description = "A second customer waits in line, plus a sunny patio with more seats." },
 	},
 }

@@ -190,4 +190,51 @@ function ShopSession.learnRecipe(self: any, id: any): (boolean, string?)
 	return true
 end
 
+-- Shop themes: buy once (coins), then equip freely. Returns ok, err, action ("bought"|"equipped").
+function ShopSession.theme(self: any, id: any): (boolean, string?, string?)
+	local Themes = self.deps.Themes
+	if typeof(id) ~= "string" or not Themes then
+		return false, "bad_arg"
+	end
+	local t = Themes.ById[id]
+	if not t then
+		return false, "unknown"
+	end
+	local cos = self.data.cosmetics
+	local owned = t.cost == 0 or cos.owned[id] == true
+	if not owned then
+		local ok, err = EconomyLogic.canBuy(self.data.coins, self:level(), t.cost, t.unlockLevel, false)
+		if not ok then
+			return false, err
+		end
+		self.data.coins -= t.cost
+		cos.owned[id] = true
+		cos.equipped.theme = id
+		return true, nil, "bought"
+	end
+	cos.equipped.theme = id
+	return true, nil, "equipped"
+end
+
+-- Expand to the next shop tier (one step at a time).
+function ShopSession.expand(self: any): (boolean, string?)
+	local tiers = self.deps.Economy.ShopTiers
+	local nextTier = tiers[self.data.shopTier + 1]
+	if not nextTier then
+		return false, "max"
+	end
+	local ok, err = EconomyLogic.canBuy(self.data.coins, self:level(), nextTier.cost, nextTier.unlockLevel, false)
+	if not ok then
+		return false, err
+	end
+	self.data.coins -= nextTier.cost
+	self.data.shopTier = nextTier.tier
+	return true
+end
+
+function ShopSession.queueSize(self: any): number
+	local t = self.deps.Economy.ShopTiers[self.data.shopTier]
+	return t and t.queue or 1
+end
+
 return ShopSession

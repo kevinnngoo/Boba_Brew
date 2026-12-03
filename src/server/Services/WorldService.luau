@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Palette = require(Shared.Config.Palette)
+local Themes = require(Shared.Config.Themes)
 local Util = require(Shared.Util)
 local C = Util.color
 
@@ -24,6 +25,8 @@ export type Plot = {
 	spawnCF: CFrame,
 	customerSpawnCF: CFrame,
 	seatCFs: { CFrame },
+	baseSeatCount: number,
+	tier2Seats: { CFrame },
 	sign: TextLabel,
 	menu: TextLabel,
 	cosmetics: { [string]: Instance },
@@ -326,33 +329,39 @@ local function buildShop(root: Instance, id: number, origin: CFrame, accentHex: 
 		return origin * CFrame.new(x, y, z)
 	end
 	local wood, woodDark, cream = C(Palette.Wood), C(Palette.WoodDark), C(Palette.CreamLight)
+	-- Tag parts that shop themes recolor.
+	local function R(p: BasePart, role: string): BasePart
+		p:SetAttribute("ThemeRole", role)
+		return p
+	end
 
 	-- Floor, walls, roof
-	newPart(model, Vector3.new(32, 1, 24), at(0, 0.5, -2), Color3.fromRGB(214, 174, 138), Enum.Material.WoodPlanks).Name = "Floor"
-	newPart(model, Vector3.new(32, 12, 1), at(0, 6.5, -14), cream, Enum.Material.Plaster)
-	newPart(model, Vector3.new(32, 1.2, 1.2), at(0, 2, -13.4), wood, Enum.Material.Wood)
+	R(newPart(model, Vector3.new(32, 1, 24), at(0, 0.5, -2), Color3.fromRGB(214, 174, 138), Enum.Material.WoodPlanks), "floor").Name = "Floor"
+	R(newPart(model, Vector3.new(32, 12, 1), at(0, 6.5, -14), cream, Enum.Material.Plaster), "wall")
+	R(newPart(model, Vector3.new(32, 1.2, 1.2), at(0, 2, -13.4), wood, Enum.Material.Wood), "trim")
 	for _, x in { -16, 16 } do
-		newPart(model, Vector3.new(1, 4, 24), at(x, 2.5, -2), cream, Enum.Material.Plaster)
-		newPart(model, Vector3.new(1, 3, 24), at(x, 11, -2), cream, Enum.Material.Plaster)
-		newPart(model, Vector3.new(1, 5, 4), at(x, 7, -12), cream, Enum.Material.Plaster)
-		newPart(model, Vector3.new(1, 5, 4), at(x, 7, 8), cream, Enum.Material.Plaster)
+		R(newPart(model, Vector3.new(1, 4, 24), at(x, 2.5, -2), cream, Enum.Material.Plaster), "wall")
+		R(newPart(model, Vector3.new(1, 3, 24), at(x, 11, -2), cream, Enum.Material.Plaster), "wall")
+		R(newPart(model, Vector3.new(1, 5, 4), at(x, 7, -12), cream, Enum.Material.Plaster), "wall")
+		R(newPart(model, Vector3.new(1, 5, 4), at(x, 7, 8), cream, Enum.Material.Plaster), "wall")
 		local win = newPart(model, Vector3.new(0.3, 5, 16), at(x, 7, -2), C(Palette.Sky), Enum.Material.Glass)
 		win.Transparency = 0.55
-		newPart(model, Vector3.new(1.3, 0.5, 24), at(x, 4.6, -2), wood, Enum.Material.Wood)
+		R(newPart(model, Vector3.new(1.3, 0.5, 24), at(x, 4.6, -2), wood, Enum.Material.Wood), "trim")
 	end
-	newPart(model, Vector3.new(34, 1, 26), at(0, 13, -2), woodDark, Enum.Material.Wood)
-	newPart(model, Vector3.new(30, 0.6, 22), at(0, 12.3, -2), cream, Enum.Material.Plaster)
+	R(newPart(model, Vector3.new(34, 1, 26), at(0, 13, -2), woodDark, Enum.Material.Wood), "roof")
+	R(newPart(model, Vector3.new(30, 0.6, 22), at(0, 12.3, -2), cream, Enum.Material.Plaster), "wall")
 	-- Striped awning
 	for i = 0, 7 do
 		local stripe = newPart(model, Vector3.new(4, 0.4, 6), at(-14 + i * 4, 11.2, 12) * CFrame.Angles(math.rad(22), 0, 0),
 			if i % 2 == 0 then accent else cream)
+		R(stripe, if i % 2 == 0 then "accent" else "awning")
 		decor(stripe)
 	end
 	-- Front sign
-	local signPart = newPart(model, Vector3.new(18, 3.2, 0.6), at(0, 15.2, 10.6), wood, Enum.Material.Wood)
+	local signPart = R(newPart(model, Vector3.new(18, 3.2, 0.6), at(0, 15.2, 10.6), wood, Enum.Material.Wood), "trim")
 	local sign = surfaceText(signPart, Enum.NormalId.Front, "Open Boba Shop", cream)
-	vcyl(model, 0.6, 3.6, at(-9.6, 15.2, 10.6), accent)
-	vcyl(model, 0.6, 3.6, at(9.6, 15.2, 10.6), accent)
+	R(vcyl(model, 0.6, 3.6, at(-9.6, 15.2, 10.6), accent), "accent")
+	R(vcyl(model, 0.6, 3.6, at(9.6, 15.2, 10.6), accent), "accent")
 
 	-- Interior lanterns
 	for _, x in { -8, 0, 8 } do
@@ -408,7 +417,7 @@ local function buildShop(root: Instance, id: number, origin: CFrame, accentHex: 
 				decor(b)
 			end
 		end
-		newPart(model, Vector3.new(5.2, 0.6, 3.2), cf * CFrame.new(0, 9.7, 0), accent)
+		R(newPart(model, Vector3.new(5.2, 0.6, 3.2), cf * CFrame.new(0, 9.7, 0), accent), "accent")
 		body.Name = "Mixins"
 		stationPrompt(body, "Mixins", id)
 		stations.Mixins = body
@@ -472,7 +481,7 @@ local function buildShop(root: Instance, id: number, origin: CFrame, accentHex: 
 		local cf = at(0, 0, 7)
 		newPart(model, Vector3.new(18, 3.6, 2.6), cf * CFrame.new(0, 2.8, 0), wood, Enum.Material.Wood)
 		local top = newPart(model, Vector3.new(18.6, 0.35, 3.2), cf * CFrame.new(0, 4.75, 0), cream, Enum.Material.Marble)
-		newPart(model, Vector3.new(18.2, 1.2, 0.2), cf * CFrame.new(0, 2.4, 1.35), accent)
+		R(newPart(model, Vector3.new(18.2, 1.2, 0.2), cf * CFrame.new(0, 2.4, 1.35), accent), "accent")
 		local bell = ball(model, 0.7, cf * CFrame.new(5.5, 5.2, 0.6), C(Palette.Gold), Enum.Material.Metal)
 		decor(bell)
 		top.Name = "Counter"
@@ -496,7 +505,7 @@ local function buildShop(root: Instance, id: number, origin: CFrame, accentHex: 
 		vcyl(model, 2.8, 0.5, tcf * CFrame.new(0, 1.4, 0), woodDark, Enum.Material.Wood)
 		vcyl(model, 0.3, 4, tcf * CFrame.new(0, 2.9, 0), cream, Enum.Material.Wood)
 		vcyl(model, 7, 0.25, tcf * CFrame.new(0, 3.5, 0), woodDark)
-		local umbrella = vcyl(model, 0.6, 7.5, tcf * CFrame.new(0, 7, 0), accent)
+		local umbrella = R(vcyl(model, 0.6, 7.5, tcf * CFrame.new(0, 7, 0), accent), "accent")
 		decor(umbrella)
 		for _, dx in { -2.4, 2.4 } do
 			newPart(model, Vector3.new(1.6, 0.4, 1.6), tcf * CFrame.new(dx, 1.8, 0), C(Palette.Cream))
@@ -541,6 +550,41 @@ local function buildShop(root: Instance, id: number, origin: CFrame, accentHex: 
 			flowerBed(boxes, at(x, 3.6, -2) * CFrame.Angles(0, math.pi / 2, 0), 14)
 		end
 		cosmetics.flower_boxes = boxes
+
+		-- Tier 2 "Neighborhood Boba Shop": wooden patio, two more tables, planters, lantern posts.
+		local patio = Instance.new("Model")
+		patio.Name = "tier2"
+		R(newPart(patio, Vector3.new(44, 0.5, 12), at(0, 0.25, 18), Color3.fromRGB(214, 174, 138), Enum.Material.WoodPlanks), "floor")
+		for _, x in { -21.5, 21.5 } do
+			R(newPart(patio, Vector3.new(1, 2.2, 12), at(x, 1.1, 18), wood, Enum.Material.Wood), "trim")
+			local planter = newPart(patio, Vector3.new(2.4, 1.6, 2.4), at(x, 1.3, 24.5), C(Palette.CreamLight), Enum.Material.Plaster)
+			local _ = planter
+			local bush = ball(patio, 3, at(x, 3, 24.5), C(Palette.Matcha), Enum.Material.Grass)
+			decor(bush)
+			vcyl(patio, 9, 0.5, at(x, 4.5, 12.5), woodDark, Enum.Material.Wood)
+			local lamp = ball(patio, 1.4, at(x, 9.4, 12.5), C(Palette.Cream))
+			decor(lamp)
+			light(lamp, 14, 0.8)
+		end
+		for _, x in { -18, 18 } do
+			local tcf = at(x, 0, 21)
+			vcyl(patio, 2.8, 0.5, tcf * CFrame.new(0, 1.9, 0), woodDark, Enum.Material.Wood)
+			vcyl(patio, 0.3, 3.6, tcf * CFrame.new(0, 3.4, 0), cream, Enum.Material.Wood)
+			for _, dz in { -2.2, 2.2 } do
+				newPart(patio, Vector3.new(1.6, 0.4, 1.6), tcf * CFrame.new(0, 2.3, dz), C(Palette.Cream))
+			end
+		end
+		local star = R(newPart(patio, Vector3.new(4.5, 1.4, 0.3), at(0, 17.4, 10.6), accent), "accent")
+		surfaceText(star, Enum.NormalId.Front, "★ Tier 2 ★", C(Palette.Ink))
+		decor(star)
+		cosmetics.tier2 = patio
+	end
+
+	local tier2Seats = {}
+	for _, x in { -18, 18 } do
+		for _, dz in { -2.2, 2.2 } do
+			table.insert(tier2Seats, at(x, 0.5, 21 + dz) * CFrame.Angles(0, if dz < 0 then 0 else math.pi, 0))
+		end
 	end
 
 	model.Parent = root
@@ -555,6 +599,8 @@ local function buildShop(root: Instance, id: number, origin: CFrame, accentHex: 
 		spawnCF = at(0, 3, -4) * CFrame.Angles(0, math.pi, 0), -- barista faces the counter (+Z)
 		customerSpawnCF = at(if id % 2 == 0 then -14 else 14, 0, 40),
 		seatCFs = seatCFs,
+		baseSeatCount = #seatCFs,
+		tier2Seats = tier2Seats,
 		sign = sign,
 		menu = menu,
 		cosmetics = cosmetics,
@@ -611,18 +657,44 @@ function WorldService.release(player: Player)
 	plot.model:SetAttribute("OwnerUserId", 0)
 	plot.sign.Text = "Open Boba Shop"
 	plot.menu.Text = "MENU"
-	for _, c in plot.cosmetics do
-		c.Parent = nil
-	end
+	WorldService.applyCosmetics(plot, {}, 1, Themes.Default)
 end
 
 function WorldService.get(player: Player): Plot?
 	return byPlayer[player]
 end
 
-function WorldService.applyCosmetics(plot: Plot, upgrades: { [string]: boolean })
+-- Shows owned cosmetic upgrades, the tier-2 patio, and recolors the shop with its theme.
+function WorldService.applyCosmetics(plot: Plot, upgrades: { [string]: boolean }, tier: number?, themeId: string?)
 	for id, inst in plot.cosmetics do
-		inst.Parent = if upgrades[id] then plot.model else nil
+		local show = if id == "tier2" then (tier or 1) >= 2 else upgrades[id] == true
+		inst.Parent = if show then plot.model else nil
+	end
+	-- Seats: the patio adds four more.
+	while #plot.seatCFs > plot.baseSeatCount do
+		table.remove(plot.seatCFs)
+	end
+	if (tier or 1) >= 2 then
+		for _, cf in plot.tier2Seats do
+			table.insert(plot.seatCFs, cf)
+		end
+	end
+	local theme = Themes.ById[themeId or Themes.Default] or Themes.ById[Themes.Default]
+	local colors = theme.colors :: any
+	local accentHex = colors.accent or plot.accent
+	local function paint(container: Instance)
+		for _, d in container:GetDescendants() do
+			local role = d:GetAttribute("ThemeRole")
+			if role and d:IsA("BasePart") then
+				d.Color = C(if role == "accent" then accentHex else colors[role])
+			end
+		end
+	end
+	paint(plot.model)
+	for _, inst in plot.cosmetics do
+		if inst.Parent == nil then
+			paint(inst) -- keep hidden cosmetics in sync so they match when shown
+		end
 	end
 end
 

@@ -26,5 +26,10 @@ Observe silently for the first 10 minutes. Note where people hesitate or ask for
 14. Any bugs? (what you did → what happened)
 15. **Did you want to make another cup when we stopped?**
 
+## Device checks (do at least one real phone)
+- Open each station: the thumbstick and jump button should hide and return when you tap ✕.
+- With an order showing and the coach visible, nothing should overlap or sit under your thumbs.
+- Note if the menu buttons feel too small on the smallest phone.
+
 ## Metrics to read afterwards (Creator Dashboard → Analytics)
 Onboarding funnel steps 1–7, DrinkServed (stars), DrinkRemake, RecipeDiscovered, UpgradeBought, LevelReached.

@@ -57,10 +57,29 @@ check("WorldService builds village + 6 shops", function()
 	print(string.format("     world instances created: %d (parts: %d)", Mock.created - before, Mock.byClass.Part or 0))
 end)
 
+check("Themes recolor every shop and the tier-2 patio toggles with seats", function()
+	local Themes = require("src/shared/Config/Themes")
+	local p = WorldService.all()[1]
+	for _, t in Themes.List do
+		WorldService.applyCosmetics(p, { fairy_lights = true }, 2, t.id)
+	end
+	assert(p.cosmetics.tier2.Parent == p.model, "patio shown at tier 2")
+	assert(#p.seatCFs == p.baseSeatCount + 4, "patio seats added")
+	-- a wall now has the last theme's wall color
+	local wall
+	for _, d in p.model:GetDescendants() do
+		if d:GetAttribute("ThemeRole") == "wall" then wall = d break end
+	end
+	local want = Color3.fromHex(Themes.List[#Themes.List].colors.wall)
+	assert(math.abs(wall.Color.R - want.R) < 1e-6, "wall recolored")
+	WorldService.applyCosmetics(p, {}, 1, "classic")
+	assert(p.cosmetics.tier2.Parent == nil and #p.seatCFs == p.baseSeatCount, "back to tier 1")
+end)
+
 check("Plot claim/release, ownership and station distance checks", function()
 	local Players = game:GetService("Players")
-	local a = Instance.new("Player"); a.UserId = 11; a.DisplayName = "Ana"
-	local b = Instance.new("Player"); b.UserId = 12; b.DisplayName = "Ben"
+	local a = Instance.new("Player"); Mock.setInternal(a, "UserId", 11); Mock.setInternal(a, "DisplayName", "Ana")
+	local b = Instance.new("Player"); Mock.setInternal(b, "UserId", 12); Mock.setInternal(b, "DisplayName", "Ben")
 	local pa = WorldService.claim(a)
 	local pb = WorldService.claim(b)
 	assert(pa and pb and pa ~= pb, "distinct plots")
@@ -97,7 +116,7 @@ local function fakeState(drink, order, tutorial)
 		coins = 135, xp = 70, level = 2, levelInto = 10, levelNeed = 120, reputation = 3,
 		order = order, drink = drink,
 		recipes = { classic_milk_tea = { learned = true, made = 3, best = 3 }, strawberry_cloud = { discovered = true, made = 0, best = 0 } },
-		upgrades = { tip_jar = true }, tutorial = tutorial or { done = false, step = 1 },
+		upgrades = { tip_jar = true }, shopTier = 1, theme = "classic", ownedCosmetics = { strawberry_cafe = true }, tutorial = tutorial or { done = false, step = 1 },
 		settings = { music = 0.6, sfx = 0.8, reducedMotion = false }, stats = { served = 3 }, plotId = 1, memoryOnly = true,
 	}
 end
@@ -145,13 +164,20 @@ for _, station in { "Brewer", "Mixins", "Toppings", "IceSugar", "ShakeSeal" } do
 end
 
 check("Menus render: recipe book, upgrades, settings", function()
-	for _, m in { "recipes", "upgrades", "settings" } do
+	for _, m in { "recipes", "upgrades", "themes", "settings" } do
 		Menus.open(m)
 		Menus.close()
 	end
 end)
 
-print(string.format("\nsmoke: %d passed, %d failed", passed, failed))
+Mock.runFor(30) -- let deferred/delayed UI work (toasts, auto-close loop) run
+for _, e in Mock.errors do failed += 1; print("FAIL (in thread) " .. e) end
+local dep = {}
+for k in Mock.deprecated do table.insert(dep, k) end
+table.sort(dep)
+print(string.format("\nAPI member/enum checks performed: %d", Mock.apiChecks))
+if #dep > 0 then print("Deprecated APIs used: " .. table.concat(dep, ", ")) end
+print(string.format("smoke: %d passed, %d failed", passed, failed))
 if failed > 0 then
 	error("smoke failed")
 end

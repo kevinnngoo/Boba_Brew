@@ -11,7 +11,7 @@ Replace them with analytics/playtest data once available.
 `coins = round(baseReward × starMult[stars] × (1.25 if large cup)) + tip + firstDrinkBonus`
 starMult = 0.7 / 1.0 / 1.3 · XP = 10 + 5×(stars−1) · rejected drinks pay 0 and cost 0.
 
-## Results (simulation run on 2026-12-03, after one tuning pass)
+## Results — first pass (superseded, kept for the log)
 | Milestone (target) | Casual 70s/drink | Average 50s | Skilled 34s |
 |---|---|---|---|
 | First drink (1–2 min) | 1.6 min ✅ | 1.2 ✅ | 0.9 ✅ |
@@ -20,7 +20,19 @@ starMult = 0.7 / 1.0 / 1.3 · XP = 10 + 5×(stars−1) · rejected drinks pay 0 
 | First 350+ coin purchase (20–40 min) | never in 2h ❌ | 106 min ❌ | 62 min ❌ |
 | Unspent coins @ 120 min | 158 | 219 | 472 |
 
-## Findings
+## Results — after Tier 2 + themes (2026-12-03, "goal" policy: saves for Tier 2 once Lv 3)
+| Milestone (target) | Casual 70s/drink | Average 50s | Skilled 34s |
+|---|---|---|---|
+| First drink (1–2 min) | ✅ | 1.2 ✅ | 0.9 ✅ |
+| First recipe (10–15 min) | 16.7 (slightly late) | 10.8 ✅ | 6.5 (early) |
+| Tier 2 expansion / first 350+ purchase (20–40 min) | 65.5 ❌ late | 41.5 ≈ ✅ | 24.9 ✅ |
+| Level @ 120 min (max 15) | 6 | 8 | 10 |
+| Unspent coins @ 120 min | 102 | 153 | 207 |
+
+With the "cheapest" policy nobody expands within 2 h, so the Upgrades screen pins Expand as a goal.
+Full output: [economy_sim_output.txt](economy_sim_output.txt). Profiles remain assumptions.
+
+## Findings (first pass)
 - ✅ **No runaway coin hoarding** (the Brainrot Elf Factory issue): unspent coins stay < 500 after 2 h
   because there is always something meaningful to buy.
 - ✅ First drink / first purchase / first recipe land close to targets for casual–average players.
@@ -34,3 +46,6 @@ starMult = 0.7 / 1.0 / 1.3 · XP = 10 + 5×(stars−1) · rejected drinks pay 0 
 ## Tuning pass log
 1. Initial: recipe costs 120–720, Pro Kettle 420 → average first 400+ purchase rarely within 2 h.
 2. Lowered recipe costs (100–600) and Pro Kettle (350); sim policy changed to cheapest-first across all items.
+3. Added Tier 2 (tried 800 → 650 → 550 coins, Lv 3) and themes (250–550); added "goal" policy and a
+   queue-throughput model; extended levels to 15. Casual is still late — deliberately not over-tuned
+   until real drink times are measured.
