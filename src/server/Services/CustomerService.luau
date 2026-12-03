@@ -1,0 +1,499 @@
+--!strict
+-- Charming NPC customers built from parts (no Humanoid: cheap, no pathfinding failures).
+-- One customer per shop at a time in the vertical slice; queue support is a Phase 2 item.
+-- Flow: spawn -> walk to counter -> order bubble -> (served) react -> sit -> leave.
+
+local TweenService = game:GetService("TweenService")
+
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Customers = require(Shared.Config.Customers)
+local Recipes = require(Shared.Config.Recipes)
+local Ingredients = require(Shared.Config.Ingredients)
+local Economy = require(Shared.Config.Economy)
+local Palette = require(Shared.Config.Palette)
+local CupBuilder = require(Shared.CupBuilder)
+local Util = require(Shared.Util)
+local C = Util.color
+
+local CustomerService = {}
+
+local FACES = {
+	idle = "• ᴗ •",
+	waiting = "• ‿ •",
+	thinking = "• _ •",
+	happy = "^ ᴗ ^",
+	starry = "★ ᴗ ★",
+	sleepy = "- ᴗ -",
+}
+local WALK_SPEED = 9
+local HIP = 2.1
+
+type Npc = {
+	def: any,
+	model: Model,
+	root: BasePart,
+	bodyWeld: Weld,
+	face: TextLabel,
+	bubble: BillboardGui,
+	speech: TextLabel,
+	speechGui: BillboardGui,
+	rightArm: BasePart,
+	state: string,
+	orderId: number?,
+	spawnedAt: number,
+	token: number,
+}
+
+type ShopCtx = { player: Player, plot: any, npc: Npc?, running: boolean, lastDef: string?, patienceBonus: number }
+
+local shops: { [Player]: ShopCtx } = {}
+local rng = Random.new()
+local hooks: { onArrive: ((Player, any) -> any)?, onLeave: ((Player) -> ())? } = {}
+
+local function pick<T>(list: { T }): T
+	return list[rng:NextInteger(1, #list)]
+end
+
+-- ------------------------------------------------------------------ building
+local function weldPart(model: Model, root: BasePart, weldTo: BasePart, size: Vector3, offset: CFrame, color: Color3, shape: Enum.PartType?): Part
+	local p = Instance.new("Part")
+	p.Size = size
+	p.Color = color
+	p.Material = Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Massless = true
+	if shape then
+		p.Shape = shape
+	end
+	p.CFrame = weldTo.CFrame * offset
+	local w = Instance.new("WeldConstraint")
+	w.Part0 = weldTo
+	w.Part1 = p
+	w.Parent = p
+	p.Parent = model
+	local _ = root
+	return p
+end
+
+local function buildNpc(def: any, cf: CFrame): Npc
+	local model = Instance.new("Model")
+	model.Name = "Customer_" .. def.id
+	local root = Instance.new("Part")
+	root.Name = "Root"
+	root.Size = Vector3.new(1, 1, 1)
+	root.Transparency = 1
+	root.Anchored = true
+	root.CanCollide = false
+	root.CanQuery = false
+	root.CFrame = cf * CFrame.new(0, HIP, 0)
+	root.Parent = model
+	model.PrimaryPart = root
+
+	-- Legs stay on the root; the upper body hangs off a Weld we can bob while walking.
+	local pants = C(Palette.BrownSugar)
+	weldPart(model, root, root, Vector3.new(0.9, 1.9, 0.9), CFrame.new(-0.5, -1.1, 0), pants)
+	weldPart(model, root, root, Vector3.new(0.9, 1.9, 0.9), CFrame.new(0.5, -1.1, 0), pants)
+
+	local torso = Instance.new("Part")
+	torso.Name = "Torso"
+	torso.Size = Vector3.new(2.1, 2, 1.2)
+	torso.Color = C(def.shirt)
+	torso.Material = Enum.Material.SmoothPlastic
+	torso.CanCollide = false
+	torso.CanQuery = false
+	torso.Massless = true
+	torso.CFrame = root.CFrame * CFrame.new(0, 1, 0)
+	local bodyWeld = Instance.new("Weld")
+	bodyWeld.Part0 = root
+	bodyWeld.Part1 = torso
+	bodyWeld.C0 = CFrame.new(0, 1, 0)
+	bodyWeld.Parent = torso
+	torso.Parent = model
+
+	local skin = C(def.skin)
+	local leftArm = weldPart(model, root, torso, Vector3.new(0.7, 1.8, 0.7), CFrame.new(-1.45, -0.05, 0), skin)
+	local rightArm = weldPart(model, root, torso, Vector3.new(0.7, 1.8, 0.7), CFrame.new(1.45, -0.05, 0), skin)
+	local _ = leftArm
+	local head = weldPart(model, root, torso, Vector3.new(2.1, 2, 2), CFrame.new(0, 2.05, 0), skin)
+	head.Name = "Head"
+	local hair = C(def.hair)
+	weldPart(model, root, head, Vector3.new(2.25, 0.6, 2.2), CFrame.new(0, 1.1, 0), hair)
+	weldPart(model, root, head, Vector3.new(2.25, 1.6, 0.4), CFrame.new(0, 0.3, 1.05), hair)
+	-- Rosy cheeks
+	for _, x in { -0.65, 0.65 } do
+		local cheek = weldPart(model, root, head, Vector3.new(0.4, 0.25, 0.05), CFrame.new(x, -0.35, -1.01), C(Palette.Strawberry))
+		cheek.Transparency = 0.2
+	end
+	if def.accessory == "glasses" then
+		weldPart(model, root, head, Vector3.new(1.7, 0.12, 0.06), CFrame.new(0, 0.2, -1.04), C(Palette.Ink))
+	elseif def.accessory == "beret" then
+		weldPart(model, root, head, Vector3.new(0.4, 2.4, 2.4), CFrame.new(0.2, 1.45, 0) * CFrame.Angles(0, 0, math.pi / 2 + 0.15), C(Palette.Matcha), Enum.PartType.Cylinder)
+	elseif def.accessory == "hat" then
+		weldPart(model, root, head, Vector3.new(0.25, 3, 3), CFrame.new(0, 1.45, 0) * CFrame.Angles(0, 0, math.pi / 2), C(Palette.Cream), Enum.PartType.Cylinder)
+		weldPart(model, root, head, Vector3.new(0.9, 2, 2), CFrame.new(0, 1.9, 0) * CFrame.Angles(0, 0, math.pi / 2), C(Palette.Cream), Enum.PartType.Cylinder)
+	elseif def.accessory == "bow" then
+		weldPart(model, root, head, Vector3.new(0.5, 0.5, 0.3), CFrame.new(0.7, 1.35, 0), C(Palette.Strawberry), Enum.PartType.Ball)
+		weldPart(model, root, head, Vector3.new(0.5, 0.5, 0.3), CFrame.new(1.2, 1.35, 0), C(Palette.Strawberry), Enum.PartType.Ball)
+	elseif def.accessory == "headphones" then
+		weldPart(model, root, head, Vector3.new(2.5, 0.25, 0.4), CFrame.new(0, 1.15, 0), C(Palette.Taro))
+		for _, x in { -1.15, 1.15 } do
+			weldPart(model, root, head, Vector3.new(0.45, 0.9, 0.9), CFrame.new(x, 0.2, 0), C(Palette.Taro))
+		end
+	end
+
+	-- Face
+	local faceGui = Instance.new("SurfaceGui")
+	faceGui.Face = Enum.NormalId.Front
+	faceGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	faceGui.PixelsPerStud = 50
+	faceGui.LightInfluence = 0.5
+	local face = Instance.new("TextLabel")
+	face.BackgroundTransparency = 1
+	face.Size = UDim2.fromScale(1, 0.55)
+	face.Position = UDim2.fromScale(0, 0.3)
+	face.Font = Enum.Font.GothamBold
+	face.TextScaled = true
+	face.TextColor3 = C(Palette.Ink)
+	face.Text = FACES.idle
+	face.Parent = faceGui
+	faceGui.Parent = head
+
+	-- Order bubble (filled in on arrival)
+	local bubble = Instance.new("BillboardGui")
+	bubble.Name = "OrderBubble"
+	bubble.Size = UDim2.fromOffset(250, 128)
+	bubble.StudsOffsetWorldSpace = Vector3.new(0, 6.6, 0)
+	bubble.MaxDistance = 70
+	bubble.Enabled = false
+	bubble.Adornee = head
+	bubble.Parent = model
+
+	local speechGui = Instance.new("BillboardGui")
+	speechGui.Name = "Speech"
+	speechGui.Size = UDim2.fromOffset(240, 60)
+	speechGui.StudsOffsetWorldSpace = Vector3.new(0, 3.6, 0)
+	speechGui.MaxDistance = 60
+	speechGui.Enabled = false
+	speechGui.Adornee = head
+	local frame = Instance.new("Frame")
+	frame.Size = UDim2.fromScale(1, 1)
+	frame.BackgroundColor3 = C(Palette.CreamLight)
+	Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 14)
+	local stroke = Instance.new("UIStroke", frame)
+	stroke.Color = C(Palette.BrownSugar)
+	stroke.Thickness = 2
+	local speech = Instance.new("TextLabel")
+	speech.BackgroundTransparency = 1
+	speech.Size = UDim2.new(1, -16, 1, -10)
+	speech.Position = UDim2.fromOffset(8, 5)
+	speech.Font = Enum.Font.GothamMedium
+	speech.TextScaled = true
+	speech.TextWrapped = true
+	speech.TextColor3 = C(Palette.Ink)
+	speech.Parent = frame
+	frame.Parent = speechGui
+	speechGui.Parent = model
+
+	model.Parent = workspace:WaitForChild("BobaWorld")
+	return {
+		def = def,
+		model = model,
+		root = root,
+		bodyWeld = bodyWeld,
+		face = face,
+		bubble = bubble,
+		speech = speech,
+		speechGui = speechGui,
+		rightArm = rightArm,
+		state = "walking",
+		orderId = nil,
+		spawnedAt = os.clock(),
+		token = 0,
+	}
+end
+
+local function fillBubble(npc: Npc, order: any)
+	local bubble = npc.bubble
+	bubble:ClearAllChildren()
+	local recipe = Recipes.ById[order.recipeId]
+	local frame = Instance.new("Frame")
+	frame.Size = UDim2.fromScale(1, 1)
+	frame.BackgroundColor3 = C(Palette.CreamLight)
+	Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 16)
+	local stroke = Instance.new("UIStroke", frame)
+	stroke.Color = C(recipe.lid)
+	stroke.Thickness = 4
+	local list = Instance.new("UIListLayout", frame)
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	list.Padding = UDim.new(0, 2)
+	local pad = Instance.new("UIPadding", frame)
+	pad.PaddingTop = UDim.new(0, 6)
+	pad.PaddingLeft = UDim.new(0, 8)
+	pad.PaddingRight = UDim.new(0, 8)
+	local function line(text: string, h: number, font: Enum.Font, color: string)
+		local l = Instance.new("TextLabel")
+		l.BackgroundTransparency = 1
+		l.Size = UDim2.new(1, 0, 0, h)
+		l.Font = font
+		l.TextScaled = true
+		l.TextColor3 = C(color)
+		l.Text = text
+		l.Parent = frame
+	end
+	line(npc.def.name .. " would like:", 18, Enum.Font.GothamMedium, Palette.InkSoft)
+	line(recipe.name, 30, Enum.Font.FredokaOne, Palette.Ink)
+	local parts = {}
+	if recipe.tea then
+		table.insert(parts, Ingredients.ById[recipe.tea].icon .. " " .. Ingredients.ById[recipe.tea].name)
+	end
+	for _, id in recipe.addins do
+		table.insert(parts, Ingredients.ById[id].icon .. " " .. Ingredients.ById[id].name)
+	end
+	for _, id in recipe.toppings do
+		table.insert(parts, Ingredients.ById[id].icon .. " " .. Ingredients.ById[id].name)
+	end
+	line(table.concat(parts, "  "), 34, Enum.Font.GothamMedium, Palette.Ink)
+	local cup = if order.cup == "cup_large" then "LARGE cup" else "Regular cup"
+	line(cup .. " · " .. Ingredients.IceNames[order.ice] .. " · " .. Ingredients.SweetNames[order.sweet], 20, Enum.Font.GothamBold, Palette.BrownSugar)
+	frame.Parent = bubble
+	bubble.Enabled = true
+end
+
+-- ------------------------------------------------------------------ motion
+local function say(npc: Npc, text: string, seconds: number?)
+	npc.speech.Text = text
+	npc.speechGui.Enabled = true
+	npc.token += 1
+	local token = npc.token
+	task.delay(seconds or 4, function()
+		if npc.token == token and npc.speechGui.Parent then
+			npc.speechGui.Enabled = false
+		end
+	end)
+end
+
+local function walkTo(npc: Npc, target: CFrame): boolean
+	local flat = Vector3.new(target.Position.X, npc.root.Position.Y, target.Position.Z)
+	if (flat - npc.root.Position).Magnitude < 0.05 then
+		return npc.model.Parent ~= nil -- already there (lookAt with identical points is NaN)
+	end
+	local goal = CFrame.lookAt(npc.root.Position, flat)
+	npc.root.CFrame = goal
+	local dest = goal - goal.Position + target.Position + Vector3.new(0, HIP, 0)
+	local dist = (dest.Position - npc.root.Position).Magnitude
+	if dist < 0.05 then
+		return true
+	end
+	local bob = TweenService:Create(npc.bodyWeld, TweenInfo.new(0.18, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { C0 = CFrame.new(0, 1.25, 0) * CFrame.Angles(0, 0, 0.04) })
+	bob:Play()
+	local tween = TweenService:Create(npc.root, TweenInfo.new(dist / WALK_SPEED, Enum.EasingStyle.Linear), { CFrame = dest })
+	tween:Play()
+	tween.Completed:Wait()
+	bob:Cancel()
+	npc.bodyWeld.C0 = CFrame.new(0, 1, 0)
+	return npc.model.Parent ~= nil
+end
+
+local function face(npc: Npc, look: CFrame)
+	local p = npc.root.Position
+	local dir = look.LookVector
+	TweenService:Create(npc.root, TweenInfo.new(0.25), { CFrame = CFrame.lookAt(p, p + Vector3.new(dir.X, 0, dir.Z)) }):Play()
+end
+
+local function hop(npc: Npc)
+	local up = TweenService:Create(npc.bodyWeld, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 1, true), { C0 = CFrame.new(0, 1.8, 0) })
+	up:Play()
+end
+
+-- ------------------------------------------------------------------ lifecycle
+local function despawn(ctx: ShopCtx)
+	local npc = ctx.npc
+	ctx.npc = nil
+	if npc then
+		npc.model:Destroy()
+	end
+end
+
+local function leave(ctx: ShopCtx, npc: Npc)
+	npc.state = "leaving"
+	npc.bubble.Enabled = false
+	walkTo(npc, ctx.plot.approachCF)
+	walkTo(npc, ctx.plot.customerSpawnCF)
+	if ctx.npc == npc then
+		despawn(ctx)
+	end
+end
+
+local function runCustomer(ctx: ShopCtx)
+	-- Choose a personality, avoiding the same one twice in a row.
+	local def
+	repeat
+		def = pick(Customers)
+	until def.id ~= ctx.lastDef or #Customers == 1
+	ctx.lastDef = def.id
+	local npc = buildNpc(def, ctx.plot.customerSpawnCF)
+	ctx.npc = npc
+	if not walkTo(npc, ctx.plot.approachCF) or not walkTo(npc, ctx.plot.queueCF) then
+		return
+	end
+	if ctx.npc ~= npc or not ctx.running then
+		return
+	end
+	face(npc, ctx.plot.queueCF)
+	npc.state = "ordering"
+	npc.face.Text = FACES.waiting
+	local order = hooks.onArrive and hooks.onArrive(ctx.player, def)
+	if not order then
+		leave(ctx, npc)
+		return
+	end
+	npc.orderId = order.id
+	fillBubble(npc, order)
+	say(npc, pick(def.greetings), 5)
+	hop(npc)
+
+	-- Gentle patience: leave politely, no penalty. Infinite during the tutorial.
+	local patience = if order.tutorial then Economy.TutorialPatience else Economy.CustomerPatience + (ctx.patienceBonus or 0)
+	local started = os.clock()
+	while ctx.npc == npc and npc.state == "ordering" do
+		task.wait(1)
+		local waited = os.clock() - started
+		if waited > patience * 0.6 and npc.face.Text == FACES.waiting then
+			npc.face.Text = FACES.sleepy
+		end
+		if waited > patience then
+			say(npc, "No worries, I'll come back another time!", 4)
+			if hooks.onLeave then
+				hooks.onLeave(ctx.player)
+			end
+			leave(ctx, npc)
+			return
+		end
+	end
+end
+
+local function loop(ctx: ShopCtx)
+	task.wait(2)
+	while ctx.running do
+		if ctx.npc == nil then
+			runCustomer(ctx)
+		end
+		task.wait(1)
+		if ctx.npc == nil and ctx.running then
+			local d = Economy.CustomerSpawnDelay
+			task.wait(rng:NextNumber(d[1], d[2]))
+		end
+	end
+end
+
+-- ------------------------------------------------------------------ public API
+function CustomerService.Init() end
+function CustomerService.Start() end
+
+function CustomerService.setHooks(onArrive: (Player, any) -> any, onLeave: (Player) -> ())
+	hooks.onArrive = onArrive
+	hooks.onLeave = onLeave
+end
+
+function CustomerService.startFor(player: Player, plot: any, patienceBonus: number)
+	if shops[player] then
+		return
+	end
+	local ctx: ShopCtx = { player = player, plot = plot, npc = nil, running = true, patienceBonus = patienceBonus }
+	shops[player] = ctx
+	task.spawn(loop, ctx)
+end
+
+function CustomerService.setPatienceBonus(player: Player, bonus: number)
+	local ctx = shops[player]
+	if ctx then
+		ctx.patienceBonus = bonus
+	end
+end
+
+function CustomerService.stopFor(player: Player)
+	local ctx = shops[player]
+	if not ctx then
+		return
+	end
+	ctx.running = false
+	despawn(ctx)
+	shops[player] = nil
+end
+
+function CustomerService.isWaitingAtCounter(player: Player): boolean
+	local ctx = shops[player]
+	return ctx ~= nil and ctx.npc ~= nil and (ctx.npc :: Npc).state == "ordering"
+end
+
+function CustomerService.customerName(player: Player): string?
+	local ctx = shops[player]
+	return ctx and ctx.npc and (ctx.npc :: Npc).def.name
+end
+
+-- React to a serve result from OrderService.
+function CustomerService.react(player: Player, result: any, snapshot: any)
+	local ctx = shops[player]
+	local npc = ctx and ctx.npc
+	if not ctx or not npc then
+		return
+	end
+	if not result.accepted then
+		npc.face.Text = FACES.thinking
+		say(npc, pick(npc.def.remake), 5)
+		task.delay(2.5, function()
+			if npc.state == "ordering" then
+				npc.face.Text = FACES.waiting
+			end
+		end)
+		return
+	end
+	npc.state = "served"
+	npc.bubble.Enabled = false
+	npc.face.Text = if result.evaluation.perfect then FACES.starry else FACES.happy
+	local line = pick(npc.def.happy)
+	if result.evaluation.stars == 1 then
+		line = "Thank you! " .. line
+	end
+	say(npc, line, 4)
+	hop(npc)
+	-- Carry the actual drink the player made.
+	local cup = CupBuilder.build(snapshot, { recipeId = result.recipeId, anchored = false })
+	cup:ScaleTo(0.32)
+	cup:PivotTo(npc.rightArm.CFrame * CFrame.new(0, -1.1, -0.45))
+	local w = Instance.new("WeldConstraint")
+	w.Part0 = npc.rightArm
+	w.Part1 = cup.PrimaryPart
+	w.Parent = cup
+	cup.Parent = npc.model
+
+	task.spawn(function()
+		task.wait(1.6)
+		local seat = ctx.plot.seatCFs[rng:NextInteger(1, #ctx.plot.seatCFs)]
+		if ctx.npc ~= npc then
+			return
+		end
+		walkTo(npc, ctx.plot.approachCF)
+		walkTo(npc, seat)
+		if ctx.npc ~= npc then
+			return
+		end
+		-- Sit: lower and face the table.
+		TweenService:Create(npc.root, TweenInfo.new(0.3), { CFrame = seat * CFrame.new(0, HIP - 0.2, 0) }):Play()
+		npc.face.Text = FACES.happy
+		task.wait(rng:NextNumber(5, 8))
+		if ctx.npc == npc then
+			leave(ctx, npc)
+		end
+	end)
+end
+
+-- Exposed for headless smoke tests only.
+CustomerService._buildNpc = buildNpc
+CustomerService._fillBubble = fillBubble
+
+return CustomerService

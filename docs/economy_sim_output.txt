@@ -1,0 +1,32 @@
+Boba Brew economy simulation: 200 runs x 120 min per profile
+
+== Casual (age ~9, first session) (70s/drink, quality 0.55)
+  firstDrink       1.6 min  (200/200 runs)
+  firstPurchase    6.8 min  (200/200 runs)
+  firstRecipe     15.8 min  (200/200 runs)
+  350+ purchase     never   (0/200 runs)
+  levels: L2@7m L3@19m L4@38m L5@63m L6@95m
+  @ 30 min: unspent   62 coins, earned   370, level 3.0, drinks 22
+  @ 60 min: unspent   93 coins, earned   752, level 4.3, drinks 44
+  @120 min: unspent  158 coins, earned  1560, level 6.0, drinks 87
+
+== Average (50s/drink, quality 0.72)
+  firstDrink       1.2 min  (200/200 runs)
+  firstPurchase    4.4 min  (200/200 runs)
+  firstRecipe      9.9 min  (200/200 runs)
+  350+ purchase  106.2 min  (200/200 runs)
+  levels: L2@4m L3@12m L4@24m L5@39m L6@58m L7@84m L8@116m
+  @ 30 min: unspent  131 coins, earned   600, level 4.0, drinks 31
+  @ 60 min: unspent  166 coins, earned  1252, level 5.9, drinks 62
+  @120 min: unspent  219 coins, earned  2636, level 7.9, drinks 124
+
+== Skilled (34s/drink, quality 0.90)
+  firstDrink       0.9 min  (200/200 runs)
+  firstPurchase    2.8 min  (200/200 runs)
+  firstRecipe      5.9 min  (200/200 runs)
+  350+ purchase   62.2 min  (200/200 runs)
+  levels: L2@3m L3@7m L4@13m L5@22m L6@33m L7@48m L8@66m L9@88m L10@113m
+  @ 30 min: unspent  121 coins, earned  1063, level 5.0, drinks 44
+  @ 60 min: unspent  220 coins, earned  2230, level 7.0, drinks 88
+  @120 min: unspent  472 coins, earned  4802, level 10.0, drinks 176
+

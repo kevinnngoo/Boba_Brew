@@ -1,0 +1,7 @@
+tools/luau-runner/target/
+*.rbxl
+*.rbxlx
+*.lock
+!Cargo.lock
+.DS_Store
+sourcemap.json

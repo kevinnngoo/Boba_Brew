@@ -1,0 +1,19 @@
+--!strict
+-- Boba Brew server bootstrap: create remotes, then Init all services, then Start them.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Net = require(ReplicatedStorage:WaitForChild("Shared").Net)
+Net.setupServer()
+
+local Services = script.Services
+local order = { "PlayerDataService", "WorldService", "BobaAnalytics", "CustomerService", "OrderService", "PurchaseService" }
+local loaded = {}
+for _, name in order do
+	loaded[name] = require(Services[name]) :: any
+end
+for _, name in order do
+	loaded[name].Init()
+end
+for _, name in order do
+	loaded[name].Start()
+end
+print("[Boba Brew] server ready")

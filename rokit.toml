@@ -1,0 +1,4 @@
+# Toolchain for Roblox development on YOUR machine (https://github.com/rojo-rbx/rokit).
+# `rokit install` then `rojo serve` (with the Rojo Studio plugin) or `rojo build -o BobaBrew.rbxl`.
+[tools]
+rojo = "rojo-rbx/rojo@7.4.4"

@@ -1,0 +1,157 @@
+-- Headless smoke run: executes Roblox-facing modules against RobloxMock.
+-- Run from repo root: tools/luau-runner/target/release/luau-runner tests/smoke/run_smoke.luau
+local Mock = require("tests/smoke/RobloxMock")
+-- `require("src/shared")` path-proxy stands in for ReplicatedStorage.Shared
+local sharedProxy = setmetatable({ __path = "src/shared" }, {
+	__index = function(_, k)
+		local function px(path)
+			return setmetatable({ __path = path }, { __index = function(_, kk) return px(path .. "/" .. kk) end })
+		end
+		return px("src/shared/" .. k)
+	end,
+})
+Mock.install(sharedProxy)
+
+local passed, failed = 0, 0
+local function check(name, fn)
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("ok   " .. name)
+	else
+		failed += 1
+		print("FAIL " .. name .. "\n     " .. tostring(err))
+	end
+end
+
+local Recipes = require("src/shared/Config/Recipes")
+local CupBuilder = require("src/shared/CupBuilder")
+
+check("CupBuilder builds every recipe (layered, shaken+sealed, held)", function()
+	for _, r in Recipes.List do
+		for _, variant in { { shaken = false, sealed = false }, { shaken = true, sealed = true } } do
+			local snap = { cup = "cup_large", tea = r.tea, addins = r.addins, toppings = r.toppings, ice = "extra", shaken = variant.shaken, sealed = variant.sealed }
+			local m = CupBuilder.build(snap, { recipeId = r.id })
+			assert(m.PrimaryPart, "no primary part for " .. r.id)
+			assert(#m:GetChildren() > 3, "too few parts for " .. r.id)
+			CupBuilder.build(snap, { recipeId = r.id, anchored = false })
+		end
+	end
+	CupBuilder.build({ cup = "cup_regular", addins = {}, toppings = {} }) -- empty cup
+	CupBuilder.build({ cup = "cup_regular", addins = { "brown_sugar" }, toppings = { "cream_foam" } })
+end)
+
+local WorldService = require("src/server/Services/WorldService")
+check("WorldService builds village + 6 shops", function()
+	local before = Mock.created
+	WorldService.Init()
+	local plots = WorldService.all()
+	assert(#plots == 6, "expected 6 plots")
+	for _, p in plots do
+		for _, st in { "Brewer", "Mixins", "Toppings", "IceSugar", "ShakeSeal", "Counter" } do
+			assert(p.stations[st], "plot " .. p.id .. " missing station " .. st)
+			assert(p.stations[st]:FindFirstChild("StationPrompt"), "no prompt on " .. st)
+		end
+		assert(#p.seatCFs == 4, "seats")
+	end
+	print(string.format("     world instances created: %d (parts: %d)", Mock.created - before, Mock.byClass.Part or 0))
+end)
+
+check("Plot claim/release, ownership and station distance checks", function()
+	local Players = game:GetService("Players")
+	local a = Instance.new("Player"); a.UserId = 11; a.DisplayName = "Ana"
+	local b = Instance.new("Player"); b.UserId = 12; b.DisplayName = "Ben"
+	local pa = WorldService.claim(a)
+	local pb = WorldService.claim(b)
+	assert(pa and pb and pa ~= pb, "distinct plots")
+	assert(WorldService.claim(a) == pa, "claim is idempotent")
+	assert(pa.model:GetAttribute("OwnerUserId") == 11)
+	-- Put Ana's character at HER brewer, then at Ben's brewer.
+	local char = Instance.new("Model"); local hrp = Instance.new("Part", char); hrp.Name = "HumanoidRootPart"
+	a.Character = char
+	hrp.CFrame = pa.stations.Brewer.CFrame
+	assert(WorldService.nearStation(a, "Brewer", 13), "near own brewer")
+	assert(not WorldService.nearStation(a, "Counter", 3), "far from counter")
+	hrp.CFrame = pb.stations.Brewer.CFrame
+	assert(not WorldService.nearStation(a, "Brewer", 13), "standing at someone else's brewer must not count")
+	WorldService.release(a)
+	assert(pa.model:GetAttribute("OwnerUserId") == 0 and WorldService.get(a) == nil)
+	local _ = Players
+end)
+
+local CustomerService = require("src/server/Services/CustomerService")
+check("Customer NPCs build for every personality with order bubbles", function()
+	local Customers = require("src/shared/Config/Customers")
+	local plot = WorldService.all()[3]
+	for _, def in Customers do
+		local npc = CustomerService._buildNpc(def, plot.customerSpawnCF)
+		CustomerService._fillBubble(npc, { recipeId = "rainbow_pearl_tea", cup = "cup_large", ice = "less", sweet = "half" })
+		assert(npc.bubble.Enabled, "bubble enabled")
+	end
+end)
+
+-- ---------------------------------------------------------------- client UI
+local Store = require("src/client/Controllers/Store")
+local function fakeState(drink, order, tutorial)
+	return {
+		coins = 135, xp = 70, level = 2, levelInto = 10, levelNeed = 120, reputation = 3,
+		order = order, drink = drink,
+		recipes = { classic_milk_tea = { learned = true, made = 3, best = 3 }, strawberry_cloud = { discovered = true, made = 0, best = 0 } },
+		upgrades = { tip_jar = true }, tutorial = tutorial or { done = false, step = 1 },
+		settings = { music = 0.6, sfx = 0.8, reducedMotion = false }, stats = { served = 3 }, plotId = 1, memoryOnly = true,
+	}
+end
+local order = { id = 1, recipeId = "classic_milk_tea", cup = "cup_regular", ice = "regular", sweet = "half", customer = "Grandma Lin" }
+local empty = { addins = {}, toppings = {}, shaken = false, sealed = false }
+Store.state = fakeState(empty, order)
+
+local HUD, StationPanel, Menus, WorldInteraction
+check("Client UI initialises (HUD, panel, menus, world interaction)", function()
+	require("src/client/Controllers/AudioController").init()
+	HUD = require("src/client/Controllers/HUD")
+	StationPanel = require("src/client/Controllers/StationPanel")
+	Menus = require("src/client/Controllers/Menus")
+	WorldInteraction = require("src/client/Controllers/WorldInteraction")
+	local root = HUD.init()
+	StationPanel.init(root, HUD.toast)
+	Menus.init(root, HUD.toast)
+	WorldInteraction.init(root)
+	HUD.addMenuButton("📖", "Recipes", "Cream", function() end)
+	HUD.toast("hello", "Gold")
+	HUD.setStationOpen(true)
+end)
+
+local drinks = {
+	{ "no cup", empty },
+	{ "cup only", { cup = "cup_regular", addins = {}, toppings = {} } },
+	{ "brewing", { cup = "cup_regular", brewing = "black_tea", addins = {}, toppings = {} } },
+	{ "tea+milk+wrong", { cup = "cup_regular", tea = "black_tea", addins = { "milk", "strawberry" }, toppings = { "tapioca" } } },
+	{ "ready to shake", { cup = "cup_regular", tea = "black_tea", addins = { "milk" }, toppings = { "tapioca" }, ice = "regular", sweet = "half" } },
+	{ "shaken", { cup = "cup_regular", tea = "black_tea", addins = { "milk" }, toppings = { "tapioca" }, ice = "regular", sweet = "half", shaken = true } },
+	{ "sealed", { cup = "cup_regular", tea = "black_tea", addins = { "milk" }, toppings = { "tapioca" }, ice = "regular", sweet = "half", shaken = true, sealed = true } },
+}
+for _, station in { "Brewer", "Mixins", "Toppings", "IceSugar", "ShakeSeal" } do
+	check("Station panel renders every drink state: " .. station, function()
+		local part = Instance.new("Part")
+		for _, d in drinks do
+			Store.state = fakeState(d[2], order)
+			StationPanel.open(station, part)
+			StationPanel.render(true)
+		end
+		Store.state = fakeState(empty, nil) -- free experimentation, no order
+		StationPanel.render(true)
+		StationPanel.close()
+	end)
+end
+
+check("Menus render: recipe book, upgrades, settings", function()
+	for _, m in { "recipes", "upgrades", "settings" } do
+		Menus.open(m)
+		Menus.close()
+	end
+end)
+
+print(string.format("\nsmoke: %d passed, %d failed", passed, failed))
+if failed > 0 then
+	error("smoke failed")
+end

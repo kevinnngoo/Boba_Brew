@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Runs every check that works outside Roblox Studio. Usage: ./scripts/test.sh
+set -euo pipefail
+cd "$(dirname "$0")/.."
+RUNNER=tools/luau-runner/target/release/luau-runner
+if [ ! -x "$RUNNER" ]; then
+  echo "Building the Luau test runner (needs Rust/cargo)..."
+  (cd tools/luau-runner && cargo build --release --quiet)
+fi
+echo "== Syntax check (all .luau files)"
+"$RUNNER" --check $(find src tests tools -name '*.luau' -not -path '*/target/*')
+echo "== Unit tests"
+"$RUNNER" tests/run_all.luau
+echo "== Headless smoke tests (Roblox API mock)"
+"$RUNNER" tests/smoke/run_smoke.luau
+echo "== Economy simulation"
+"$RUNNER" tools/economy_sim.luau > docs/economy_sim_output.txt
+tail -n 30 docs/economy_sim_output.txt

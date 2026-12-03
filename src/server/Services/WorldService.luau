@@ -1,0 +1,654 @@
+--!strict
+-- Builds the village and six player shops procedurally from Roblox parts (no free models),
+-- and assigns shops to players. Layout coordinates are documented in docs/ARCHITECTURE.md.
+
+local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Palette = require(Shared.Config.Palette)
+local Util = require(Shared.Util)
+local C = Util.color
+
+local WorldService = {}
+
+export type Plot = {
+	id: number,
+	model: Model,
+	origin: CFrame,
+	owner: Player?,
+	stations: { [string]: BasePart },
+	queueCF: CFrame,
+	approachCF: CFrame,
+	spawnCF: CFrame,
+	customerSpawnCF: CFrame,
+	seatCFs: { CFrame },
+	sign: TextLabel,
+	menu: TextLabel,
+	cosmetics: { [string]: Instance },
+	accent: string,
+}
+
+local plots: { Plot } = {}
+local byPlayer: { [Player]: Plot } = {}
+local ACCENTS = { Palette.Strawberry, Palette.Matcha, Palette.Taro, Palette.Cream, Palette.Blossom, Palette.Sky }
+local PLOT_POS = {
+	{ Vector3.new(-64, 0, -74), 0 }, { Vector3.new(0, 0, -74), 0 }, { Vector3.new(64, 0, -74), 0 },
+	{ Vector3.new(-64, 0, 74), math.pi }, { Vector3.new(0, 0, 74), math.pi }, { Vector3.new(64, 0, 74), math.pi },
+}
+
+-- ---------------------------------------------------------------- builder helpers
+local function newPart(parent: Instance, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, shape: Enum.PartType?): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	if shape then
+		p.Shape = shape
+	end
+	p.Parent = parent
+	return p
+end
+
+-- Vertical cylinder of height h, diameter d, centered at cf.
+local function vcyl(parent: Instance, h: number, d: number, cf: CFrame, color: Color3, material: Enum.Material?): Part
+	return newPart(parent, Vector3.new(h, d, d), cf * CFrame.Angles(0, 0, math.pi / 2), color, material, Enum.PartType.Cylinder)
+end
+
+local function ball(parent: Instance, d: number, cf: CFrame, color: Color3, material: Enum.Material?): Part
+	return newPart(parent, Vector3.new(d, d, d), cf, color, material, Enum.PartType.Ball)
+end
+
+local function decor(p: BasePart)
+	p.CanCollide = false
+	p.CastShadow = false
+	p.CanQuery = false
+end
+
+local function surfaceText(p: BasePart, face: Enum.NormalId, text: string, textColor: Color3, bg: Color3?): TextLabel
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = face
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 0.3
+	gui.Parent = p
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = if bg then 0 else 1
+	label.BackgroundColor3 = bg or Color3.new(1, 1, 1)
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.TextColor3 = textColor
+	label.Text = text
+	label.TextWrapped = true
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0.06, 0)
+	pad.PaddingRight = UDim.new(0.06, 0)
+	pad.PaddingTop = UDim.new(0.1, 0)
+	pad.PaddingBottom = UDim.new(0.1, 0)
+	pad.Parent = label
+	label.Parent = gui
+	return label
+end
+
+local function light(p: BasePart, range: number, brightness: number, color: Color3?)
+	local l = Instance.new("PointLight")
+	l.Range = range
+	l.Brightness = brightness
+	l.Color = color or Color3.fromRGB(255, 214, 170)
+	l.Shadows = false
+	l.Parent = p
+end
+
+-- ---------------------------------------------------------------- village props
+local function cherryTree(parent: Instance, pos: Vector3, scale: number)
+	local m = Instance.new("Model")
+	m.Name = "CherryTree"
+	local trunk = vcyl(m, 7 * scale, 1.3 * scale, CFrame.new(pos + Vector3.new(0, 3.5 * scale, 0)), C(Palette.WoodDark), Enum.Material.Wood)
+	trunk.CanCollide = true
+	local top = pos + Vector3.new(0, 7.5 * scale, 0)
+	local pinks = { C(Palette.Blossom), C(Palette.Strawberry), Color3.fromRGB(252, 214, 227) }
+	local offsets = { Vector3.new(0, 1, 0), Vector3.new(2.4, -0.3, 1), Vector3.new(-2.2, -0.2, 1.4), Vector3.new(0.5, 0, -2.4), Vector3.new(-1, 2, -0.8) }
+	for i, o in offsets do
+		local b = ball(m, (5.5 - (i % 2)) * scale, CFrame.new(top + o * scale), pinks[(i % #pinks) + 1], Enum.Material.SmoothPlastic)
+		decor(b)
+	end
+	m.Parent = parent
+end
+
+local function lanternPost(parent: Instance, pos: Vector3, color: Color3)
+	local m = Instance.new("Model")
+	m.Name = "Lantern"
+	vcyl(m, 8, 0.5, CFrame.new(pos + Vector3.new(0, 4, 0)), C(Palette.WoodDark), Enum.Material.Wood)
+	newPart(m, Vector3.new(2.4, 0.4, 0.4), CFrame.new(pos + Vector3.new(0.9, 8, 0)), C(Palette.WoodDark), Enum.Material.Wood)
+	local lamp = newPart(m, Vector3.new(1.3, 1.8, 1.3), CFrame.new(pos + Vector3.new(1.8, 6.9, 0)), color)
+	lamp.Material = Enum.Material.SmoothPlastic
+	decor(lamp)
+	light(lamp, 14, 0.9)
+	newPart(m, Vector3.new(1.5, 0.25, 1.5), CFrame.new(pos + Vector3.new(1.8, 7.9, 0)), C(Palette.WoodDark))
+	m.Parent = parent
+end
+
+local function bench(parent: Instance, cf: CFrame)
+	local m = Instance.new("Model")
+	m.Name = "Bench"
+	newPart(m, Vector3.new(6, 0.4, 2), cf * CFrame.new(0, 1.6, 0), C(Palette.Wood), Enum.Material.Wood)
+	newPart(m, Vector3.new(6, 1.6, 0.35), cf * CFrame.new(0, 2.7, -0.9), C(Palette.Wood), Enum.Material.Wood)
+	for _, x in { -2.6, 2.6 } do
+		newPart(m, Vector3.new(0.4, 1.5, 1.8), cf * CFrame.new(x, 0.75, 0), C(Palette.WoodDark), Enum.Material.Wood)
+	end
+	m.Parent = parent
+end
+
+local function flowerBed(parent: Instance, cf: CFrame, w: number)
+	local m = Instance.new("Model")
+	m.Name = "FlowerBed"
+	newPart(m, Vector3.new(w, 1, 2.4), cf * CFrame.new(0, 0.5, 0), C(Palette.Wood), Enum.Material.Wood)
+	newPart(m, Vector3.new(w - 0.4, 0.3, 2), cf * CFrame.new(0, 1.05, 0), Color3.fromRGB(120, 92, 70), Enum.Material.Ground)
+	local colors = { C(Palette.Strawberry), C(Palette.Taro), C(Palette.Gold), Color3.new(1, 1, 1) }
+	for i = 1, math.floor(w / 1.2) do
+		local x = -w / 2 + 0.6 + (i - 1) * 1.2
+		local b = ball(m, 0.8, cf * CFrame.new(x, 1.6, (i % 2) * 0.6 - 0.3), colors[(i % #colors) + 1])
+		decor(b)
+	end
+	m.Parent = parent
+end
+
+local function buildLighting()
+	Lighting.ClockTime = 15.2
+	Lighting.Brightness = 2.2
+	Lighting.Ambient = Color3.fromRGB(120, 108, 118)
+	Lighting.OutdoorAmbient = Color3.fromRGB(170, 150, 150)
+	Lighting.EnvironmentDiffuseScale = 0.6
+	Lighting.EnvironmentSpecularScale = 0.3
+	Lighting.GeographicLatitude = 30
+	local atmo = Instance.new("Atmosphere")
+	atmo.Density = 0.28
+	atmo.Haze = 1.2
+	atmo.Color = Color3.fromRGB(255, 226, 226)
+	atmo.Decay = Color3.fromRGB(255, 205, 214)
+	atmo.Parent = Lighting
+	local cc = Instance.new("ColorCorrectionEffect")
+	cc.Saturation = 0.05
+	cc.Contrast = 0.04
+	cc.TintColor = Color3.fromRGB(255, 249, 244)
+	cc.Parent = Lighting
+	local bloom = Instance.new("BloomEffect")
+	bloom.Intensity = 0.25
+	bloom.Size = 20
+	bloom.Threshold = 1.6
+	bloom.Parent = Lighting
+end
+
+local function buildVillage(root: Instance)
+	local village = Instance.new("Folder")
+	village.Name = "Village"
+	village.Parent = root
+
+	local ground = newPart(village, Vector3.new(640, 2, 640), CFrame.new(0, -1, 0), C(Palette.Grass), Enum.Material.Grass)
+	ground.Name = "Ground"
+
+	-- Central plaza
+	local plaza = vcyl(village, 0.2, 96, CFrame.new(0, 0.1, 0), C(Palette.Stone), Enum.Material.Cobblestone)
+	plaza.Name = "Plaza"
+	vcyl(village, 0.22, 60, CFrame.new(0, 0.11, 0), Color3.fromRGB(230, 222, 210), Enum.Material.Cobblestone)
+	-- Paths to each row of shops and to east/west districts
+	newPart(village, Vector3.new(190, 0.2, 10), CFrame.new(0, 0.1, -52), C(Palette.Stone), Enum.Material.Cobblestone)
+	newPart(village, Vector3.new(190, 0.2, 10), CFrame.new(0, 0.1, 52), C(Palette.Stone), Enum.Material.Cobblestone)
+	for _, x in { -64, 0, 64 } do
+		newPart(village, Vector3.new(8, 0.2, 104), CFrame.new(x, 0.1, 0), C(Palette.Stone), Enum.Material.Cobblestone)
+	end
+	newPart(village, Vector3.new(240, 0.2, 10), CFrame.new(0, 0.1, 0), C(Palette.Stone), Enum.Material.Cobblestone)
+
+	-- Fountain
+	local f = Instance.new("Model")
+	f.Name = "Fountain"
+	vcyl(f, 2, 18, CFrame.new(0, 1, 0), C(Palette.CreamLight), Enum.Material.Limestone)
+	local water = vcyl(f, 0.3, 16, CFrame.new(0, 1.9, 0), Color3.fromRGB(150, 205, 230), Enum.Material.Glass)
+	water.Transparency = 0.3
+	vcyl(f, 6, 2.2, CFrame.new(0, 4, 0), C(Palette.CreamLight), Enum.Material.Limestone)
+	vcyl(f, 1, 8, CFrame.new(0, 7, 0), C(Palette.Strawberry), Enum.Material.SmoothPlastic)
+	local w2 = vcyl(f, 0.2, 7, CFrame.new(0, 7.6, 0), Color3.fromRGB(150, 205, 230), Enum.Material.Glass)
+	w2.Transparency = 0.3
+	local topper = ball(f, 2.2, CFrame.new(0, 8.6, 0), C(Palette.Taro))
+	decor(topper)
+	f.Parent = village
+
+	-- Ring of trees, benches and lanterns around the plaza
+	for i = 0, 7 do
+		local a = i * math.pi / 4 + math.pi / 8
+		local p = Vector3.new(math.cos(a) * 40, 0, math.sin(a) * 40)
+		cherryTree(village, p, 1)
+		local b = Vector3.new(math.cos(a) * 33, 0, math.sin(a) * 33)
+		bench(village, CFrame.lookAt(b, Vector3.zero) * CFrame.Angles(0, math.pi, 0))
+		local l = Vector3.new(math.cos(a + math.pi / 8) * 46, 0, math.sin(a + math.pi / 8) * 46)
+		lanternPost(village, l, if i % 2 == 0 then C(Palette.Strawberry) else C(Palette.Cream))
+	end
+
+	-- Trees and flower beds framing the shop rows
+	for _, x in { -96, -32, 32, 96 } do
+		for _, z in { -74, 74 } do
+			cherryTree(village, Vector3.new(x, 0, z), 1.15)
+		end
+	end
+	for _, z in { -46, 46 } do
+		for _, x in { -86, -42, 42, 86 } do
+			flowerBed(village, CFrame.new(x, 0, z), 10)
+		end
+	end
+
+	-- Stream + bridge on the east side
+	local stream = newPart(village, Vector3.new(14, 0.3, 640), CFrame.new(112, 0.05, 0), Color3.fromRGB(150, 205, 230), Enum.Material.Glass)
+	stream.Transparency = 0.15
+	stream.CanCollide = false
+	local bridge = Instance.new("Model")
+	bridge.Name = "Bridge"
+	for i = -3, 3 do
+		local h = 1.6 - (i * i) * 0.12
+		newPart(bridge, Vector3.new(2.6, 0.6, 9), CFrame.new(112 + i * 2.4, h, 0) * CFrame.Angles(0, 0, -i * 0.08), C(Palette.Wood), Enum.Material.WoodPlanks)
+	end
+	for _, z in { -4.6, 4.6 } do
+		newPart(bridge, Vector3.new(17, 0.4, 0.4), CFrame.new(112, 3.8, z), C(Palette.Strawberry))
+		for i = -3, 3, 2 do
+			newPart(bridge, Vector3.new(0.4, 2.8, 0.4), CFrame.new(112 + i * 2.4, 2.6, z), C(Palette.Strawberry))
+		end
+	end
+	bridge.Parent = village
+
+	-- District storefronts (honestly labelled: these open in later updates)
+	local function storefront(name: string, cf: CFrame, color: string)
+		local m = Instance.new("Model")
+		m.Name = name
+		newPart(m, Vector3.new(26, 14, 16), cf * CFrame.new(0, 7, 0), C(Palette.CreamLight), Enum.Material.Plaster)
+		newPart(m, Vector3.new(28, 1.2, 18), cf * CFrame.new(0, 14.6, 0), C(color))
+		local sign = newPart(m, Vector3.new(16, 3, 0.5), cf * CFrame.new(0, 11, 8.3), C(Palette.Wood), Enum.Material.Wood)
+		surfaceText(sign, Enum.NormalId.Front, name, C(Palette.CreamLight))
+		local door = newPart(m, Vector3.new(6, 8, 0.4), cf * CFrame.new(0, 4, 8.1), C(Palette.WoodDark), Enum.Material.Wood)
+		local soon = newPart(m, Vector3.new(5, 1.6, 0.2), cf * CFrame.new(0, 5, 8.4), C(Palette.Cream))
+		surfaceText(soon, Enum.NormalId.Front, "Opening soon!", C(Palette.Ink))
+		decor(soon)
+		local _ = door
+		for _, x in { -8.5, 8.5 } do
+			local win = newPart(m, Vector3.new(5, 5, 0.3), cf * CFrame.new(x, 6, 8.1), C(Palette.Sky), Enum.Material.Glass)
+			win.Transparency = 0.3
+		end
+		m.Parent = village
+	end
+	storefront("Ingredient Market", CFrame.new(-128, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), Palette.Matcha)
+	storefront("Decor & Furniture", CFrame.new(140, 0, 0) * CFrame.Angles(0, -math.pi / 2, 0), Palette.Taro)
+
+	local welcome = newPart(village, Vector3.new(22, 4, 0.6), CFrame.new(0, 12.5, 22) * CFrame.Angles(0, math.pi, 0), C(Palette.Strawberry))
+	surfaceText(welcome, Enum.NormalId.Front, "Welcome to Boba Brew Village!", C(Palette.CreamLight))
+	for _, x in { -10, 10 } do
+		vcyl(village, 12, 0.8, CFrame.new(x, 6, 22), C(Palette.WoodDark), Enum.Material.Wood)
+	end
+end
+
+-- ---------------------------------------------------------------- shops
+local STATION_INFO = {
+	Brewer = { action = "Brew Tea", object = "Tea Brewer" },
+	Mixins = { action = "Add Milk & Fruit", object = "Mix-in Fridge" },
+	Toppings = { action = "Add Toppings", object = "Topping Bar" },
+	IceSugar = { action = "Ice & Sweetness", object = "Ice & Sugar" },
+	ShakeSeal = { action = "Shake & Seal", object = "Shaker & Sealer" },
+	Counter = { action = "Serve Drink", object = "Order Counter" },
+}
+
+local function stationPrompt(p: BasePart, station: string, plotId: number)
+	local info = STATION_INFO[station]
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "StationPrompt"
+	prompt.ActionText = info.action
+	prompt.ObjectText = info.object
+	prompt.MaxActivationDistance = 7
+	prompt.RequiresLineOfSight = false
+	prompt.HoldDuration = 0
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
+	prompt.Parent = p
+	p:SetAttribute("Station", station)
+	p:SetAttribute("PlotId", plotId)
+	CollectionService:AddTag(p, "BobaStation")
+end
+
+local function buildShop(root: Instance, id: number, origin: CFrame, accentHex: string): Plot
+	local accent = C(accentHex)
+	local model = Instance.new("Model")
+	model.Name = "Plot" .. id
+	model:SetAttribute("PlotId", id)
+	model:SetAttribute("OwnerUserId", 0)
+	local function at(x: number, y: number, z: number): CFrame
+		return origin * CFrame.new(x, y, z)
+	end
+	local wood, woodDark, cream = C(Palette.Wood), C(Palette.WoodDark), C(Palette.CreamLight)
+
+	-- Floor, walls, roof
+	newPart(model, Vector3.new(32, 1, 24), at(0, 0.5, -2), Color3.fromRGB(214, 174, 138), Enum.Material.WoodPlanks).Name = "Floor"
+	newPart(model, Vector3.new(32, 12, 1), at(0, 6.5, -14), cream, Enum.Material.Plaster)
+	newPart(model, Vector3.new(32, 1.2, 1.2), at(0, 2, -13.4), wood, Enum.Material.Wood)
+	for _, x in { -16, 16 } do
+		newPart(model, Vector3.new(1, 4, 24), at(x, 2.5, -2), cream, Enum.Material.Plaster)
+		newPart(model, Vector3.new(1, 3, 24), at(x, 11, -2), cream, Enum.Material.Plaster)
+		newPart(model, Vector3.new(1, 5, 4), at(x, 7, -12), cream, Enum.Material.Plaster)
+		newPart(model, Vector3.new(1, 5, 4), at(x, 7, 8), cream, Enum.Material.Plaster)
+		local win = newPart(model, Vector3.new(0.3, 5, 16), at(x, 7, -2), C(Palette.Sky), Enum.Material.Glass)
+		win.Transparency = 0.55
+		newPart(model, Vector3.new(1.3, 0.5, 24), at(x, 4.6, -2), wood, Enum.Material.Wood)
+	end
+	newPart(model, Vector3.new(34, 1, 26), at(0, 13, -2), woodDark, Enum.Material.Wood)
+	newPart(model, Vector3.new(30, 0.6, 22), at(0, 12.3, -2), cream, Enum.Material.Plaster)
+	-- Striped awning
+	for i = 0, 7 do
+		local stripe = newPart(model, Vector3.new(4, 0.4, 6), at(-14 + i * 4, 11.2, 12) * CFrame.Angles(math.rad(22), 0, 0),
+			if i % 2 == 0 then accent else cream)
+		decor(stripe)
+	end
+	-- Front sign
+	local signPart = newPart(model, Vector3.new(18, 3.2, 0.6), at(0, 15.2, 10.6), wood, Enum.Material.Wood)
+	local sign = surfaceText(signPart, Enum.NormalId.Front, "Open Boba Shop", cream)
+	vcyl(model, 0.6, 3.6, at(-9.6, 15.2, 10.6), accent)
+	vcyl(model, 0.6, 3.6, at(9.6, 15.2, 10.6), accent)
+
+	-- Interior lanterns
+	for _, x in { -8, 0, 8 } do
+		local lamp = ball(model, 1.6, at(x, 10.4, -3), if x == 0 then accent else C(Palette.Cream))
+		decor(lamp)
+		light(lamp, 16, 0.7)
+		local cord = newPart(model, Vector3.new(0.12, 1.4, 0.12), at(x, 11.6, -3), woodDark)
+		decor(cord)
+	end
+
+	-- Menu board on the back wall
+	local board = newPart(model, Vector3.new(12, 6, 0.4), at(0, 8, -13.3), Color3.fromRGB(70, 62, 58), Enum.Material.Slate)
+	local menu = surfaceText(board, Enum.NormalId.Front, "MENU", cream)
+	menu.Font = Enum.Font.Gotham
+	newPart(model, Vector3.new(12.6, 0.4, 0.6), at(0, 11.2, -13.3), wood, Enum.Material.Wood)
+
+	local stations: { [string]: BasePart } = {}
+	local function cabinet(x: number, z: number, w: number, d: number, yaw: number?): CFrame
+		local cf = at(x, 0, z) * CFrame.Angles(0, yaw or 0, 0)
+		newPart(model, Vector3.new(w, 3.4, d), cf * CFrame.new(0, 2.7, 0), wood, Enum.Material.Wood)
+		newPart(model, Vector3.new(w + 0.3, 0.3, d + 0.3), cf * CFrame.new(0, 4.55, 0), cream, Enum.Material.Marble)
+		return cf * CFrame.new(0, 4.7, 0)
+	end
+
+	-- Brewer: kettle + tea tins + cup stack
+	do
+		local top = cabinet(-10.5, -10, 6, 4)
+		local kettle = vcyl(model, 2.2, 2.4, top * CFrame.new(-1.2, 1.1, 0), Color3.fromRGB(235, 235, 240), Enum.Material.Metal)
+		local spout = newPart(model, Vector3.new(1.2, 0.35, 0.35), top * CFrame.new(0.2, 1.5, 0) * CFrame.Angles(0, 0, math.rad(30)), Color3.fromRGB(220, 220, 228), Enum.Material.Metal)
+		decor(spout)
+		ball(model, 0.6, top * CFrame.new(-1.2, 2.4, 0), accent)
+		for i, col in { "#9A5B34", "#C9D98A", "#7FA35B" } do
+			vcyl(model, 1, 0.8, top * CFrame.new(1 + (i - 1) * 0.9, 0.5, 1), C(col))
+		end
+		for i = 0, 3 do
+			local cup = vcyl(model, 0.5, 1.2, top * CFrame.new(2.1, 0.25 + i * 0.35, -0.9), Color3.new(1, 1, 1))
+			cup.Transparency = 0.3
+		end
+		kettle.Name = "Brewer"
+		stationPrompt(kettle, "Brewer", id)
+		stations.Brewer = kettle
+	end
+	-- Mixins fridge
+	do
+		local cf = at(-3.5, 0, -11.5)
+		local body = newPart(model, Vector3.new(5, 8.5, 3), cf * CFrame.new(0, 5.25, 0), Color3.fromRGB(245, 245, 250), Enum.Material.SmoothPlastic)
+		local door = newPart(model, Vector3.new(4.4, 7.6, 0.2), cf * CFrame.new(0, 5.25, 1.55), C(Palette.Sky), Enum.Material.Glass)
+		door.Transparency = 0.45
+		for row = 0, 2 do
+			for col = 0, 3 do
+				local colors = { "#FBF6EC", "#F48FA8", "#B79BDD", "#FFC857", "#7A4A2A", "#FFB38A" }
+				local b = vcyl(model, 1.2, 0.7, cf * CFrame.new(-1.5 + col, 2.6 + row * 2.4, 0.9), C(colors[(row * 4 + col) % #colors + 1]))
+				decor(b)
+			end
+		end
+		newPart(model, Vector3.new(5.2, 0.6, 3.2), cf * CFrame.new(0, 9.7, 0), accent)
+		body.Name = "Mixins"
+		stationPrompt(body, "Mixins", id)
+		stations.Mixins = body
+	end
+	-- Topping bar
+	do
+		local top = cabinet(3.5, -10, 6, 4)
+		local tubColors = { "#3B2418", "#FF6F91", "#FFB627", "#F4F1DE" }
+		local first: BasePart? = nil
+		for i, col in tubColors do
+			local tub = vcyl(model, 0.9, 1.25, top * CFrame.new(-2.1 + (i - 1) * 1.4, 0.45, 0), Color3.fromRGB(240, 240, 245))
+			local fill = vcyl(model, 0.2, 1.05, top * CFrame.new(-2.1 + (i - 1) * 1.4, 0.85, 0), C(col))
+			decor(fill)
+			first = first or tub
+		end
+		local scoop = newPart(model, Vector3.new(0.25, 0.25, 2), top * CFrame.new(1.8, 1.2, 0.8) * CFrame.Angles(math.rad(35), 0, 0), C(Palette.Strawberry))
+		decor(scoop)
+		local hit = newPart(model, Vector3.new(6, 2, 4), top * CFrame.new(0, 1, 0), Color3.new(1, 1, 1))
+		hit.Transparency = 1
+		decor(hit)
+		hit.Name = "Toppings"
+		stationPrompt(hit, "Toppings", id)
+		stations.Toppings = hit
+	end
+	-- Ice & sugar
+	do
+		local top = cabinet(10.5, -10, 6, 4)
+		local bin = newPart(model, Vector3.new(2.6, 1.2, 2.4), top * CFrame.new(-1.3, 0.6, 0), Color3.fromRGB(225, 240, 250), Enum.Material.Glass)
+		bin.Transparency = 0.3
+		for k = 1, 5 do
+			local cube = newPart(model, Vector3.new(0.6, 0.6, 0.6), top * CFrame.new(-2 + (k % 3) * 0.6, 1.1, -0.6 + (k % 2) * 0.9) * CFrame.Angles(k, k * 2, 0), Color3.fromRGB(240, 250, 255), Enum.Material.Glass)
+			cube.Transparency = 0.25
+			decor(cube)
+		end
+		for i, col in { "#F7E6CC", "#89634D", "#FFFFFF" } do
+			vcyl(model, 1.4, 0.9, top * CFrame.new(0.8 + (i - 1) * 0.95, 0.7, 0.5), C(col), Enum.Material.Glass).Transparency = 0.15
+		end
+		bin.Name = "IceSugar"
+		stationPrompt(bin, "IceSugar", id)
+		stations.IceSugar = bin
+	end
+	-- Shaker & sealer machine (right side wall, facing the room)
+	do
+		local top = cabinet(13, -1.5, 4, 7, -math.pi / 2)
+		newPart(model, Vector3.new(4, 0.8, 3), top * CFrame.new(-1.5, 0.4, 0), Color3.fromRGB(240, 240, 245), Enum.Material.SmoothPlastic)
+		newPart(model, Vector3.new(0.8, 4.5, 0.8), top * CFrame.new(-1.5, 2.6, -1.1), Color3.fromRGB(240, 240, 245), Enum.Material.SmoothPlastic)
+		local head = newPart(model, Vector3.new(2.4, 1, 2.4), top * CFrame.new(-1.5, 3.9, 0), accent)
+		head.Name = "SealHead"
+		local shaker = vcyl(model, 2.4, 1.3, top * CFrame.new(1.6, 1.2, 0), Color3.fromRGB(225, 225, 232), Enum.Material.Metal)
+		ball(model, 1.3, top * CFrame.new(1.6, 2.4, 0), accent)
+		local _ = shaker
+		local hit = newPart(model, Vector3.new(7, 4, 4), top * CFrame.new(0, 2, 0), Color3.new(1, 1, 1))
+		hit.Transparency = 1
+		decor(hit)
+		hit.Name = "ShakeSeal"
+		stationPrompt(hit, "ShakeSeal", id)
+		stations.ShakeSeal = hit
+	end
+	-- Front counter
+	do
+		local cf = at(0, 0, 7)
+		newPart(model, Vector3.new(18, 3.6, 2.6), cf * CFrame.new(0, 2.8, 0), wood, Enum.Material.Wood)
+		local top = newPart(model, Vector3.new(18.6, 0.35, 3.2), cf * CFrame.new(0, 4.75, 0), cream, Enum.Material.Marble)
+		newPart(model, Vector3.new(18.2, 1.2, 0.2), cf * CFrame.new(0, 2.4, 1.35), accent)
+		local bell = ball(model, 0.7, cf * CFrame.new(5.5, 5.2, 0.6), C(Palette.Gold), Enum.Material.Metal)
+		decor(bell)
+		top.Name = "Counter"
+		stationPrompt(top, "Counter", id)
+		stations.Counter = top
+		-- Cash register (cute block)
+		newPart(model, Vector3.new(2, 1.4, 1.6), cf * CFrame.new(-5.5, 5.6, 0), C(Palette.Cream))
+		newPart(model, Vector3.new(1.6, 0.8, 0.2), cf * CFrame.new(-5.5, 6.4, -0.6), C(Palette.Ink))
+	end
+	-- Plants inside
+	for _, x in { -14, 14 } do
+		vcyl(model, 1.6, 1.8, at(x, 1.8, 9), C(Palette.Strawberry))
+		local leaves = ball(model, 2.6, at(x, 3.6, 9), C(Palette.Matcha), Enum.Material.Grass)
+		decor(leaves)
+	end
+
+	-- Outdoor seating (customers sit here after being served)
+	local seatCFs = {}
+	for _, x in { -12, 12 } do
+		local tcf = at(x, 0, 17)
+		vcyl(model, 2.8, 0.5, tcf * CFrame.new(0, 1.4, 0), woodDark, Enum.Material.Wood)
+		vcyl(model, 0.3, 4, tcf * CFrame.new(0, 2.9, 0), cream, Enum.Material.Wood)
+		vcyl(model, 7, 0.25, tcf * CFrame.new(0, 3.5, 0), woodDark)
+		local umbrella = vcyl(model, 0.6, 7.5, tcf * CFrame.new(0, 7, 0), accent)
+		decor(umbrella)
+		for _, dx in { -2.4, 2.4 } do
+			newPart(model, Vector3.new(1.6, 0.4, 1.6), tcf * CFrame.new(dx, 1.8, 0), C(Palette.Cream))
+			vcyl(model, 1.6, 0.4, tcf * CFrame.new(dx, 0.8, 0), woodDark)
+			table.insert(seatCFs, tcf * CFrame.new(dx, 0, 0) * CFrame.Angles(0, if dx < 0 then -math.pi / 2 else math.pi / 2, 0))
+		end
+	end
+
+	-- Garden patch (Phase 4: becomes the ingredient garden)
+	do
+		local g = at(-24, 0, -2)
+		newPart(model, Vector3.new(10, 0.8, 18), g * CFrame.new(0, 0.4, 0), Color3.fromRGB(122, 94, 70), Enum.Material.Ground)
+		for row = 0, 2 do
+			for col = 0, 1 do
+				local sprout = ball(model, 1.4, g * CFrame.new(-2.2 + col * 4.4, 1.3, -6 + row * 6), C(Palette.Matcha), Enum.Material.Grass)
+				decor(sprout)
+			end
+		end
+		local gsign = newPart(model, Vector3.new(5, 1.6, 0.3), g * CFrame.new(0, 2.6, 9.4), wood, Enum.Material.Wood)
+		surfaceText(gsign, Enum.NormalId.Front, "Garden (soon!)", cream)
+	end
+
+	-- Cosmetic upgrades are prebuilt and parented in when owned.
+	local cosmetics: { [string]: Instance } = {}
+	do
+		local lights = Instance.new("Model")
+		lights.Name = "fairy_lights"
+		local colors = { C(Palette.Gold), C(Palette.Strawberry), C(Palette.Cream), C(Palette.Taro) }
+		for i = 0, 16 do
+			local x = -16 + i * 2
+			local sag = math.sin((i % 4) / 4 * math.pi) * 0.6
+			local bulb = ball(lights, 0.55, at(x, 9.8 - sag, 14.4), colors[(i % #colors) + 1], Enum.Material.Neon)
+			decor(bulb)
+			if i % 4 == 0 then
+				light(bulb, 8, 0.5, colors[(i % #colors) + 1])
+			end
+		end
+		cosmetics.fairy_lights = lights
+		local boxes = Instance.new("Model")
+		boxes.Name = "flower_boxes"
+		for _, x in { -16.8, 16.8 } do
+			flowerBed(boxes, at(x, 3.6, -2) * CFrame.Angles(0, math.pi / 2, 0), 14)
+		end
+		cosmetics.flower_boxes = boxes
+	end
+
+	model.Parent = root
+	return {
+		id = id,
+		model = model,
+		origin = origin,
+		owner = nil,
+		stations = stations,
+		queueCF = at(0, 0, 11.5), -- faces -Z: toward the counter
+		approachCF = at(0, 0, 24),
+		spawnCF = at(0, 3, -4) * CFrame.Angles(0, math.pi, 0), -- barista faces the counter (+Z)
+		customerSpawnCF = at(if id % 2 == 0 then -14 else 14, 0, 40),
+		seatCFs = seatCFs,
+		sign = sign,
+		menu = menu,
+		cosmetics = cosmetics,
+		accent = accentHex,
+	}
+end
+
+-- ---------------------------------------------------------------- public API
+function WorldService.Init()
+	buildLighting()
+	local root = Instance.new("Folder")
+	root.Name = "BobaWorld"
+	root.Parent = workspace
+	buildVillage(root)
+	local plotsFolder = Instance.new("Folder")
+	plotsFolder.Name = "Plots"
+	plotsFolder.Parent = root
+	for i, def in PLOT_POS do
+		local origin = CFrame.new(def[1]) * CFrame.Angles(0, def[2], 0)
+		plots[i] = buildShop(plotsFolder, i, origin, ACCENTS[i])
+	end
+	-- Remove any default spawn/baseplate left in the place file.
+	local base = workspace:FindFirstChild("Baseplate")
+	if base then
+		base:Destroy()
+	end
+end
+
+function WorldService.Start() end
+
+function WorldService.claim(player: Player): Plot?
+	if byPlayer[player] then
+		return byPlayer[player]
+	end
+	for _, plot in plots do
+		if plot.owner == nil then
+			plot.owner = player
+			byPlayer[player] = plot
+			plot.model:SetAttribute("OwnerUserId", player.UserId)
+			plot.sign.Text = player.DisplayName .. "'s Boba"
+			return plot
+		end
+	end
+	return nil
+end
+
+function WorldService.release(player: Player)
+	local plot = byPlayer[player]
+	if not plot then
+		return
+	end
+	byPlayer[player] = nil
+	plot.owner = nil
+	plot.model:SetAttribute("OwnerUserId", 0)
+	plot.sign.Text = "Open Boba Shop"
+	plot.menu.Text = "MENU"
+	for _, c in plot.cosmetics do
+		c.Parent = nil
+	end
+end
+
+function WorldService.get(player: Player): Plot?
+	return byPlayer[player]
+end
+
+function WorldService.applyCosmetics(plot: Plot, upgrades: { [string]: boolean })
+	for id, inst in plot.cosmetics do
+		inst.Parent = if upgrades[id] then plot.model else nil
+	end
+end
+
+function WorldService.setMenu(plot: Plot, names: { string })
+	plot.menu.Text = "MENU\n" .. table.concat(names, "\n")
+end
+
+-- Is the player's character close enough to their own station to use it?
+function WorldService.nearStation(player: Player, station: string, maxDist: number): boolean
+	local plot = byPlayer[player]
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not plot or not hrp then
+		return false
+	end
+	local part = plot.stations[station]
+	if not part then
+		return false
+	end
+	local offset = hrp.Position - part.Position
+	return Vector3.new(offset.X, 0, offset.Z).Magnitude <= maxDist
+end
+
+function WorldService.all(): { Plot }
+	return plots
+end
+
+local _ = Players
+return WorldService

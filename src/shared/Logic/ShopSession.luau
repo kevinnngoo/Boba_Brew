@@ -1,0 +1,193 @@
+--!strict
+-- Server-authoritative per-player shop state: the active order, the drink being built, serving,
+-- rewards, recipe discovery and purchases. Pure (no Roblox APIs) so it is fully unit-tested.
+-- The Roblox-facing OrderService is a thin wrapper that adds remotes, ownership and distance checks.
+
+local DrinkLogic = require(script.Parent.DrinkLogic)
+local EconomyLogic = require(script.Parent.EconomyLogic)
+
+local ShopSession = {}
+ShopSession.__index = ShopSession
+
+export type ServeResult = {
+	ok: boolean,
+	err: string?,
+	accepted: boolean?,
+	evaluation: DrinkLogic.Evaluation?,
+	coins: number?,
+	xp: number?,
+	tip: number?,
+	bonus: number?,
+	recipeId: string?,
+	leveledUp: boolean?,
+	level: number?,
+	firstServe: boolean?,
+}
+
+function ShopSession.new(deps: DrinkLogic.Deps, data: { [string]: any })
+	local self = setmetatable({
+		deps = deps,
+		data = data,
+		drink = DrinkLogic.newDrink(),
+		order = nil :: DrinkLogic.Order?,
+		nextOrderId = 1,
+	}, ShopSession)
+	-- Starter recipes are always known.
+	for _, id in deps.Recipes.StarterIds do
+		self:_recipeEntry(id).learned = true
+	end
+	return self
+end
+
+function ShopSession._recipeEntry(self: any, id: string)
+	local e = self.data.recipes[id]
+	if not e then
+		e = { learned = false, discovered = false, made = 0, best = 0 }
+		self.data.recipes[id] = e
+	end
+	return e
+end
+
+function ShopSession.level(self: any): number
+	return EconomyLogic.levelForXp(self.deps.Economy, self.data.xp)
+end
+
+-- Recipes customers may order: learned (or discovered secret) and level reached.
+function ShopSession.availableRecipes(self: any): { string }
+	local out = {}
+	local lvl = self:level()
+	for _, r in self.deps.Recipes.List do
+		local e = self.data.recipes[r.id]
+		local known = e and (e.learned or e.discovered)
+		if known and r.unlockLevel <= lvl then
+			table.insert(out, r.id)
+		end
+	end
+	return out
+end
+
+function ShopSession.newOrder(self: any, rand: () -> number, favorites: { string }, forcedRecipe: string?)
+	local id = self.nextOrderId
+	self.nextOrderId += 1
+	local order
+	if forcedRecipe then
+		order = { id = id, recipeId = forcedRecipe, cup = "cup_regular", ice = "regular", sweet = "regular" }
+	else
+		order = DrinkLogic.makeOrder(self.deps, id, rand, self:availableRecipes(), favorites, self:level())
+	end
+	self.order = order
+	return order
+end
+
+function ShopSession.clearOrder(self: any)
+	self.order = nil
+end
+
+-- Apply a preparation action. Returns ok, err, and an optional discovery recipe id (on seal).
+function ShopSession.act(self: any, action: string, arg: any, now: number): (boolean, string?, string?)
+	local ok, err = DrinkLogic.apply(self.deps, self.drink, action, arg, { level = self:level(), now = now })
+	if not ok then
+		return false, err
+	end
+	if action == "seal" then
+		local match = DrinkLogic.matchRecipe(self.deps, self.drink)
+		if match and match.hidden and match.unlockLevel <= self:level() then
+			local e = self:_recipeEntry(match.id)
+			if not e.discovered then
+				e.discovered = true
+				local reward = match.discoveryReward or 0
+				self.data.coins += reward
+				return true, nil, match.id
+			end
+		end
+	end
+	return true
+end
+
+-- Serve the sealed drink to the active order. The drink is ALWAYS consumed (so it can never be
+-- served twice); the order is consumed only when accepted. Rewards are computed here, never by clients.
+function ShopSession.serve(self: any): ServeResult
+	local order = self.order
+	if order == nil then
+		return { ok = false, err = "no_order" }
+	end
+	if not self.drink.sealed then
+		return { ok = false, err = "not_sealed" }
+	end
+	local deps = self.deps
+	local drink = self.drink
+	self.drink = DrinkLogic.newDrink() -- consume first: idempotent against double-submits
+
+	local ev = DrinkLogic.evaluate(deps, drink, order)
+	if not ev.accepted then
+		self.data.stats.remakes += 1
+		return { ok = true, accepted = false, evaluation = ev, recipeId = order.recipeId }
+	end
+
+	self.order = nil
+	local recipe = deps.Recipes.ById[order.recipeId]
+	local firstServe = (self.data.stats.served or 0) == 0
+	local reward = EconomyLogic.drinkReward(deps.Economy, recipe, ev.stars, order.cup == "cup_large", self.data.upgrades, firstServe)
+	local before = self:level()
+	self.data.coins += reward.coins
+	self.data.xp += reward.xp
+	self.data.stats.served += 1
+	if ev.perfect then
+		self.data.stats.perfect += 1
+		self.data.reputation += 1 + EconomyLogic.totalEffect(deps.Economy, self.data.upgrades, "reputation")
+	end
+	local entry = self:_recipeEntry(order.recipeId)
+	entry.made += 1
+	entry.best = math.max(entry.best, ev.stars)
+	local after = self:level()
+	return {
+		ok = true,
+		accepted = true,
+		evaluation = ev,
+		coins = reward.coins,
+		xp = reward.xp,
+		tip = reward.tip,
+		bonus = reward.bonus,
+		recipeId = order.recipeId,
+		leveledUp = after > before,
+		level = after,
+		firstServe = firstServe,
+	}
+end
+
+function ShopSession.buyUpgrade(self: any, id: any): (boolean, string?)
+	if typeof(id) ~= "string" then
+		return false, "bad_arg"
+	end
+	local u = EconomyLogic.findUpgrade(self.deps.Economy, id)
+	if not u then
+		return false, "unknown"
+	end
+	local ok, err = EconomyLogic.canBuy(self.data.coins, self:level(), u.cost, u.unlockLevel, self.data.upgrades[id] == true)
+	if not ok then
+		return false, err
+	end
+	self.data.coins -= u.cost
+	self.data.upgrades[id] = true
+	return true
+end
+
+function ShopSession.learnRecipe(self: any, id: any): (boolean, string?)
+	if typeof(id) ~= "string" then
+		return false, "bad_arg"
+	end
+	local r = self.deps.Recipes.ById[id]
+	if not r or r.hidden then
+		return false, "unknown"
+	end
+	local e = self:_recipeEntry(id)
+	local ok, err = EconomyLogic.canBuy(self.data.coins, self:level(), r.unlockCost, r.unlockLevel, e.learned)
+	if not ok then
+		return false, err
+	end
+	self.data.coins -= r.unlockCost
+	e.learned = true
+	return true
+end
+
+return ShopSession
