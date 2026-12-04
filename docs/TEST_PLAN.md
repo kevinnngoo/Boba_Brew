@@ -16,6 +16,7 @@ Legend — **Automated** (runs code), **Static** (compile/syntax only), **Simula
 | Mutation check: disabling the order-card line budget makes the layout test fail (25 problems) | Simulated | ✅ caught |
 | Mutation check: invalid palette color in Menus is caught by smoke test | Simulated | ✅ caught |
 | Economy simulation | Simulated | Ran — see ECONOMY_BALANCE.md (targets partly missed, documented) |
+| Audio: each of 24 IDs confirmed from the licensed partner account, downloaded (public, non-silent), loudness measured; config test checks ids/volumes/windows; mock check: playlist cycles all 6 tracks, windowed effects start at their offset | Automated + simulated | ✅ — **not listened to** |
 | Type checking (luau-analyze strict) | Static | ❌ Not run — tool unavailable in this environment |
 
 The mock validates API names/types but **not** rendering, physics, replication, DataStores, real text metrics or input.
@@ -44,4 +45,5 @@ The mock validates API names/types but **not** rendering, physics, replication, 
 | B19 | Buy Tier 2 (give coins via command bar) | Patio appears, 2 customers queue, served ones sit on the patio | ☐ |
 | B20 | Decorate: buy & switch themes | Shop recolours, persists after rejoin; other players see it | ☐ |
 | B21 | Real phone: open a station | Thumbstick/jump hide, come back on ✕; nothing overlaps | ☐ |
+| B23 | Audio: play a full drink with sound on | Every action has a sound, nothing harsh or too loud, music changes track after one ends | ☐ |
 | B22 | Desktop small window with chat open + station | Panel sits below/beside chat | ☐ |

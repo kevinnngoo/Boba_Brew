@@ -4,7 +4,7 @@
 - ☐ `./scripts/test.sh` green
 - ☐ Studio API access test: save, rejoin, shutdown save (B11, B16)
 - ☐ Game Settings → Places → **Max players = 6** (one shop per player)
-- ☐ Audio IDs supplied & licensed (ASSET_REGISTRY), volumes checked
+- ☐ Audio: IDs filled from licensed partner accounts ✅ (ASSET_REGISTRY); ☐ listened to in Studio, volumes adjusted by ear
 - ☐ Real phone test (not only emulator)
 - ☐ Experience Questionnaire / content maturity completed honestly (expected: Minimal)
 - ☐ `FeatureFlags.DebugCommands = false`

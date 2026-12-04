@@ -12,5 +12,6 @@
 - Be honest about verification: the smoke mock does not prove anything renders in Roblox.
   Record real Studio playtest results in `docs/TEST_PLAN.md`; never mark untested items as passing.
 - Monetization stays behind `FeatureFlags.Monetization = false` with no product IDs until the owner approves.
-- Audio IDs stay empty until the owner supplies licensed assets.
+- Audio comes only from Roblox's official licensed partner accounts (ProSoundEffects, APMOfficial);
+  never random user uploads. See docs/ASSET_REGISTRY.md for how each was checked.
 - Do not publish, touch production experiences, or push without the owner's approval.

@@ -10,7 +10,8 @@
 - Line length is 1 (Tier 1) or 2 (Tier 2); no Tier 3 yet.
 - NPCs walk straight lines between waypoints (by design); they pass through props without collision.
 - Seated customers are approximated (lowered root), no sit animation.
-- No audio until asset IDs are supplied; the game is silent today.
+- Audio is wired up (16 effects, 6-track playlist, birds ambience) but **nobody has listened to it yet**;
+  volumes come from measured loudness. Expect to swap a few effects after the first listen.
 - District storefronts ("Ingredient Market", "Decor & Furniture") and the garden patch are decorative, labelled "soon".
 - Minigame quality is client-reported (clamped, min-duration enforced); a cheater can always get the 3rd star (~+30% coins).
 - Economy: players who always buy the cheapest item first never save for Tier 2 (the sim's "cheapest"

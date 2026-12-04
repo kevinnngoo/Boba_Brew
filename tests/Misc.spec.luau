@@ -72,6 +72,29 @@ T.describe("RateLimiter", function()
 end)
 
 T.describe("Config integrity", function()
+	T.it("audio: every sound the game plays has a valid asset id, sane volume and play window", function()
+		local Audio = require("src/shared/Config/Audio")
+		local function check(name, d)
+			assert(type(d.id) == "string" and string.match(d.id, "^rbxassetid://%d+$"), name .. ": bad id " .. tostring(d.id))
+			assert(d.volume > 0 and d.volume <= 2, name .. ": volume out of range")
+			assert(d.start == nil or d.start >= 0, name .. ": negative start")
+			assert(d.length == nil or d.length > 0, name .. ": bad length")
+		end
+		local used = { "ui_click", "ui_open", "cup_place", "pour", "kettle_bubble", "pearls_drop", "ice_rattle", "shake",
+			"seal_click", "straw_pop", "coins", "happy_customer", "recipe_discovered", "upgrade", "perfect", "gentle_oops" }
+		for _, k in used do
+			assert(Audio.Sfx[k], "missing sfx " .. k)
+			check(k, Audio.Sfx[k])
+		end
+		assert(#Audio.Music >= 2, "playlist needs at least 2 tracks")
+		local seen = {}
+		for i, d in Audio.Music do
+			check("music " .. i, d)
+			assert(not seen[d.id], "duplicate track " .. d.id)
+			seen[d.id] = true
+		end
+		check("birds_wind", Audio.Ambience.birds_wind)
+	end)
 	T.it("every recipe uses real ingredients of the right category, unlocked by its level", function()
 		local I = deps.Ingredients
 		for _, r in deps.Recipes.List do

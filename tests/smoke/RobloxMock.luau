@@ -368,6 +368,13 @@ function M.install(sharedPathProxy)
 	_G.UDim = UDimM
 	_G.UDim2 = UD2
 	_G.Vector2 = V2
+	_G.NumberRange = {
+		new = function(a, b)
+			b = b or a
+			assert(type(a) == "number" and type(b) == "number" and a <= b, "NumberRange.new: min must be <= max")
+			return { Min = a, Max = b }
+		end,
+	}
 	_G.Enum = EnumRoot
 	_G.TweenInfo = { new = function(...) return { ... } end }
 	_G.Random = { new = function() return { NextNumber = function(_, a, b) return (a or 0) + ((b or 1) - (a or 0)) * 0.5 end, NextInteger = function(_, a, b) return a end } end }

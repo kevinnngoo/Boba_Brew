@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 — Sound (unreleased, not yet listened to in Studio)
+- 16 sound effects, a 6-track shuffled shop playlist and a birds ambience loop, all from Roblox's
+  licensed partner library (ProSoundEffects, APMOfficial). Volumes normalised from measured loudness;
+  long files play only a window (`PlaybackRegion`). See docs/ASSET_REGISTRY.md.
+
 ## 0.2.0 — Phase 2 start + hardening (unreleased, not yet Studio-tested)
 - **Customer line:** customers now queue (1 at Tier 1, 2 at Tier 2), shuffle forward, and only the
   front customer's patience runs. Served customers sit at a free seat or wave goodbye.
