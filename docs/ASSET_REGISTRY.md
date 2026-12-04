@@ -3,7 +3,7 @@
 All visuals are procedural Roblox parts + built-in fonts/materials. **No free models, no external meshes,
 no decals, no third-party scripts.** Emoji glyphs are rendered by Roblox's text system.
 
-## Audio — 23 sounds from Roblox's licensed library (picked 2026-12-04)
+## Audio — 24 sounds from Roblox's licensed library (picked 2026-12-04)
 All IDs are in `src/shared/Config/Audio.luau`. **Source rule:** only Roblox's official licensed partner
 accounts, which Roblox provides free for use in experiences:
 **ProSoundEffects** (user 7462895450) for effects and ambience, **APMOfficial** (user 7462718749) for music.
