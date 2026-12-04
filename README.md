@@ -9,6 +9,16 @@ to the rhythm, seal, and serve charming customers in your own pastel boba shop.
 **Status: Phase 1 vertical slice — code complete, NOT yet playtested in Roblox Studio.**
 See [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) and [docs/TEST_PLAN.md](docs/TEST_PLAN.md).
 
+
+## Preview (approximate renders, not Roblox screenshots)
+Rendered from the real world-building code with three.js — layout and colours are accurate,
+Roblox lighting/materials/UI are not shown. See [tools/preview](tools/preview/README.md).
+
+| | |
+|---|---|
+| ![Village](docs/preview/1_village_overview.jpg) | ![Upgraded shop](docs/preview/2_upgraded_shop.jpg) |
+| ![Behind the counter](docs/preview/3_behind_the_counter.jpg) | ![Starter shop](docs/preview/5_starter_shop.jpg) |
+
 ## Open & run (on your computer)
 
 1. Install [Rokit](https://github.com/rojo-rbx/rokit), then in this folder: `rokit install`.

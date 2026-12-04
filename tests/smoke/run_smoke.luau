@@ -76,6 +76,25 @@ check("Themes recolor every shop and the tier-2 patio toggles with seats", funct
 	assert(p.cosmetics.tier2.Parent == nil and #p.seatCFs == p.baseSeatCount, "back to tier 1")
 end)
 
+check("Signs face the people reading them (SurfaceGui face points at the viewer)", function()
+	local normals = { Front = Vector3.new(0, 0, -1), Back = Vector3.new(0, 0, 1), Right = Vector3.new(1, 0, 0),
+		Left = Vector3.new(-1, 0, 0), Top = Vector3.new(0, 1, 0), Bottom = Vector3.new(0, -1, 0) }
+	local function faces(label, viewer, what)
+		local gui = label.Parent
+		while gui and gui.ClassName ~= "SurfaceGui" do gui = gui.Parent end
+		local part = gui.Parent
+		local cf = part.CFrame
+		local n = (cf * normals[gui.Face.Name]) - cf.Position
+		local toViewer = viewer - part.Position
+		local dot = n.X * toViewer.X + n.Y * toViewer.Y + n.Z * toViewer.Z
+		assert(dot > 0, what .. " text faces away from its viewer")
+	end
+	for _, p in WorldService.all() do
+		faces(p.sign, p.customerSpawnCF.Position, "shop " .. p.id .. " sign")
+		faces(p.menu, p.spawnCF.Position, "shop " .. p.id .. " menu board")
+	end
+end)
+
 check("Plot claim/release, ownership and station distance checks", function()
 	local Players = game:GetService("Players")
 	local a = Instance.new("Player"); Mock.setInternal(a, "UserId", 11); Mock.setInternal(a, "DisplayName", "Ana")

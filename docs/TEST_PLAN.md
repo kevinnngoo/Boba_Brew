@@ -17,6 +17,8 @@ Legend — **Automated** (runs code), **Static** (compile/syntax only), **Simula
 | Mutation check: invalid palette color in Menus is caught by smoke test | Simulated | ✅ caught |
 | Economy simulation | Simulated | Ran — see ECONOMY_BALANCE.md (targets partly missed, documented) |
 | Audio: each of 24 IDs confirmed from the licensed partner account, downloaded (public, non-silent), loudness measured; config test checks ids/volumes/windows; mock check: playlist cycles all 6 tracks, windowed effects start at their offset | Automated + simulated | ✅ — **not listened to** |
+| Sign direction: shop sign faces arriving customers, menu board faces the barista (all 6 shops) | Simulated | ✅ (found & fixed: every shop sign and menu faced the wrong way) |
+| Preview renders of the real world build (three.js, 7 views) — visual review of layout, colours, sign direction, occlusion | Simulated (approximate) | ✅ reviewed; found the sign bug and the fridge hiding the menu |
 | Type checking (luau-analyze strict) | Static | ❌ Not run — tool unavailable in this environment |
 
 The mock validates API names/types but **not** rendering, physics, replication, DataStores, real text metrics or input.

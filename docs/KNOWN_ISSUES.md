@@ -20,6 +20,8 @@
 - Shop themes recolour walls/floor/trim/roof/awning only; no furniture variants yet.
 
 ## Technical
+- Preview renders (`docs/preview`) are approximations: no Roblox lighting, textures, fonts, bubbles or UI.
+  From the barista spot, customers' faces sit just above the counter top — check the feel in Studio.
 - HUD layout is verified only by a geometric test with **estimated** text heights and reserved zones
   approximating Roblox's thumbstick (260×200 px phone / 330×260 tablet), jump button (120/170 px) and
   chat window (430×250 px). Real sizes vary by Roblox version — confirm in the Device Emulator and on a phone.

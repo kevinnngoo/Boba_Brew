@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1 — Sign fixes found by preview renders
+- Shop name signs, the Tier 2 plaque, the menu board, storefront and garden signs drew their text
+  on the side facing away from players (SurfaceGui `Front` is the part's −Z face). Now on `Back`.
+- Menu board moved right of the Mix-in Fridge, which was hiding half of it from the barista.
+- New smoke check: every shop sign and menu board faces its viewer (mutation-tested).
+- `tools/preview`: approximate three.js renders of the real world build; images in `docs/preview`.
+
 ## 0.3.0 — Sound (unreleased, not yet listened to in Studio)
 - 16 sound effects, a 6-track shuffled shop playlist and a birds ambience loop, all from Roblox's
   licensed partner library (ProSoundEffects, APMOfficial). Volumes normalised from measured loudness;

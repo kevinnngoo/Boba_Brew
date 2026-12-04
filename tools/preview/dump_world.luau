@@ -1,0 +1,107 @@
+-- Headless smoke run: executes Roblox-facing modules against RobloxMock.
+-- Run from repo root: tools/luau-runner/target/release/luau-runner tests/smoke/run_smoke.luau
+local Mock = require("tests/smoke/RobloxMock")
+-- `require("src/shared")` path-proxy stands in for ReplicatedStorage.Shared
+local sharedProxy = setmetatable({ __path = "src/shared" }, {
+	__index = function(_, k)
+		local function px(path)
+			return setmetatable({ __path = path }, { __index = function(_, kk) return px(path .. "/" .. kk) end })
+		end
+		return px("src/shared/" .. k)
+	end,
+})
+Mock.install(sharedProxy)
+-- Builds the real world with WorldService/CustomerService on the Roblox mock and prints every
+-- visible part (and SurfaceGui text) as JSON for tools/preview/render.html.
+-- Usage: luau-runner tools/preview/dump_world.luau > world.json
+local WorldService = require("src/server/Services/WorldService")
+local CustomerService = require("src/server/Services/CustomerService")
+local Customers = require("src/shared/Config/Customers")
+local CupBuilder = require("src/shared/CupBuilder")
+local realPrint = print
+print = function() end
+WorldService.Init()
+local plots = WorldService.all()
+-- Shop 1: upgraded (Tier 2, strawberry theme, lights + flowers). Shop 2: classic starter. Others: a mix.
+WorldService.applyCosmetics(plots[1], { fairy_lights = true, flower_boxes = true }, 2, "strawberry_cafe")
+WorldService.applyCosmetics(plots[3], { fairy_lights = true }, 1, "matcha_garden")
+WorldService.applyCosmetics(plots[4], {}, 1, "taro_dream")
+WorldService.applyCosmetics(plots[5], { flower_boxes = true }, 2, "ocean_breeze")
+local p1 = plots[1]
+-- Shop 1 is owned by a sample player, with a few learned recipes on its menu board.
+local owner = Instance.new("Player")
+Mock.setInternal(owner, "UserId", 101)
+Mock.setInternal(owner, "DisplayName", "Mochi")
+local claimed = WorldService.claim(owner)
+if claimed then
+	WorldService.setMenu(claimed, { "Classic Milk Tea", "Strawberry Milk Tea", "Brown Sugar Pearl Milk", "Matcha Latte" })
+end
+-- Customers: one ordering at the counter, one waiting behind, two seated.
+local defs = Customers.List or Customers
+local function npc(i, cf, order)
+	local n = CustomerService._buildNpc(defs[i], cf)
+	if order then CustomerService._fillBubble(n, order) end
+	return n
+end
+npc(1, p1.queueCF, { recipeId = "strawberry_milk_tea", cup = "cup_large", ice = "less", sweet = "half" })
+npc(2, p1.queueCF * CFrame.new(0, 0, 4.5))
+npc(3, p1.seatCFs[1])
+npc(4, p1.seatCFs[2])
+npc(5, plots[2].queueCF, { recipeId = "classic_milk_tea", cup = "cup_regular", ice = "regular", sweet = "half" })
+-- A finished drink on shop 1's counter.
+local okCup, cup = pcall(CupBuilder.build, { cup = "cup_large", tea = "black_tea", addins = { "strawberry", "milk" }, toppings = { "strawberry_pearls" }, sealed = true })
+if okCup and cup then
+	local counter = p1.stations.Counter
+	local at = (counter:IsA("Model") and counter:GetPivot() or counter.CFrame) * CFrame.new(1.5, 2.2, 0)
+	if cup:IsA("Model") then cup:PivotTo(at) end
+	cup.Parent = workspace
+end
+print = realPrint
+
+local out = {}
+local function en(v, default)
+	return if type(v) == "table" and type(v.Name) == "string" then v.Name else default
+end
+local function n(x) return string.format("%.3f", x) end
+local function col(c, dflt)
+	if type(c) ~= "table" or type(c.R) ~= "number" then return dflt end
+	return string.format('"#%02x%02x%02x"', math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5), math.floor(c.B * 255 + 0.5)) end
+local function esc(s) return (string.gsub(s, '[%c"\\]', function(ch) return string.format("\\u%04x", string.byte(ch)) end)) end
+local function hidden(inst)
+	-- parts parked outside the world (e.g. hidden cosmetics) are not in workspace
+	local a = inst
+	while a do
+		if a == workspace then return false end
+		a = a.Parent
+	end
+	return true
+end
+for _, d in workspace:GetDescendants() do
+	if d:IsA("BasePart") and not hidden(d) and (tonumber(d.Transparency) or 0) < 0.98 then
+		local cf = d.CFrame
+		local r = cf.r
+		local shape = if d.ClassName == "Part" then en(d.Shape, "Block") else d.ClassName
+		local texts = {}
+		for _, g in d:GetChildren() do
+			if g.ClassName == "SurfaceGui" then
+				for _, t in g:GetDescendants() do
+					if t.ClassName == "TextLabel" and t.Text ~= "" then
+						table.insert(texts, string.format('{"face":"%s","text":"%s","color":%s,"bg":%s,"bgT":%s}', en(g.Face, "Front"), esc(t.Text), col(t.TextColor3, '"#000000"'), col(t.BackgroundColor3, '"#ffffff"'), n(tonumber(t.BackgroundTransparency) or 0)))
+					end
+				end
+			end
+		end
+		local light = d:FindFirstChildOfClass("PointLight")
+		table.insert(out, string.format('{"s":"%s","sz":[%s,%s,%s],"p":[%s,%s,%s],"r":[%s],"c":%s,"t":%s,"m":"%s","tx":[%s]%s}',
+			shape, n(d.Size.X), n(d.Size.Y), n(d.Size.Z), n(cf.p.X), n(cf.p.Y), n(cf.p.Z),
+			table.concat({ n(r[1]), n(r[2]), n(r[3]), n(r[4]), n(r[5]), n(r[6]), n(r[7]), n(r[8]), n(r[9]) }, ","),
+			col(d.Color, '"#a3a2a5"'), n(tonumber(d.Transparency) or 0), en(d.Material, "Plastic"), table.concat(texts, ","),
+			if light then string.format(',"light":%s', col(light.Color, '"#ffffff"')) else ""))
+	end
+end
+local shops = {}
+for _, p in plots do
+	local o = p.origin
+	table.insert(shops, string.format('{"id":%d,"p":[%s,%s,%s],"look":[%s,%s,%s]}', p.id, n(o.p.X), n(o.p.Y), n(o.p.Z), n(o.LookVector.X), n(o.LookVector.Y), n(o.LookVector.Z)))
+end
+realPrint('{"parts":[' .. table.concat(out, ",\n") .. '],"shops":[' .. table.concat(shops, ",") .. "]}")

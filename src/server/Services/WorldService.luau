@@ -270,10 +270,10 @@ local function buildVillage(root: Instance)
 		newPart(m, Vector3.new(26, 14, 16), cf * CFrame.new(0, 7, 0), C(Palette.CreamLight), Enum.Material.Plaster)
 		newPart(m, Vector3.new(28, 1.2, 18), cf * CFrame.new(0, 14.6, 0), C(color))
 		local sign = newPart(m, Vector3.new(16, 3, 0.5), cf * CFrame.new(0, 11, 8.3), C(Palette.Wood), Enum.Material.Wood)
-		surfaceText(sign, Enum.NormalId.Front, name, C(Palette.CreamLight))
+		surfaceText(sign, Enum.NormalId.Back, name, C(Palette.CreamLight))
 		local door = newPart(m, Vector3.new(6, 8, 0.4), cf * CFrame.new(0, 4, 8.1), C(Palette.WoodDark), Enum.Material.Wood)
 		local soon = newPart(m, Vector3.new(5, 1.6, 0.2), cf * CFrame.new(0, 5, 8.4), C(Palette.Cream))
-		surfaceText(soon, Enum.NormalId.Front, "Opening soon!", C(Palette.Ink))
+		surfaceText(soon, Enum.NormalId.Back, "Opening soon!", C(Palette.Ink))
 		decor(soon)
 		local _ = door
 		for _, x in { -8.5, 8.5 } do
@@ -359,7 +359,8 @@ local function buildShop(root: Instance, id: number, origin: CFrame, accentHex: 
 	end
 	-- Front sign
 	local signPart = R(newPart(model, Vector3.new(18, 3.2, 0.6), at(0, 15.2, 10.6), wood, Enum.Material.Wood), "trim")
-	local sign = surfaceText(signPart, Enum.NormalId.Front, "Open Boba Shop", cream)
+	-- Text goes on the +Z face (NormalId.Back): customers approach from +Z. NormalId.Front is -Z.
+	local sign = surfaceText(signPart, Enum.NormalId.Back, "Open Boba Shop", cream)
 	R(vcyl(model, 0.6, 3.6, at(-9.6, 15.2, 10.6), accent), "accent")
 	R(vcyl(model, 0.6, 3.6, at(9.6, 15.2, 10.6), accent), "accent")
 
@@ -373,10 +374,11 @@ local function buildShop(root: Instance, id: number, origin: CFrame, accentHex: 
 	end
 
 	-- Menu board on the back wall
-	local board = newPart(model, Vector3.new(12, 6, 0.4), at(0, 8, -13.3), Color3.fromRGB(70, 62, 58), Enum.Material.Slate)
-	local menu = surfaceText(board, Enum.NormalId.Front, "MENU", cream)
+	-- Sits right of the tall Mix-in Fridge (x -6..-1) so the fridge never hides it.
+	local board = newPart(model, Vector3.new(10, 6, 0.4), at(5, 8, -13.3), Color3.fromRGB(70, 62, 58), Enum.Material.Slate)
+	local menu = surfaceText(board, Enum.NormalId.Back, "MENU", cream)
 	menu.Font = Enum.Font.Gotham
-	newPart(model, Vector3.new(12.6, 0.4, 0.6), at(0, 11.2, -13.3), wood, Enum.Material.Wood)
+	newPart(model, Vector3.new(10.6, 0.4, 0.6), at(5, 11.2, -13.3), wood, Enum.Material.Wood)
 
 	local stations: { [string]: BasePart } = {}
 	local function cabinet(x: number, z: number, w: number, d: number, yaw: number?): CFrame
@@ -525,7 +527,7 @@ local function buildShop(root: Instance, id: number, origin: CFrame, accentHex: 
 			end
 		end
 		local gsign = newPart(model, Vector3.new(5, 1.6, 0.3), g * CFrame.new(0, 2.6, 9.4), wood, Enum.Material.Wood)
-		surfaceText(gsign, Enum.NormalId.Front, "Garden (soon!)", cream)
+		surfaceText(gsign, Enum.NormalId.Back, "Garden (soon!)", cream)
 	end
 
 	-- Cosmetic upgrades are prebuilt and parented in when owned.
@@ -575,7 +577,7 @@ local function buildShop(root: Instance, id: number, origin: CFrame, accentHex: 
 			end
 		end
 		local star = R(newPart(patio, Vector3.new(4.5, 1.4, 0.3), at(0, 17.4, 10.6), accent), "accent")
-		surfaceText(star, Enum.NormalId.Front, "★ Tier 2 ★", C(Palette.Ink))
+		surfaceText(star, Enum.NormalId.Back, "★ Tier 2 ★", C(Palette.Ink))
 		decor(star)
 		cosmetics.tier2 = patio
 	end
