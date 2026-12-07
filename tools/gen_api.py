@@ -5,7 +5,7 @@ import json, sys
 
 USED = """Atmosphere BillboardGui BindableEvent BloomEffect Camera ColorCorrectionEffect Folder Frame Model Part
 PointLight ProximityPrompt RemoteEvent RemoteFunction ScreenGui ScrollingFrame Sound SoundGroup SurfaceGui TextButton
-TextLabel UICorner UIGridLayout UIListLayout UIPadding UIScale UISizeConstraint UIStroke ViewportFrame Weld WeldConstraint
+SpawnLocation TextLabel UICorner UIGridLayout UIListLayout UIPadding UIScale UISizeConstraint UIStroke ViewportFrame Weld WeldConstraint
 AnalyticsService CollectionService DataStoreService HttpService Lighting MarketplaceService Players ProximityPromptService
 ReplicatedStorage RunService SoundService StarterGui TweenService Player PlayerGui Workspace Tween GuiService UserInputService""".split()
 

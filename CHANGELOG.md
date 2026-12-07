@@ -4,6 +4,8 @@
 - Settings → 🧪 Studio test tools: +1,000 coins, level up, skip/replay tutorial, wipe save (two taps).
   Server creates the remote only when `RunService:IsStudio()`; live servers never have it (tested).
 - docs/STUDIO_QUICKSTART.md for the first playtest.
+- Village spawn pad on the plaza's south edge: before your save loads you no longer appear inside
+  the fountain at the world origin (Rojo-built places have no SpawnLocation). Old spawns are removed.
 
 ## 0.3.1 — Sign fixes found by preview renders
 - Shop name signs, the Tier 2 plaque, the menu board, storefront and garden signs drew their text

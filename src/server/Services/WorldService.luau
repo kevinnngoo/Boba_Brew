@@ -629,6 +629,23 @@ function WorldService.Init()
 	if base then
 		base:Destroy()
 	end
+	for _, d in workspace:GetChildren() do
+		if d:IsA("SpawnLocation") then
+			d:Destroy()
+		end
+	end
+	-- Where characters appear before their save loads (then they're moved into their shop).
+	-- On the plaza's south edge facing the fountain; invisible, no force field.
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "VillageSpawn"
+	spawn.Size = Vector3.new(6, 0.2, 6)
+	spawn.CFrame = CFrame.new(0, 0.2, 36)
+	spawn.Anchored = true
+	spawn.CanCollide = false
+	spawn.Transparency = 1
+	spawn.Neutral = true
+	spawn.Duration = 0
+	spawn.Parent = root
 end
 
 function WorldService.Start() end

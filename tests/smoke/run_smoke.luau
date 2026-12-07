@@ -54,6 +54,12 @@ check("WorldService builds village + 6 shops", function()
 		end
 		assert(#p.seatCFs == 4, "seats")
 	end
+	local spawns = {}
+	for _, d in workspace:GetDescendants() do
+		if d:IsA("SpawnLocation") then table.insert(spawns, d) end
+	end
+	assert(#spawns == 1 and spawns[1].Neutral, "exactly one neutral village spawn")
+	assert((spawns[1].Position - Vector3.new(0, 0, 0)).Magnitude > 20, "spawn is away from the fountain")
 	print(string.format("     world instances created: %d (parts: %d)", Mock.created - before, Mock.byClass.Part or 0))
 end)
 

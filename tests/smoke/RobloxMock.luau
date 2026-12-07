@@ -201,7 +201,7 @@ function Inst.new(className, parent)
 	M.byClass[className] = (M.byClass[className] or 0) + 1
 	local self = { __t = "Instance", ClassName = className, Name = className, _children = {}, _attrs = {}, _signals = {}, _props = {} }
 	for k, v in DEFAULTS do self._props[k] = v end
-	if className == "Part" then
+	if className == "Part" or className == "SpawnLocation" then
 		self._props.Size = V3.new(4, 1, 2); self._props.CFrame = CF.new()
 	elseif isGui(className) then
 		self._props.Size = UD2.new(); self._props.Position = UD2.new()
@@ -251,7 +251,7 @@ Inst.__index = function(self, k)
 	if kind and string.sub(kind, 1, 1) == "F" then
 		return function() return nil end
 	end
-	if k == "Position" and rawget(self, "ClassName") == "Part" then return props.CFrame.Position end
+	if k == "Position" and (rawget(self, "ClassName") == "Part" or rawget(self, "ClassName") == "SpawnLocation") then return props.CFrame.Position end
 	-- Events (and unset properties) resolve to a signal object.
 	local sig = rawget(self, "_signals")[k]
 	if not sig then sig = Signal.new(); rawget(self, "_signals")[k] = sig end
@@ -270,7 +270,7 @@ Inst.__newindex = function(self, k, v)
 	end
 	check(self, k, true)
 	if k == "Name" then rawset(self, "Name", v); return end
-	if k == "Position" and rawget(self, "ClassName") == "Part" then
+	if k == "Position" and (rawget(self, "ClassName") == "Part" or rawget(self, "ClassName") == "SpawnLocation") then
 		self._props.CFrame = CF.new(v); return
 	end
 	self._props[k] = v
