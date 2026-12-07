@@ -21,6 +21,8 @@ Roblox lighting/materials/UI are not shown. See [tools/preview](tools/preview/RE
 
 ## Open & run (on your computer)
 
+**First time? Follow [docs/STUDIO_QUICKSTART.md](docs/STUDIO_QUICKSTART.md)** — setup, test shortcuts, what to check.
+
 1. Install [Rokit](https://github.com/rojo-rbx/rokit), then in this folder: `rokit install`.
 2. Install the **Rojo** plugin in Roblox Studio (Plugins → Manage / Creator Store "Rojo").
 3. Either:
@@ -40,7 +42,7 @@ Without API access the game runs in memory-only mode and says so in Settings.
 ## Checks you can run without Studio
 
 ```bash
-./scripts/test.sh   # syntax check, 43 unit tests, 11 headless smoke tests, economy sim
+./scripts/test.sh   # syntax, 48 unit tests, 14 UI smoke tests, 14 server e2e tests, HUD layout (9 devices), economy sim
 ```
 Needs Rust/cargo once to build the tiny Luau runner in `tools/luau-runner` (uses the official Luau VM via `mlua`).
 

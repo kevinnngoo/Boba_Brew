@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.2 — Studio test tools
+- Settings → 🧪 Studio test tools: +1,000 coins, level up, skip/replay tutorial, wipe save (two taps).
+  Server creates the remote only when `RunService:IsStudio()`; live servers never have it (tested).
+- docs/STUDIO_QUICKSTART.md for the first playtest.
+
 ## 0.3.1 — Sign fixes found by preview renders
 - Shop name signs, the Tier 2 plaque, the menu board, storefront and garden signs drew their text
   on the side facing away from players (SurfaceGui `Front` is the part's −Z face). Now on `Back`.

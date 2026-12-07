@@ -189,6 +189,41 @@ check("Menus render: recipe book, upgrades, settings", function()
 	end
 end)
 
+check("Settings shows Studio test tools only when the Dev remote exists; wipe needs two taps", function()
+	local rs = game:GetService("ReplicatedStorage")
+	local function devButtons()
+		local found = {}
+		for _, d in Mock.localPlayer.PlayerGui:GetDescendants() do
+			if d.ClassName == "TextButton" and (d.Text == "+1,000 coins" or d.Text == "Wipe my save" or d.Text == "Tap again to wipe") then
+				found[d.Text] = d
+			end
+		end
+		return found
+	end
+	Menus.open("settings")
+	assert(next(devButtons()) == nil, "no test tools without the remote (live game)")
+	Menus.close()
+	local folder = rs:FindFirstChild("BobaRemotes") or Instance.new("Folder")
+	folder.Name = "BobaRemotes"
+	folder.Parent = rs
+	local dev = Instance.new("RemoteFunction")
+	dev.Name = "Dev"
+	local calls = {}
+	rawset(dev, "InvokeServer", function(_, cmd) table.insert(calls, cmd) return true, "ok" end)
+	dev.Parent = folder
+	Menus.open("settings")
+	local b = devButtons()
+	assert(b["+1,000 coins"] and b["Wipe my save"], "test tool buttons shown in Studio")
+	b["+1,000 coins"].Activated:Fire()
+	b["Wipe my save"].Activated:Fire()
+	assert(#calls == 1 and calls[1] == "coins", "first tap on wipe only arms it")
+	assert(b["Wipe my save"].Text == "Tap again to wipe")
+	b["Wipe my save"].Activated:Fire()
+	assert(#calls == 2 and calls[2] == "reset")
+	Menus.close()
+	dev:Destroy()
+end)
+
 Mock.runFor(30) -- let deferred/delayed UI work (toasts, auto-close loop) run
 for _, e in Mock.errors do failed += 1; print("FAIL (in thread) " .. e) end
 local dep = {}

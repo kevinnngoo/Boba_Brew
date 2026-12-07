@@ -1,0 +1,45 @@
+--!strict
+-- Studio-only test tools. In a live server IsStudio() is false: no remote is created and nothing
+-- here runs, so players can never reach these commands. Studio saves go to the separate
+-- BobaBrew_Studio_v1 store, so "Wipe my save" never touches real players' data.
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Economy = require(Shared.Config.Economy)
+local DevCommands = require(Shared.Logic.DevCommands)
+
+local Services = script.Parent
+local PlayerDataService = require(Services.PlayerDataService)
+local OrderService = require(Services.OrderService)
+
+local DevService = {}
+
+function DevService.Init() end
+
+function DevService.Start()
+	if not RunService:IsStudio() then
+		return
+	end
+	local remote = Instance.new("RemoteFunction")
+	remote.Name = "Dev"
+	remote.OnServerInvoke = function(player: Player, cmd: any): (boolean, string)
+		if not RunService:IsStudio() or typeof(cmd) ~= "string" then
+			return false, "bad_request"
+		end
+		local data = PlayerDataService.get(player)
+		if not data then
+			return false, "Data not loaded yet"
+		end
+		local ok, msg = DevCommands.apply(Economy, data, cmd)
+		if ok then
+			PlayerDataService.markDirty(player)
+			OrderService.refresh(player)
+		end
+		return ok, msg
+	end
+	remote.Parent = ReplicatedStorage:WaitForChild("BobaRemotes")
+	print("[Boba Brew] Studio test tools enabled (Settings → Studio test tools)")
+end
+
+return DevService

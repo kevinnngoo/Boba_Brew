@@ -2,6 +2,7 @@ local T = require("tests/TestKit")
 local DataSchema = require("src/shared/Logic/DataSchema")
 local EconomyLogic = require("src/shared/Logic/EconomyLogic")
 local RateLimiter = require("src/shared/Logic/RateLimiter")
+local DevCommands = require("src/shared/Logic/DevCommands")
 local deps = T.deps()
 local Economy = deps.Economy
 
@@ -137,6 +138,27 @@ T.describe("Config integrity", function()
 			local r = deps.Recipes.ById[id]
 			T.eq(r.unlockLevel, 1); T.eq(r.unlockCost, 0)
 		end
+	end)
+end)
+
+
+T.describe("DevCommands (Studio test tools)", function()
+	T.it("coins, level up to max, tutorial replay, wipe in place", function()
+		local d = DataSchema.migrate(nil)
+		T.eq(DevCommands.apply(Economy, d, "coins"), true); T.eq(d.coins, 1000)
+		for _ = 1, #Economy.LevelXp do
+			T.eq(DevCommands.apply(Economy, d, "levelUp"), true)
+		end
+		T.eq(EconomyLogic.levelForXp(Economy, d.xp), #Economy.LevelXp + 1)
+		T.eq(DevCommands.apply(Economy, d, "levelUp"), false) -- already max
+		d.stats.served = 9; d.tutorial.done = true
+		DevCommands.apply(Economy, d, "replayTutorial")
+		T.eq(d.tutorial.done, false); T.eq(d.stats.served, 0)
+		d.__lock = { jobId = "x", time = 5 }
+		local same = d
+		DevCommands.apply(Economy, d, "reset")
+		T.eq(same, d); T.eq(d.coins, 0); T.eq(d.xp, 0); T.eq(d.__lock.jobId, "x")
+		T.eq(DevCommands.apply(Economy, d, "nope"), false)
 	end)
 end)
 

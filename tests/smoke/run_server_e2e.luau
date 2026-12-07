@@ -20,7 +20,7 @@ end
 -- Boot the real server
 local Net = require("src/shared/Net")
 Net.setupServer()
-local names = { "PlayerDataService", "WorldService", "BobaAnalytics", "CustomerService", "OrderService", "PurchaseService" }
+local names = { "PlayerDataService", "WorldService", "BobaAnalytics", "CustomerService", "OrderService", "PurchaseService", "DevService" }
 local S = {}
 for _, n in names do S[n] = require("src/server/Services/" .. n) end
 for _, n in names do S[n].Init() end
@@ -179,6 +179,34 @@ check("rate limiter throttles a remote spam burst", function()
 		if err == "slow_down" then throttled += 1 end
 	end
 	assert(throttled > 0, "expected throttling")
+end)
+
+check("Studio test tools: coins, level up, wipe save (keeps the session lock)", function()
+	local dev = remotes:FindFirstChild("Dev")
+	assert(dev, "Dev remote exists in Studio")
+	local Dev = dev.OnServerInvoke
+	local data = S.PlayerDataService.get(ben)
+	local before = data.coins
+	assert(Dev(ben, "coins") == true and data.coins == before + 1000)
+	assert(lastState.coins == data.coins, "state pushed to the client")
+	local lv = lastState.level
+	assert(Dev(ben, "levelUp") == true and lastState.level == lv + 1, "level went up")
+	data.__lock = { jobId = "job", time = 1 }
+	Shop(ben, "theme", "strawberry_cafe")
+	assert(Dev(ben, "reset") == true)
+	assert(data.coins == 0 and data.xp == 0 and data.cosmetics.equipped.theme == "classic", "data wiped in place")
+	assert(data.__lock and data.__lock.jobId == "job", "lock kept so saving still works")
+	assert(S.OrderService.getSession(ben).data == data, "session still points at the same data")
+	assert(select(1, Dev(ben, "explode")) == false and select(1, Dev(ben, 42)) == false)
+end)
+
+check("Studio test tools do not exist outside Studio", function()
+	local RunService = game:GetService("RunService")
+	remotes:FindFirstChild("Dev"):Destroy()
+	rawset(RunService, "IsStudio", function() return false end)
+	S.DevService.Start()
+	rawset(RunService, "IsStudio", function() return true end)
+	assert(remotes:FindFirstChild("Dev") == nil, "no Dev remote on a live server")
 end)
 
 check("player leaving frees the shop and customer", function()

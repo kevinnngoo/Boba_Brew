@@ -414,4 +414,12 @@ function OrderService.pushState(player: Player)
 	pushState(player)
 end
 
+-- Re-apply everything derived from saved data (menu board, shop look, line size) and push state.
+-- Used by Studio test tools after they edit data directly.
+function OrderService.refresh(player: Player)
+	refreshMenu(player)
+	updateHeldCup(player)
+	pushState(player)
+end
+
 return OrderService

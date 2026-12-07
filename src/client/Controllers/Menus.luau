@@ -10,6 +10,7 @@ local Theme = require(script.Parent.Theme)
 local Store = require(script.Parent.Store)
 local AudioController = require(script.Parent.AudioController)
 local CupPreview = require(script.Parent.CupPreview)
+local DevCommands = require(Shared.Logic.DevCommands)
 
 local Menus = {}
 local root: Frame
@@ -307,6 +308,37 @@ local function renderSettings(state: any)
 		warn.Parent = body
 	end
 	Theme.label("Boba Brew · Brew happiness, one cup at a time.", 14, Theme.Body, Theme.C("InkSoft"), { LayoutOrder = 10, TextXAlignment = Enum.TextXAlignment.Center }).Parent = body
+
+	-- Studio test tools: the server only creates this remote inside Roblox Studio.
+	local remotes = game:GetService("ReplicatedStorage"):FindFirstChild("BobaRemotes")
+	local dev = remotes and remotes:FindFirstChild("Dev") :: RemoteFunction?
+	if dev then
+		Theme.label("🧪 Studio test tools (never shown in the live game)", 18, Theme.Heading, Theme.C("BrownSugar"), { LayoutOrder = 20 }).Parent = body
+		local box = card(124, 21)
+		Theme.pad(box, 10)
+		local grid = Instance.new("UIGridLayout")
+		grid.CellSize = UDim2.fromOffset(160, 46)
+		grid.CellPadding = UDim2.fromOffset(8, 8)
+		grid.SortOrder = Enum.SortOrder.LayoutOrder
+		grid.Parent = box
+		for i, c in DevCommands.List do
+			local armed = false
+			local b: TextButton
+			b = Theme.button(c.label, if c.id == "reset" then "Strawberry" else "Cream", function()
+				if c.id == "reset" and not armed then
+					armed = true
+					b.Text = "Tap again to wipe"
+					return
+				end
+				armed = false
+				b.Text = c.label
+				local ok, msg = dev:InvokeServer(c.id)
+				toastFn(msg or (if ok then "Done" else "Failed"), if ok then "Matcha" else "Strawberry")
+			end, { LayoutOrder = i })
+			b.TextSize = 16
+			b.Parent = box
+		end
+	end
 end
 
 local function render()

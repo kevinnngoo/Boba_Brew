@@ -61,6 +61,10 @@ stats, else under them · order card right with a line budget ending above the j
 centred between thumbstick and jump (own UIScale) · station panel bottom-centre, shrunk below/beside
 chat on small desktop windows. `tests/smoke/run_layout.luau` checks this geometry on 9 device sizes.
 
+## Studio test tools
+`Logic/DevCommands` (pure) + `Services/DevService`, which creates `BobaRemotes.Dev` only when
+`RunService:IsStudio()`. The Settings menu shows the tools only if that remote exists.
+
 ## Tests
 `./scripts/test.sh`: syntax → unit (`tests/*.spec.luau`) → smoke (client UI + world on the API-validated
 mock) → server end-to-end (real services and remotes, virtual time) → layout → economy sim.
