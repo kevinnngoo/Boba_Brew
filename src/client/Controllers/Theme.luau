@@ -123,12 +123,12 @@ function Theme.button(text: string, colorName: string, onClick: (() -> ())?, pro
 end
 
 -- Small corner badge, e.g. "Order" on the ingredient the customer wants.
-function Theme.badge(parent: GuiObject, text: string, colorName: string)
+function Theme.badge(parent: GuiObject, text: string, colorName: string, width: number?)
 	local l = Instance.new("TextLabel")
 	l.Name = "Badge"
 	l.AnchorPoint = Vector2.new(1, 0)
 	l.Position = UDim2.new(1, 4, 0, -8)
-	l.Size = UDim2.fromOffset(58, 20)
+	l.Size = UDim2.fromOffset(width or 58, 20)
 	l.BackgroundColor3 = Theme.C(colorName)
 	l.Text = text
 	l.Font = Theme.Bold

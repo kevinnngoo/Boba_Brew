@@ -114,6 +114,11 @@ local function grid(order: number, cell: Vector2, rows: number?): ScrollingFrame
 	return sf
 end
 
+local function tutorialActive(): boolean
+	local s = state()
+	return s ~= nil and s.tutorial ~= nil and not s.tutorial.done and ((s.stats and s.stats.served) or 0) == 0
+end
+
 -- Ingredient button: icon + name, with Order badge, in-cup state and locks (never color-only).
 local function ingredientButton(parent: Instance, ing: any, inCup: boolean, wanted: boolean, onTap: () -> ()): TextButton
 	local level = state().level
@@ -124,14 +129,20 @@ local function ingredientButton(parent: Instance, ing: any, inCup: boolean, want
 	elseif inCup then
 		label = "✓ " .. ing.name .. "\n(tap to remove)"
 	end
-	local b = Theme.button(label, if inCup then "Matcha" elseif locked then "Stone" else "Cream", if locked then nil else onTap)
+	local want = wanted and not inCup and not locked
+	local b = Theme.button(label, if inCup then "Matcha" elseif locked then "Stone" elseif want then "Gold" else "Cream", if locked then nil else onTap)
 	b.TextSize = 15
 	b.Font = Theme.Bold
 	if locked then
 		b.TextColor3 = Theme.C("InkSoft")
 	end
-	if wanted and not inCup then
-		Theme.badge(b, "Order", "Gold")
+	if want then
+		-- Kids pick by colour first: the wanted tile is gold with a named badge.
+		Theme.badge(b, "Wants this!", "Gold", 86)
+	elseif not inCup and not locked and tutorialActive() then
+		-- First drink: everything the order doesn't need steps back (still tappable).
+		b.BackgroundTransparency = 0.45
+		b.TextTransparency = 0.4
 	end
 	b.Parent = parent
 	return b
@@ -283,13 +294,15 @@ local function buildBrewer()
 	end
 	section("Choose a tea", 1)
 	local g = grid(2, Vector2.new(150, 60), 2)
-	for _, ing in Ingredients.List do
+	for i, ing in Ingredients.List do
 		if ing.category == "tea" then
-			ingredientButton(g, ing, false, recipe ~= nil and recipe.tea == ing.id, function()
+			local wanted = recipe ~= nil and recipe.tea == ing.id
+			local b = ingredientButton(g, ing, false, wanted, function()
 				if act("brewStart", ing.id) then
 					AudioController.play("pour")
 				end
 			end)
+			b.LayoutOrder = (if wanted then 0 elseif ing.unlockLevel > s.level then 200 else 100) + i
 		end
 	end
 end

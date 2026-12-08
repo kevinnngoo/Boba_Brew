@@ -26,6 +26,11 @@ local function apply(state: any)
 	end
 end
 Store._apply = apply -- used by headless layout tests
+function Store._fx(kind: string, payload: any) -- used by headless smoke tests
+	for _, fn in fxListeners do
+		task.spawn(fn, kind, payload)
+	end
+end
 
 function Store.init()
 	Net.event(Net.Events.State).OnClientEvent:Connect(apply)

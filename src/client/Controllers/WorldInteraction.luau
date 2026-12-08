@@ -53,7 +53,7 @@ local function updateMarker(state: any)
 	marker.Adornee = part
 	marker.Enabled = part ~= nil
 	if nextSt then
-		markerLabel.Text = "▼\nNext: " .. HUD.stationName(nextSt)
+		markerLabel.Text = HUD.stationName(nextSt)
 	end
 end
 
@@ -81,13 +81,30 @@ end
 function WorldInteraction.init(_root: Instance)
 	marker = Instance.new("BillboardGui")
 	marker.Name = "NextMarker"
-	marker.Size = UDim2.fromOffset(150, 70)
+	marker.Size = UDim2.fromOffset(190, 84)
 	marker.StudsOffsetWorldSpace = Vector3.new(0, 5, 0)
 	marker.AlwaysOnTop = true
 	marker.MaxDistance = 120
 	marker.Enabled = false
-	markerLabel = Theme.label("▼", 20, Theme.Heading, Theme.C("BrownSugar"), { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.4, TextStrokeColor3 = Theme.C("CreamLight") })
-	markerLabel.Parent = marker
+	-- Gold pill with the station's name + a big arrow (Figma "P2 · First order").
+	local pillFrame = Instance.new("Frame")
+	pillFrame.Name = "Pill"
+	pillFrame.AnchorPoint = Vector2.new(0.5, 0)
+	pillFrame.Position = UDim2.fromScale(0.5, 0)
+	pillFrame.Size = UDim2.new(1, -10, 0, 38)
+	pillFrame.BackgroundColor3 = Theme.C("Gold")
+	Theme.corner(pillFrame, 19)
+	local ps = Theme.stroke(pillFrame, Theme.C("CreamLight"), 3)
+	ps.Transparency = 0
+	pillFrame.Parent = marker
+	markerLabel = Theme.label("", 20, Theme.Heading, Theme.C("Ink"), { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextScaled = true })
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 6), UDim.new(0, 6)
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 10), UDim.new(0, 10)
+	pad.Parent = markerLabel
+	markerLabel.Parent = pillFrame
+	local arrow = Theme.label("▼", 40, Theme.Heading, Theme.C("Gold"), { Name = "Arrow", Position = UDim2.fromOffset(0, 36), Size = UDim2.new(1, 0, 0, 46), TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.2, TextStrokeColor3 = Theme.C("BrownSugar") })
+	arrow.Parent = marker
 	marker.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
 	TweenService:Create(marker, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { StudsOffsetWorldSpace = Vector3.new(0, 6, 0) }):Play()
 

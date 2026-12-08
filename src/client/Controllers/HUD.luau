@@ -11,6 +11,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Ingredients = require(Shared.Config.Ingredients)
 local Recipes = require(Shared.Config.Recipes)
+local Economy = require(Shared.Config.Economy)
 local Guide = require(Shared.Logic.Guide)
 
 local Theme = require(script.Parent.Theme)
@@ -35,12 +36,23 @@ local resultCard: Frame
 local coach: Frame
 local coachText: TextLabel
 local coachButtons: Frame
+local coachSub: TextLabel
+local welcome: Frame
+local welcomeDone = false
+local resultDim: Frame
+local resultOpen = false
+local upgradesButton: TextButton? = nil
+local upgradesFill: Frame? = nil
 local menuButtons: Frame
 local lastCoins: number? = nil
 local hideOrderCard = false
+local hideWaiting = false
+local updateGoal: (any) -> ()
 local stationOpen = false
 local coachWanted = false
 local maxOrderRows = 20
+local orderBudget = 1000 -- px left under the card header (set by layout())
+local STRIP_CELL, STRIP_PER_ROW = 30, 7
 local compactOrder = false
 local statsFrame: Frame
 local lastState: any = nil
@@ -76,6 +88,16 @@ function HUD.toast(text: string, color: string?)
 	end)
 end
 
+local STEP_ICONS = { cup = "🥤", ice = "🧊", sweet = "🍯", shake = "🌀", seal = "🔒" }
+local function itemIcon(kind: string, id: string): string
+	if STEP_ICONS[kind] then
+		return if kind == "cup" and id == "cup_large" then "🧋" else STEP_ICONS[kind]
+	end
+	local ing = Ingredients.ById[id]
+	return if ing then ing.icon else "•"
+end
+HUD.itemIcon = itemIcon
+
 local function itemName(kind: string, id: string): string
 	if kind == "cup" then
 		return if id == "cup_large" then "LARGE cup" else "Regular cup"
@@ -107,49 +129,55 @@ local function renderOrder(state: any)
 	end
 	local recipe = Recipes.ById[order.recipeId]
 	if not compactOrder then
-		Theme.label("Order for " .. (order.customer or "a customer"), 14, Theme.Bold, Theme.C("InkSoft")).Parent = orderBody
+		Theme.label((order.customer or "Your customer") .. " wants", 14, Theme.Bold, Theme.C("InkSoft")).Parent = orderBody
 	end
 	Theme.label(recipe.name, 24, Theme.Heading, Theme.C("Ink"), { TextTruncate = Enum.TextTruncate.AtEnd }).Parent = orderBody
 	local checks = Guide.checklist(recipe, order, state.drink)
 	local extras = Guide.extras(recipe, state.drink)
-	-- Short screens: every row costs one line of a fixed budget (maxOrderRows). Wrong extras
-	-- always show (they are the most useful feedback); finished steps collapse into one line
-	-- and leftover steps into "…and N more", so the card never reaches the jump button.
-	local extraLines = math.min(#extras, math.max(1, maxOrderRows - 3))
-	local avail = math.max(3, maxOrderRows - extraLines)
-	local rows = checks
-	if #checks > avail then
-		rows = {}
-		local done = 0
-		local undone = {}
-		for _, c in checks do
-			if c.done then
-				done += 1
-			else
-				table.insert(undone, c)
-			end
-		end
-		local slots = avail - (if done > 0 then 1 else 0)
-		if #undone > slots then
-			slots -= 1 -- room for the "…and N more" line
-		end
-		slots = math.max(1, slots)
-		for i = 1, math.min(slots, #undone) do
-			table.insert(rows, undone[i])
-		end
-		local hidden = #undone - #rows
-		if done > 0 then
-			Theme.label("✓  " .. done .. " step" .. (if done == 1 then "" else "s") .. " done", 16, Theme.Bold, Theme.C("Good"), { Size = UDim2.new(1, 0, 0, 22), LayoutOrder = 5 }).Parent = orderBody
-		end
-		if hidden > 0 then
-			Theme.label("…and " .. hidden .. " more", 14, Theme.Body, Theme.C("InkSoft"), { Size = UDim2.new(1, 0, 0, 22), LayoutOrder = 98 }).Parent = orderBody
+	-- Icon strip: one bubble per step (green ✓ done, gold = now, cream = later). Wraps into
+	-- rows of STRIP_PER_ROW, so even the longest recipe is 2 rows instead of 10 text lines.
+	local nowIndex = nil
+	for i, c in checks do
+		if not c.done then
+			nowIndex = i
+			break
 		end
 	end
-	for i, c in rows do
-		local l = Theme.label((if c.done then "✓  " else "○  ") .. itemName(c.kind, c.id), 16, if c.done then Theme.Bold else Theme.Body,
-			if c.done then Theme.C("Good") else Theme.C("Ink"), { Size = UDim2.new(1, 0, 0, 22), LayoutOrder = 10 + i })
-		l.Parent = orderBody
+	local rows = math.ceil(#checks / STRIP_PER_ROW)
+	local strip = Instance.new("Frame")
+	strip.Name = "Steps"
+	strip.BackgroundTransparency = 1
+	strip.Size = UDim2.new(1, 0, 0, rows * (STRIP_CELL + 4) - 4)
+	strip.LayoutOrder = 5
+	local grid = Instance.new("UIGridLayout")
+	grid.CellSize = UDim2.fromOffset(STRIP_CELL, STRIP_CELL)
+	grid.CellPadding = UDim2.fromOffset(4, 4)
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.Parent = strip
+	for i, c in checks do
+		local isNow = i == nowIndex
+		local b = Theme.label(if c.done then "✓" else itemIcon(c.kind, c.id), if c.done then 18 else 17, Theme.Heading,
+			Theme.C(if c.done then "CreamLight" else "Ink"), { Name = "Step" .. i, LayoutOrder = i, TextXAlignment = Enum.TextXAlignment.Center })
+		b.BackgroundTransparency = 0
+		b.BackgroundColor3 = Theme.C(if c.done then "Good" elseif isNow then "Gold" else "CreamLight")
+		Theme.corner(b, STRIP_CELL // 2)
+		Theme.stroke(b, Theme.C(if isNow then "BrownSugar" elseif c.done then "Good" else "Stone"), if isNow then 2.5 else 1.5)
+		b.Parent = strip
 	end
+	strip.Parent = orderBody
+	-- Short phones: the "Now:" line goes first so a wrong extra (more useful) still fits.
+	local budget = orderBudget - (rows * (STRIP_CELL + 4) - 4) - 2
+	local showNow = nowIndex ~= nil and budget >= 24 + (if #extras > 0 then 24 else 0)
+	if showNow then
+		budget -= 24
+	end
+	if nowIndex and showNow then
+		local c = checks[nowIndex]
+		Theme.label("Now: " .. itemName(c.kind, c.id), 16, Theme.Bold, Theme.C("BrownSugar"),
+			{ Name = "NowLine", Size = UDim2.new(1, 0, 0, 22), LayoutOrder = 6, TextTruncate = Enum.TextTruncate.AtEnd }).Parent = orderBody
+	end
+	-- Extras get whatever 24px lines are left (at least one, the summary).
+	local extraLines = math.min(#extras, math.max(1, math.floor(budget / 24)))
 	-- If the extras don't all fit, the last line summarises the rest.
 	local named = if #extras > extraLines then extraLines - 1 else #extras
 	for i = 1, extraLines do
@@ -164,10 +192,17 @@ end
 
 -- ------------------------------------------------------------------ coach / tutorial
 local coachSuppressed = false
-local function setCoach(text: string?, buttons: { { any } }?)
+-- The coach yields to bigger moments: the welcome banner and the serve-result card.
+local function applyCoachVisible()
+	coach.Visible = coachWanted and not coachSuppressed and not resultOpen and not (welcome and welcome.Visible)
+end
+
+-- One short line (+ an optional small sub line), like the Figma "CoachChip".
+local function setCoach(text: string?, sub: string?, buttons: { { any } }?)
 	coachWanted = text ~= nil
-	coach.Visible = coachWanted and not coachSuppressed
 	coachText.Text = text or ""
+	coachSub.Text = sub or ""
+	coachSub.Visible = sub ~= nil
 	for _, c in coachButtons:GetChildren() do
 		if c:IsA("TextButton") then
 			c:Destroy()
@@ -178,50 +213,99 @@ local function setCoach(text: string?, buttons: { { any } }?)
 		btn.TextSize = 16
 		btn.Parent = coachButtons
 	end
+	coachButtons.Visible = buttons ~= nil and #buttons > 0
+	applyCoachVisible()
+end
+
+-- First-drink coaching: one short line per step, plus "Step N of M" from the order checklist.
+function HUD.coachLine(state: any): (string?, string?)
+	local tut = state.tutorial
+	if tut.done then
+		return nil, nil
+	end
+	if tut.step >= 2 then
+		return "Yay, your first drink! 🎉", "Save coins for your first 🛠 Upgrade"
+	end
+	local order = state.order
+	if not order then
+		return "Your first customer is on the way!", "This stand is all yours ☕"
+	end
+	local recipe = Recipes.ById[order.recipeId]
+	local d = state.drink
+	local checks = Guide.checklist(recipe, order, d)
+	local stepN = #checks
+	for i, c in checks do
+		if not c.done then
+			stepN = i
+			break
+		end
+	end
+	local sub = "Step " .. stepN .. " of " .. #checks
+	local nextSt = Guide.nextStation(recipe, order, d)
+	local function firstMissing(field: string, list: { string }): string
+		for _, id in recipe[field] do
+			if not table.find(list, id) then
+				return Ingredients.ById[id].name
+			end
+		end
+		return "it"
+	end
+	if nextSt == "Brewer" and not d.cup then
+		return "Grab a cup at the Tea Brewer!", sub
+	elseif nextSt == "Brewer" then
+		return if d.brewing then "HOLD, let go in the green!" else "Pick " .. Ingredients.ById[recipe.tea].name .. ", then HOLD!", sub
+	elseif nextSt == "Mixins" then
+		return "Add " .. firstMissing("addins", d.addins) .. " at the Mix-in Fridge!", sub
+	elseif nextSt == "Toppings" then
+		return "Scoop " .. firstMissing("toppings", d.toppings) .. " at the Topping Bar!", sub
+	elseif nextSt == "IceSugar" then
+		return "Pick ice & sugar at the Ice station!", sub
+	elseif nextSt == "ShakeSeal" then
+		return if d.shaken then "Now tap Seal it! 🔒" else "Shake it, then seal it!", sub
+	elseif nextSt == "Counter" then
+		return "Serve it at the Counter! 🛎️", sub
+	end
+	return nil, nil
 end
 
 local function renderCoach(state: any)
-	local tut = state.tutorial
-	if tut.done then
-		setCoach(nil)
-		return
-	end
-	local skip = { "Skip tutorial", "Cream", function()
-		Store.tutorial("skip")
-	end }
-	if tut.step >= 2 then
-		setCoach("Amazing first drink! 🎉 Open the 📖 Recipe Book to learn new drinks, and 🛠 Upgrades to make your shop even cozier.", {
+	local line, sub = HUD.coachLine(state)
+	if line and state.tutorial.step >= 2 then
+		setCoach(line, sub, {
 			{ "Got it!", "Matcha", function()
 				Store.tutorial("finish")
 			end },
 		})
+	else
+		setCoach(line, sub, nil)
+	end
+end
+
+-- ------------------------------------------------------------------ welcome banner
+-- Seconds 0-3 of a brand-new player: one big "this stand is yours" moment, nothing else.
+local function maybeWelcome(state: any)
+	if welcomeDone then
 		return
 	end
-	local order = state.order
-	if not order then
-		setCoach("Welcome to Boba Brew! ☕ This little stand is all yours. Your first customer is on the way...", { skip })
+	welcomeDone = true
+	if state.tutorial.done or ((state.stats and state.stats.served) or 0) > 0 or stationOpen then
 		return
 	end
-	local recipe = Recipes.ById[order.recipeId]
-	local d = state.drink
-	local nextSt = Guide.nextStation(recipe, order, d)
-	local msg
-	if nextSt == "Brewer" and not d.cup then
-		msg = "A customer! Walk to the glowing ▼ Tea Brewer and press E (or tap the button) to grab a cup."
-	elseif nextSt == "Brewer" then
-		msg = "Pick " .. Ingredients.ById[recipe.tea].name .. ", then HOLD the steep button and let go in the green zone."
-	elseif nextSt == "Mixins" then
-		msg = "Now add milk at the ▼ Mix-in Fridge. The Order badge shows what they want!"
-	elseif nextSt == "Toppings" then
-		msg = "Scoop some Tapioca Pearls at the ▼ Topping Bar."
-	elseif nextSt == "IceSugar" then
-		msg = "Pick the ice and sweetness the customer asked for at the ▼ Ice & Sugar station."
-	elseif nextSt == "ShakeSeal" then
-		msg = if d.shaken then "Now press Seal it! 🔒" else "Shake it! Tap when the heart is in the pink zone, then seal the cup."
-	elseif nextSt == "Counter" then
-		msg = "Bring it to the ▼ Counter and serve your customer! 🛎️"
-	end
-	setCoach(msg, { skip })
+	local shopName = Players.LocalPlayer.DisplayName .. "'s Boba"
+	local title = welcome:FindFirstChild("Title") :: TextLabel
+	title.Text = shopName .. " ☕"
+	welcome.Visible = true
+	Theme.pop(welcome)
+	AudioController.play("recipe_discovered")
+	applyCoachVisible()
+	local token = os.clock()
+	welcome:SetAttribute("Token", token)
+	task.delay(3, function()
+		if welcome:GetAttribute("Token") == token then
+			welcome.Visible = false
+			applyCoachVisible()
+		end
+	end)
 end
 
 -- ------------------------------------------------------------------ result card
@@ -290,15 +374,62 @@ local function showResult(r: any)
 		end
 		AudioController.play("gentle_oops")
 	end
+	-- Exactly one button. The very first drink is a big moment: dim the world and wait for
+	-- the tap; later results get out of the way on their own.
+	local first = r.accepted and r.bonus ~= nil and r.bonus > 0
+	local cta = Theme.button(if r.accepted then "Next customer ➜" else "Try again ➜", "Matcha", function()
+		HUD.closeResult()
+	end, { Name = "NextButton", Size = UDim2.fromOffset(260, 56), LayoutOrder = 20 })
+	cta.TextSize = 24
+	cta.Parent = resultCard
+	resultDim.Visible = first
+	resultOpen = true
 	resultCard.Visible = true
+	applyCoachVisible()
 	Theme.pop(resultCard)
 	local token = os.clock()
 	resultCard:SetAttribute("Token", token)
-	task.delay(4.5, function()
-		if resultCard:GetAttribute("Token") == token then
-			resultCard.Visible = false
+	if not first then
+		task.delay(4.5, function()
+			if resultCard:GetAttribute("Token") == token then
+				HUD.closeResult()
+			end
+		end)
+	end
+end
+
+function HUD.closeResult()
+	resultCard.Visible = false
+	resultDim.Visible = false
+	resultOpen = false
+	applyCoachVisible()
+end
+
+-- Goal bar on 🛠 Upgrades: progress toward the cheapest upgrade you can buy at your level.
+updateGoal = function(state: any)
+	if not upgradesButton or not upgradesFill then
+		return
+	end
+	local goal = nil
+	for _, u in Economy.Upgrades do
+		if not state.upgrades[u.id] and u.unlockLevel <= state.level and (goal == nil or u.cost < goal.cost) then
+			goal = u
 		end
-	end)
+	end
+	local bar = upgradesFill.Parent :: GuiObject
+	bar.Visible = goal ~= nil
+	local badge = upgradesButton:FindFirstChild("Badge") :: GuiObject?
+	if goal then
+		upgradesFill.Size = UDim2.fromScale(math.clamp(state.coins / goal.cost, 0, 1), 1)
+		upgradesButton:SetAttribute("Goal", goal.id)
+	end
+	if badge then
+		badge.Visible = goal ~= nil and state.coins >= goal.cost
+	end
+end
+
+HUD._resetWelcome = function() -- headless tests: replay the brand-new-player banner
+	welcomeDone = false
 end
 
 local function onFx(kind: string, p: any)
@@ -410,6 +541,7 @@ local function layout()
 	compactOrder = cardMax < 24 + 22 + 32 + 6 * 24
 	local header = 24 + 32 + (if compactOrder then 0 else 24)
 	maxOrderRows = math.max(2, math.floor((cardMax - header) / 24))
+	orderBudget = cardMax - header
 
 	-- Coach: top-left when there is room beside the stat pills (phones: keeps it above the
 	-- thumbstick), otherwise below the pills between chat (if any) and the order card.
@@ -432,6 +564,16 @@ local function layout()
 	coach.Position = UDim2.fromOffset(coachX, coachY)
 	coach.Size = UDim2.fromOffset(width, 0)
 	toastHolder.Position = UDim2.new(0, coachX + width / 2, 0, coachY + 126)
+
+	-- Welcome banner: top centre, nudged right of the thumbstick (short phones) or chat (desktop).
+	local wcx = W / 2
+	if zones.thumbstick and 10 + 124 > zones.thumbstick.y then
+		wcx = math.max(wcx, zones.thumbstick.x + zones.thumbstick.w + 8 + 200)
+	end
+	if zones.chat and wcx - 200 < zones.chat.x + zones.chat.w then
+		wcx = zones.chat.x + zones.chat.w + 8 + 200
+	end
+	welcome.Position = UDim2.fromOffset(wcx, 10)
 
 	-- Station panel: full size at the bottom centre, unless it would sit under the desktop
 	-- chat window; then shrink it to fit below (or beside) the chat.
@@ -462,7 +604,7 @@ local function layout()
 
 	-- While a station panel is open the coach would sit under it on short screens.
 	coachSuppressed = stationOpen and (H - 350) < 64 + 130
-	coach.Visible = coachWanted and not coachSuppressed
+	applyCoachVisible()
 	if lastState then
 		renderOrder(lastState)
 	end
@@ -471,12 +613,15 @@ HUD._layout = layout
 
 function HUD.setStationOpen(open: boolean)
 	stationOpen = open
+	if open and welcome.Visible then
+		welcome.Visible = false -- the player is already playing; get out of the way
+	end
 	-- On narrow screens the station panel and the order card would overlap; the panel
 	-- shows the order itself, so hide the card while it is open. The menu row sits under
 	-- the panel, so it hides too.
 	local designWidth = if HUD.designSize then HUD.designSize.X else 1000
 	hideOrderCard = open and designWidth < 1150
-	orderCard.Visible = not hideOrderCard
+	orderCard.Visible = not hideOrderCard and not hideWaiting
 	menuButtons.Visible = not open
 	-- Touch: hide Roblox's thumbstick/jump while working a station so taps can't hit them.
 	-- (The ✕ button closes the panel; walking away is not needed.)
@@ -547,19 +692,57 @@ function HUD.init(): Frame
 	Theme.list(menuButtons, true, 10, Enum.HorizontalAlignment.Center)
 	menuButtons.Parent = root
 
-	-- Coach (top center)
-	coach = Theme.panel({ Name = "Coach", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(470, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = Theme.C("Cream"), Visible = false, ZIndex = 6 })
-	Theme.pad(coach, 10)
+	-- Coach chip: mascot + one short line + "Step N of M" (positioned by layout()).
+	coach = Theme.panel({ Name = "Coach", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(470, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = Theme.C("CreamLight"), Visible = false, ZIndex = 6 })
+	Theme.corner(coach, 28)
+	local coachStroke = coach:FindFirstChildOfClass("UIStroke") :: UIStroke
+	coachStroke.Color = Theme.C("Strawberry")
+	coachStroke.Transparency = 0
+	Theme.pad(coach, 6)
 	Theme.list(coach, false, 6, Enum.HorizontalAlignment.Center)
-	coachText = Theme.label("", 17, Theme.Bold, Theme.C("Ink"), { AutomaticSize = Enum.AutomaticSize.Y, TextXAlignment = Enum.TextXAlignment.Center, LayoutOrder = 1 })
-	coachText.Parent = coach
+	local coachRow = Instance.new("Frame")
+	coachRow.Name = "Row"
+	coachRow.BackgroundTransparency = 1
+	coachRow.Size = UDim2.new(1, 0, 0, 48)
+	coachRow.LayoutOrder = 1
+	coachRow.Parent = coach
+	local mascot = Theme.label("🐱", 26, Theme.Heading, Theme.C("Ink"), { Name = "Mascot", Size = UDim2.fromOffset(48, 48), TextXAlignment = Enum.TextXAlignment.Center })
+	mascot.BackgroundTransparency = 0
+	mascot.BackgroundColor3 = Theme.C("Strawberry")
+	Theme.corner(mascot, 24)
+	mascot.Parent = coachRow
+	coachText = Theme.label("", 20, Theme.Heading, Theme.C("Ink"), { Name = "Line", Position = UDim2.fromOffset(58, 2), Size = UDim2.new(1, -64, 0, 26), TextScaled = true })
+	local maxSize = Instance.new("UITextSizeConstraint")
+	maxSize.MaxTextSize = 20
+	maxSize.Parent = coachText
+	coachText.Parent = coachRow
+	coachSub = Theme.label("", 13, Theme.Body, Theme.C("InkSoft"), { Name = "Sub", Position = UDim2.fromOffset(58, 28), Size = UDim2.new(1, -64, 0, 18) })
+	coachSub.Parent = coachRow
 	coachButtons = Instance.new("Frame")
+	coachButtons.Name = "Buttons"
 	coachButtons.BackgroundTransparency = 1
 	coachButtons.Size = UDim2.new(1, 0, 0, 44)
 	coachButtons.LayoutOrder = 2
+	coachButtons.Visible = false
 	Theme.list(coachButtons, true, 10, Enum.HorizontalAlignment.Center)
 	coachButtons.Parent = coach
 	coach.Parent = root
+
+	-- Welcome banner (first 3 seconds of a brand-new player).
+	welcome = Theme.panel({ Name = "Welcome", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.fromOffset(400, 124), Visible = false, ZIndex = 12 })
+	Theme.corner(welcome, 26)
+	local welcomeStroke = welcome:FindFirstChildOfClass("UIStroke") :: UIStroke
+	welcomeStroke.Color = Theme.C("Strawberry")
+	welcomeStroke.Thickness = 4
+	welcomeStroke.Transparency = 0
+	Theme.label("WELCOME TO", 16, Theme.Heading, Theme.C("InkSoft"), { Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 20), TextXAlignment = Enum.TextXAlignment.Center }).Parent = welcome
+	local wTitle = Theme.label("Your Boba ☕", 40, Theme.Heading, Theme.C("Ink"), { Name = "Title", Position = UDim2.fromOffset(16, 32), Size = UDim2.new(1, -32, 0, 48), TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center })
+	local wMax = Instance.new("UITextSizeConstraint")
+	wMax.MaxTextSize = 40
+	wMax.Parent = wTitle
+	wTitle.Parent = welcome
+	Theme.label("Your very own boba stand!", 18, Theme.Bold, Theme.C("BrownSugar"), { Position = UDim2.fromOffset(0, 86), Size = UDim2.new(1, 0, 0, 24), TextXAlignment = Enum.TextXAlignment.Center }).Parent = welcome
+	welcome.Parent = root
 
 	toastHolder = Instance.new("Frame")
 	toastHolder.BackgroundTransparency = 1
@@ -570,13 +753,25 @@ function HUD.init(): Frame
 	toastHolder.ZIndex = 20
 	toastHolder.Parent = root
 
+	-- Dims the world behind the first serve result so the reward is the only thing on screen.
+	resultDim = Instance.new("Frame")
+	resultDim.Name = "ResultDim"
+	resultDim.BackgroundColor3 = Theme.C("Ink")
+	resultDim.BackgroundTransparency = 0.55
+	resultDim.BorderSizePixel = 0
+	resultDim.Size = UDim2.fromScale(1, 1)
+	resultDim.Active = true
+	resultDim.Visible = false
+	resultDim.ZIndex = 14
+	resultDim.Parent = root
+
 	resultCard = Theme.panel({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.36), Size = UDim2.fromOffset(380, 0), AutomaticSize = Enum.AutomaticSize.Y, Visible = false, ZIndex = 15 })
 	Theme.pad(resultCard, 14)
 	Theme.list(resultCard, false, 4, Enum.HorizontalAlignment.Center)
 	resultCard.Active = true
 	resultCard.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			resultCard.Visible = false
+			HUD.closeResult()
 		end
 	end)
 	resultCard.Parent = root
@@ -596,6 +791,26 @@ function HUD.init(): Frame
 		levelLabel.Text = "⭐ Lv " .. state.level
 		levelFill.Size = UDim2.fromScale(if state.levelNeed > 0 then state.levelInto / state.levelNeed else 1, 1)
 		repLabel.Text = "💗 " .. state.reputation
+		-- Progressive reveal: a brand-new player sees only coins + ⚙ until the first serve.
+		local fresh = not state.tutorial.done and ((state.stats and state.stats.served) or 0) == 0
+		;(repLabel.Parent :: GuiObject).Visible = not fresh
+		;(levelLabel.Parent :: GuiObject).Visible = not fresh
+		local revealed = false
+		for _, b in menuButtons:GetChildren() do
+			if b:IsA("GuiButton") and b.Name ~= "Settings" then
+				if b.Visible == fresh and not fresh then
+					revealed = true
+				end
+				b.Visible = not fresh
+				if revealed and not fresh then
+					Theme.pop(b)
+				end
+			end
+		end
+		hideWaiting = fresh and state.order == nil
+		orderCard.Visible = not hideOrderCard and not hideWaiting
+		updateGoal(state)
+		maybeWelcome(state)
 		renderOrder(state)
 		renderCoach(state)
 		Theme.reducedMotion = state.settings.reducedMotion == true
@@ -606,9 +821,35 @@ function HUD.init(): Frame
 end
 
 function HUD.addMenuButton(icon: string, text: string, color: string, onClick: () -> ())
-	local b = Theme.button(icon .. "\n" .. text, color, onClick, { Size = UDim2.fromOffset(84, 70) })
+	local b = Theme.button(icon .. "\n" .. text, color, onClick, { Name = text, Size = UDim2.fromOffset(84, 70) })
 	b.TextSize = 15
+	if text == "Upgrades" then
+		-- Goal bar + "NEW!" badge: the first thing to save up for (see updateGoal).
+		local bar = Instance.new("Frame")
+		bar.Name = "GoalBar"
+		bar.BackgroundColor3 = Theme.C("CreamLight")
+		bar.BorderSizePixel = 0
+		bar.Position = UDim2.new(0, 10, 1, -11)
+		bar.Size = UDim2.new(1, -20, 0, 6)
+		Theme.corner(bar, 3)
+		bar.Parent = b
+		local fill = Instance.new("Frame")
+		fill.Name = "Fill"
+		fill.BackgroundColor3 = Theme.C("Gold")
+		fill.BorderSizePixel = 0
+		fill.Size = UDim2.fromScale(0, 1)
+		Theme.corner(fill, 3)
+		fill.Parent = bar
+		Theme.badge(b, "NEW!", "Warn", 46)
+		;(b:FindFirstChild("Badge") :: GuiObject).Visible = false
+		upgradesButton, upgradesFill = b, fill
+	end
 	b.Parent = menuButtons
+	if Store.state then
+		local st = Store.state
+		b.Visible = b.Name == "Settings" or st.tutorial.done or ((st.stats and st.stats.served) or 0) > 0
+		updateGoal(st)
+	end
 end
 
 function HUD.stationName(station: string): string

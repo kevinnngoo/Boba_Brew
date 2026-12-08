@@ -59,6 +59,10 @@ Needs Rust/cargo once to build the tiny Luau runner in `tools/luau-runner` (uses
 | Monetization | Off by flag; see [docs/MONETIZATION.md](docs/MONETIZATION.md) |
 | Publish safely | [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) |
 
+## Design
+UI is designed in Figma first: [Boba Brew — First Minute UI](https://www.figma.com/design/0sindhJyxZGN6L9DJGLYhp)
+(row ① = old HUD, row ② = current first-minute flow; colours are bound to the palette in `src/shared/Config/Palette.luau`).
+
 ## Docs
 [Game design](docs/GAME_DESIGN.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/DEVELOPMENT_ROADMAP.md) ·
 [Economy](docs/ECONOMY_BALANCE.md) · [Test plan & results](docs/TEST_PLAN.md) · [Playtest guide](docs/PLAYTEST_GUIDE.md) ·

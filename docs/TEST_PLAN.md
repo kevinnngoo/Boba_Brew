@@ -20,6 +20,8 @@ Legend — **Automated** (runs code), **Static** (compile/syntax only), **Simula
 | Sign direction: shop sign faces arriving customers, menu board faces the barista (all 6 shops) | Simulated | ✅ (found & fixed: every shop sign and menu faced the wrong way) |
 | Preview renders of the real world build (three.js, 7 views) — visual review of layout, colours, sign direction, occlusion | Simulated (approximate) | ✅ reviewed; found the sign bug and the fridge hiding the menu |
 | Studio test tools: commands unit-tested; via the real remote in e2e (coins, level, wipe keeps session lock and data reference); no remote when not in Studio; UI shows only with the remote and wipe needs two taps | Automated + simulated | ✅ |
+| First minute (0.4.0): welcome banner + fade, coins/⚙-only until first serve, coach line + "Step N of M", 8-step icon strip, Brewer "Wants this!" + dimming, first-serve dim + one button that waits, menu reveal, Upgrades goal bar/NEW! badge | Simulated | ✅ 1 smoke check (all assertions) |
+| HUD layout pass 3: brand-new player (welcome banner) on 9 devices × HUD/station | Simulated (estimated text heights) | ✅ 538 checks total, 0 problems (found & fixed banner under thumbstick and chat) |
 | Type checking (luau-analyze strict) | Static | ❌ Not run — tool unavailable in this environment |
 
 The mock validates API names/types but **not** rendering, physics, replication, DataStores, real text metrics or input.
@@ -50,3 +52,5 @@ The mock validates API names/types but **not** rendering, physics, replication, 
 | B21 | Real phone: open a station | Thumbstick/jump hide, come back on ✕; nothing overlaps | ☐ |
 | B23 | Audio: play a full drink with sound on | Every action has a sound, nothing harsh or too loud, music changes track after one ends | ☐ |
 | B22 | Desktop small window with chat open + station | Panel sits below/beside chat | ☐ |
+| B24 | Brand-new save (Settings → 🧪 Wipe my save, rejoin), phone: first 60 s | Banner names your stand and fades; only 🪙 and ⚙ show; coach line is readable in one glance; gold pill marker over the Brewer; Black Tea is gold with "Wants this!"; first serve dims the world and waits for "Next customer"; then menu pops in and 🛠 shows a goal bar | ☐ |
+| B25 | Time the first minute with a kid (9–12) who hasn't played | Note the second they first look confused; whether they find Skip; whether they read the coach line | ☐ |

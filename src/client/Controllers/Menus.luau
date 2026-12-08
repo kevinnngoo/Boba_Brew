@@ -303,6 +303,15 @@ local function renderSettings(state: any)
 		push()
 	end, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(100, 52) })
 	toggle.Parent = c
+	-- The tutorial's skip lives here (not on screen) so the first minute shows one thing at a time.
+	if state.tutorial and not state.tutorial.done then
+		local t = card(80, 4)
+		Theme.label("🎓 Tutorial", 22, Theme.Heading, Theme.C("Ink"), { Position = UDim2.fromOffset(16, 0), Size = UDim2.new(0, 200, 1, 0) }).Parent = t
+		Theme.button("Skip tutorial", "Cream", function()
+			Store.tutorial("skip")
+			Menus.close()
+		end, { Name = "SkipTutorial", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(170, 52) }).Parent = t
+	end
 	if state.memoryOnly then
 		local warn = Theme.label("⚠ Test mode: saving is off on this server (Studio API access disabled).", 15, Theme.Bold, Theme.C("Warn"), { LayoutOrder = 9 })
 		warn.Parent = body

@@ -140,7 +140,13 @@ hrp.Name = "HumanoidRootPart"
 hrp.Parent = char
 Mock.setInternal(Mock.localPlayer, "Character", char)
 
-for pass = 1, 2 do
+local fresh = state(nil, { addins = {}, toppings = {} }, { done = false, step = 0 })
+fresh.stats = { served = 0 }
+fresh.coins = 0
+for pass = 1, 3 do
+if pass == 3 then
+	print("-- pass 3: brand-new player (welcome banner, coins + ⚙ only)")
+end
 if pass == 2 then
 	Store.state = state(bigOrder, { cup = "cup_small", tea = "black_tea", addins = { "milk", "mango", "taro" }, toppings = { "tapioca", "lychee_jelly", "pudding" } }, { done = false, step = 1 })
 	print("-- pass 2: wrong drink with many extras")
@@ -154,7 +160,12 @@ for _, d in devices do
 	for _, scenario in { "hud", "station" } do
 		if scenario == "station" then StationPanel.open("Brewer", brewer) else StationPanel.close() end
 		HUD.setStationOpen(scenario == "station")
-		Store._apply(Store.state)
+		if pass == 3 then
+			HUD._resetWelcome()
+			Store._apply(fresh)
+		else
+			Store._apply(Store.state)
+		end
 		Mock.runFor(1)
 		local W, H = HUD.designSize.X, HUD.designSize.Y
 		local els = {}
@@ -167,6 +178,7 @@ for _, d in devices do
 		local menu = root:FindFirstChild("MenuButtons")
 		if menu.Visible then add("menu", menu, rowRect(menu, W, H)) end
 		add("stationPanel", root:FindFirstChild("StationPanel"))
+		add("welcome", root:FindFirstChild("Welcome"))
 		local issues = {}
 		for i = 1, #els do
 			local a = els[i]
@@ -194,7 +206,10 @@ for _, d in devices do
 		for _, e in els do table.insert(seen, e[1] .. fmt(e[2])) end
 		if VERBOSE then print("      " .. table.concat(seen, " ")) end
 		-- The worst case must actually be on screen, or the check proves nothing.
-		if scenario == "hud" and (not root:FindFirstChild("Coach").Visible or not root:FindFirstChild("OrderCard").Visible) then
+		if pass == 3 and scenario == "hud" and not root:FindFirstChild("Welcome").Visible then
+			table.insert(issues, "welcome banner not visible for a brand-new player")
+		end
+		if pass < 3 and scenario == "hud" and (not root:FindFirstChild("Coach").Visible or not root:FindFirstChild("OrderCard").Visible) then
 			table.insert(issues, "coach/order card not visible in the worst-case HUD state")
 		end
 		local tag = string.format("%-30s %-8s scale %.2f design %4.0fx%-4.0f", name, scenario, HUD.scale, W, H)

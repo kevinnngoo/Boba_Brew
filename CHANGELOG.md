@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.4.0 — The first minute (designed in Figma)
+Design file: https://www.figma.com/design/0sindhJyxZGN6L9DJGLYhp (row ① = the old HUD, row ② = this).
+- **Welcome banner** for a brand-new player: "WELCOME TO <name>'s Boba ☕", fades after 3 s.
+- **Reveal one thing at a time:** before the first serve only the coin pill and ⚙ show; 💗, Lv and the
+  Recipes/Upgrades/Decorate buttons appear (with a pop) after the first drink. No empty "waiting" card.
+- **Coach chip:** mascot + one short line (≤ ~7 words) + "Step N of M"; replaces the long sentences.
+  "Skip tutorial" moved from the screen into ⚙ Settings.
+- **Order ticket:** an icon strip (green ✓ done, gold = now) plus one "Now: …" line, instead of
+  up to 10 text rows. Wrong extras still listed. Budgeted in pixels so it never reaches the jump button.
+- **Brewer & pickers:** the ingredient the customer wants is a gold tile with a "Wants this!" badge and
+  sorted first; during the first drink the other unlocked choices are faded (still tappable).
+- **First serve:** world dims, one "Next customer ➜" button, waits for the tap. Later results keep
+  auto-closing but also get the button.
+- **Goal:** the 🛠 Upgrades button shows a progress bar toward the cheapest upgrade you can buy and a
+  NEW! badge once you can afford it.
+- **Next marker:** gold pill with the station name and a big ▼.
+- Tests: new smoke check walks the whole first minute; layout test adds a brand-new-player pass
+  (found the banner under the phone thumbstick and the desktop chat — fixed).
+
 ## 0.3.2 — Studio test tools
 - Settings → 🧪 Studio test tools: +1,000 coins, level up, skip/replay tutorial, wipe save (two taps).
   Server creates the remote only when `RunService:IsStudio()`; live servers never have it (tested).

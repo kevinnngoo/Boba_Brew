@@ -230,6 +230,93 @@ check("Settings shows Studio test tools only when the Dev remote exists; wipe ne
 	dev:Destroy()
 end)
 
+check("First minute: welcome banner, progressive reveal, coach chip, step strip, first-serve result", function()
+	local root = HUD.root
+	local Store = require("src/client/Controllers/Store")
+	HUD.setStationOpen(false)
+	for _, n in { "📖|Recipes", "🛠|Upgrades", "⚙|Settings" } do
+		local icon, label = string.match(n, "(.+)|(.+)")
+		if not root.MenuButtons:FindFirstChild(label) then HUD.addMenuButton(icon, label, "Cream", function() end) end
+	end
+	local fresh = fakeState(empty, nil)
+	fresh.tutorial = { done = false, step = 0 }
+	fresh.stats = { served = 0 }
+	fresh.coins = 0
+	fresh.level = 1
+	fresh.upgrades = {}
+	HUD._resetWelcome()
+	Store._apply(fresh)
+	Mock.runFor(0.5)
+	local menu = root.MenuButtons
+	assert(root.Welcome.Visible, "welcome banner shows for a brand-new player")
+	assert(string.find(root.Welcome.Title.Text, "Tester's Boba", 1, true), "banner names the player's stand")
+	assert(not root.Coach.Visible, "coach waits while the banner is up")
+	assert(not menu.Recipes.Visible and not menu.Upgrades.Visible and menu.Settings.Visible, "only ⚙ before the first serve")
+	assert(not root.OrderCard.Visible, "no empty 'waiting' card during the welcome")
+	local pills = 0
+	for _, c in root.Stats:GetChildren() do if c:IsA("GuiObject") and c.Visible then pills += 1 end end
+	assert(pills == 1, "only the coin pill before the first serve (got " .. pills .. ")")
+	Mock.runFor(3.5)
+	assert(not root.Welcome.Visible, "banner fades on its own")
+	assert(root.Coach.Visible and root.Coach.Row.Line.Text == "Your first customer is on the way!", "coach: " .. root.Coach.Row.Line.Text)
+	assert(not root.Coach.Buttons.Visible, "no Skip button on screen (moved to Settings)")
+	-- first order arrives
+	fresh.tutorial.step = 1
+	fresh.order = order
+	Store._apply(fresh)
+	Mock.runFor(0.2)
+	assert(root.OrderCard.Visible, "order card shows once there is an order")
+	local steps = root.OrderCard.Steps
+	local n = 0
+	for _, c in steps:GetChildren() do if c:IsA("TextLabel") then n += 1 end end
+	assert(n == 8, "classic milk tea = 8 steps, got " .. n)
+	assert(root.Coach.Row.Line.Text == "Grab a cup at the Tea Brewer!" and root.Coach.Row.Sub.Text == "Step 1 of 8", root.Coach.Row.Line.Text .. " / " .. root.Coach.Row.Sub.Text)
+	-- Brewer: the wanted tea is first, gold and badged; others are dimmed during the tutorial
+	fresh.drink = { cup = "cup_regular", addins = {}, toppings = {} }
+	fresh.level = 3 -- unlock a few teas so there is something to dim (locked ones stay grey)
+	Store.state = fresh
+	StationPanel.open("Brewer", Instance.new("Part"))
+	StationPanel.render(true)
+	local wanted, dimmed = nil, 0
+	for _, d in root.StationPanel:GetDescendants() do
+		if d.ClassName == "TextButton" and string.find(d.Text, "Black Tea", 1, true) then wanted = d end
+		if d.ClassName == "TextButton" and d.BackgroundTransparency > 0.3 then dimmed += 1 end
+	end
+	assert(wanted and wanted:FindFirstChild("Badge") and wanted.Badge.Text == "Wants this!", "wanted tea is badged")
+	assert(dimmed >= 1, "other teas are dimmed in the tutorial")
+	StationPanel.close()
+	HUD.setStationOpen(false)
+	fresh.level = 1
+	-- first serve: dimmed world, one button, coach hidden until it's closed
+	Store._fx("served", { accepted = true, stars = 3, coins = 20, xp = 10, bonus = 25, notes = {}, recipeId = "classic_milk_tea" })
+	Mock.runFor(0.2)
+	assert(root.ResultDim.Visible, "first serve dims the world")
+	local btn = nil
+	for _, d in root:GetDescendants() do if d.Name == "NextButton" then btn = d end end
+	assert(btn and btn.Text == "Next customer ➜", "result card has one 'Next customer' button")
+	Mock.runFor(6)
+	assert(root.ResultDim.Visible, "first result waits for the tap")
+	fresh.tutorial.step = 2
+	fresh.stats = { served = 1 }
+	fresh.order = nil
+	fresh.coins = 45
+	Store._apply(fresh)
+	Mock.runFor(0.2)
+	assert(not root.Coach.Visible, "coach hidden behind the result")
+	btn.Activated:Fire()
+	Mock.runFor(0.2)
+	assert(not root.ResultDim.Visible and root.Coach.Visible, "closing the result brings back the coach")
+	assert(root.Coach.Buttons.Visible, "final step has a 'Got it!' button")
+	assert(menu.Recipes.Visible and menu.Upgrades.Visible, "menu revealed after the first serve")
+	local fill = menu.Upgrades.GoalBar.Fill
+	assert(math.abs(fill.Size.X.Scale - 45 / 80) < 0.01, "goal bar = coins / cheapest upgrade (Tip Jar 80)")
+	assert(not menu.Upgrades.Badge.Visible, "NEW! badge only when affordable")
+	fresh.coins = 90
+	Store._apply(fresh)
+	Mock.runFor(0.2)
+	assert(menu.Upgrades.Badge.Visible, "NEW! badge when the first upgrade is affordable")
+end)
+
 Mock.runFor(30) -- let deferred/delayed UI work (toasts, auto-close loop) run
 for _, e in Mock.errors do failed += 1; print("FAIL (in thread) " .. e) end
 local dep = {}
