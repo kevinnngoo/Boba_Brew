@@ -16,6 +16,7 @@ local HIDE_WITHIN = 7 -- close enough to use the prompt: no trail needed
 
 local folder: Folder
 local ring: Part
+local anchor: Part
 local dots: { Part } = {}
 local target: BasePart? = nil
 local trailOn = false
@@ -40,6 +41,21 @@ end
 
 -- Cylinders run along X; this turns one into a flat disc lying on the ground.
 local FLAT = CFrame.Angles(0, 0, math.pi / 2)
+
+-- World-space half extents of a part. Station parts can be rotated (Roblox cylinders lie
+-- along X, so an upright kettle is turned 90°): Size.Y is NOT its height. Playtest bug: the
+-- ▼ marker used a part-relative offset and floated beside the kettle instead of above it.
+local function halfExtents(part: BasePart): Vector3
+	local cf = part.CFrame
+	local sx, sy, sz = part.Size.X / 2, part.Size.Y / 2, part.Size.Z / 2
+	local r, u, l = cf.RightVector, cf.UpVector, cf.LookVector
+	return Vector3.new(
+		math.abs(r.X) * sx + math.abs(u.X) * sy + math.abs(l.X) * sz,
+		math.abs(r.Y) * sx + math.abs(u.Y) * sy + math.abs(l.Y) * sz,
+		math.abs(r.Z) * sx + math.abs(u.Z) * sy + math.abs(l.Z) * sz
+	)
+end
+GuideTrail._halfExtents = halfExtents
 
 -- Top of the shop floor the station stands on (falls back to the station's own base).
 local function floorY(part: BasePart): number
@@ -70,10 +86,11 @@ function GuideTrail.step(dt: number): number
 		return 0
 	end
 	local t = target
+	local he = halfExtents(t)
 	-- Ring: a breathing halo at the base of the station.
-	local d = math.max(t.Size.X, t.Size.Z) + 2.2
+	local d = 2 * math.max(he.X, he.Z) + 2.2
 	ring.Size = Vector3.new(0.12, d, d)
-	ring.CFrame = CFrame.new(t.Position.X, t.Position.Y - t.Size.Y / 2 + 0.06, t.Position.Z) * FLAT
+	ring.CFrame = CFrame.new(t.Position.X, t.Position.Y - he.Y + 0.06, t.Position.Z) * FLAT
 	ring.Transparency = 0.45 + 0.2 * math.sin(phase * 4)
 
 	local char = Players.LocalPlayer.Character
@@ -114,6 +131,16 @@ end
 function GuideTrail.setTarget(part: BasePart?, showTrail: boolean)
 	target = part
 	trailOn = showTrail
+	if part then
+		-- Unrotated invisible anchor straight above the station's real top: the ▼ marker sits on it.
+		local he = halfExtents(part)
+		anchor.CFrame = CFrame.new(part.Position + Vector3.new(0, he.Y + 0.5, 0))
+	end
+end
+
+-- The part the "Next" marker is attached to (always upright, above the station's top).
+function GuideTrail.anchor(): BasePart
+	return anchor
 end
 
 function GuideTrail.init()
@@ -121,6 +148,15 @@ function GuideTrail.init()
 	folder.Name = "BobaGuide"
 	folder.Parent = workspace
 	ring = decor("NextRing", Vector3.new(0.12, 6, 6))
+	anchor = Instance.new("Part")
+	anchor.Name = "MarkerAnchor"
+	anchor.Size = Vector3.new(0.2, 0.2, 0.2)
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CanQuery = false
+	anchor.CanTouch = false
+	anchor.Transparency = 1
+	anchor.Parent = folder
 	for i = 1, MAX_DOTS do
 		local dot = decor("TrailDot" .. i, Vector3.new(0.1, 0.9, 0.9))
 		dot.Color = Theme.C("CreamLight")

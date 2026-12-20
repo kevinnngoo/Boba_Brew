@@ -174,9 +174,12 @@ local function buildNpc(def: any, cf: CFrame): Npc
 	-- Order bubble (filled in on arrival)
 	local bubble = Instance.new("BillboardGui")
 	bubble.Name = "OrderBubble"
-	bubble.Size = UDim2.fromOffset(250, 128)
-	bubble.StudsOffsetWorldSpace = Vector3.new(0, 6.6, 0)
-	bubble.MaxDistance = 70
+	-- Compact card just above the head, drawn on top so shop signs/roofs never cut it off
+	-- (playtest: the old 250x128 card at +6.6 studs hid behind the shop sign).
+	bubble.Size = UDim2.fromOffset(220, 76)
+	bubble.StudsOffsetWorldSpace = Vector3.new(0, 3.4, 0)
+	bubble.AlwaysOnTop = true
+	bubble.MaxDistance = 55
 	bubble.Enabled = false
 	bubble.Adornee = head
 	bubble.Parent = model
@@ -230,57 +233,119 @@ local function fillBubble(npc: Npc, order: any)
 	bubble:ClearAllChildren()
 	local recipe = Recipes.ById[order.recipeId]
 	local frame = Instance.new("Frame")
+	frame.Name = "Card"
 	frame.Size = UDim2.fromScale(1, 1)
 	frame.BackgroundColor3 = C(Palette.CreamLight)
-	Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 16)
+	Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 18)
 	local stroke = Instance.new("UIStroke", frame)
-	stroke.Color = C(recipe.lid)
-	stroke.Thickness = 4
-	local list = Instance.new("UIListLayout", frame)
-	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	list.Padding = UDim.new(0, 2)
-	local pad = Instance.new("UIPadding", frame)
-	pad.PaddingTop = UDim.new(0, 6)
-	pad.PaddingLeft = UDim.new(0, 8)
-	pad.PaddingRight = UDim.new(0, 8)
-	local function line(text: string, h: number, font: Enum.Font, color: string)
+	stroke.Color = C(Palette.BrownSugar)
+	stroke.Thickness = 2
+	-- Drink "icon": a round badge in the recipe's lid colour.
+	local badge = Instance.new("TextLabel")
+	badge.Name = "Cup"
+	badge.AnchorPoint = Vector2.new(0, 0.5)
+	badge.Position = UDim2.new(0, 8, 0.5, 0)
+	badge.Size = UDim2.fromOffset(58, 58)
+	badge.BackgroundColor3 = C(recipe.lid)
+	badge.Font = Enum.Font.FredokaOne
+	badge.TextScaled = true
+	badge.Text = "🧋"
+	Instance.new("UICorner", badge).CornerRadius = UDim.new(1, 0)
+	local bs = Instance.new("UIStroke", badge)
+	bs.Color = C(Palette.CreamLight)
+	bs.Thickness = 3
+	badge.Parent = frame
+	local function text(name: string, t: string, y: number, h: number, font: Enum.Font, color: string)
 		local l = Instance.new("TextLabel")
+		l.Name = name
 		l.BackgroundTransparency = 1
-		l.Size = UDim2.new(1, 0, 0, h)
+		l.Position = UDim2.fromOffset(74, y)
+		l.Size = UDim2.new(1, -82, 0, h)
 		l.Font = font
 		l.TextScaled = true
+		l.TextXAlignment = Enum.TextXAlignment.Left
 		l.TextColor3 = C(color)
-		l.Text = text
+		l.Text = t
 		l.Parent = frame
 	end
-	line(npc.def.name .. " would like:", 18, Enum.Font.GothamMedium, Palette.InkSoft)
-	line(recipe.name, 30, Enum.Font.FredokaOne, Palette.Ink)
-	local parts = {}
+	local icons = {}
 	if recipe.tea then
-		table.insert(parts, Ingredients.ById[recipe.tea].icon .. " " .. Ingredients.ById[recipe.tea].name)
+		table.insert(icons, Ingredients.ById[recipe.tea].icon)
 	end
 	for _, id in recipe.addins do
-		table.insert(parts, Ingredients.ById[id].icon .. " " .. Ingredients.ById[id].name)
+		table.insert(icons, Ingredients.ById[id].icon)
 	end
 	for _, id in recipe.toppings do
-		table.insert(parts, Ingredients.ById[id].icon .. " " .. Ingredients.ById[id].name)
+		table.insert(icons, Ingredients.ById[id].icon)
 	end
-	line(table.concat(parts, "  "), 34, Enum.Font.GothamMedium, Palette.Ink)
-	local cup = if order.cup == "cup_large" then "LARGE cup" else "Regular cup"
-	line(cup .. " · " .. Ingredients.IceNames[order.ice] .. " · " .. Ingredients.SweetNames[order.sweet], 20, Enum.Font.GothamBold, Palette.BrownSugar)
+	text("DrinkName", recipe.name .. (if order.cup == "cup_large" then " (L)" else ""), 9, 30, Enum.Font.FredokaOne, Palette.Ink)
+	text("Icons", table.concat(icons, "  "), 42, 24, Enum.Font.GothamMedium, Palette.Ink)
+	-- Little tail pointing at the customer's head.
+	local tail = Instance.new("Frame")
+	tail.AnchorPoint = Vector2.new(0.5, 0.5)
+	tail.Position = UDim2.new(0.5, 0, 1, 0)
+	tail.Size = UDim2.fromOffset(14, 14)
+	tail.Rotation = 45
+	tail.BackgroundColor3 = C(Palette.CreamLight)
+	tail.BorderSizePixel = 0
+	tail.ZIndex = 0
+	tail.Parent = frame
 	frame.Parent = bubble
+	bubble:SetAttribute("Wanted", true)
 	bubble.Enabled = true
 end
 
 -- ------------------------------------------------------------------ motion
+-- Happy customer: little hearts float up and fade (more for better drinks).
+local function hearts(npc: Npc, count: number)
+	local head = npc.model:FindFirstChild("Head") :: BasePart?
+	if not head then
+		return
+	end
+	for i = 1, count do
+		task.delay((i - 1) * 0.18, function()
+			if not npc.model.Parent then
+				return
+			end
+			local g = Instance.new("BillboardGui")
+			g.Name = "Heart"
+			g.Size = UDim2.fromOffset(36, 36)
+			g.Adornee = head
+			g.MaxDistance = 60
+			local side = (rng:NextNumber() - 0.5) * 2.4
+			g.StudsOffsetWorldSpace = Vector3.new(side, 1.6, 0)
+			local l = Instance.new("TextLabel")
+			l.BackgroundTransparency = 1
+			l.Size = UDim2.fromScale(1, 1)
+			l.TextScaled = true
+			l.Font = Enum.Font.FredokaOne
+			l.Text = if i % 2 == 0 then "💕" else "💖"
+			l.Parent = g
+			g.Parent = npc.model
+			local info = TweenInfo.new(1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			TweenService:Create(g, info, { StudsOffsetWorldSpace = Vector3.new(side * 1.3, 4.4, 0) }):Play()
+			TweenService:Create(l, info, { TextTransparency = 1 }):Play()
+			task.delay(1.5, function()
+				g:Destroy()
+			end)
+		end)
+	end
+end
+CustomerService._hearts = hearts
+
 local function say(npc: Npc, text: string, seconds: number?)
 	npc.speech.Text = text
 	npc.speechGui.Enabled = true
+	-- Speech and the order card share the space above the head: the card waits.
+	npc.bubble.Enabled = false
 	npc.token += 1
 	local token = npc.token
 	task.delay(seconds or 4, function()
 		if npc.token == token and npc.speechGui.Parent then
 			npc.speechGui.Enabled = false
+			if npc.bubble:GetAttribute("Wanted") then
+				npc.bubble.Enabled = true
+			end
 		end
 	end)
 end
@@ -348,6 +413,7 @@ local function leave(ctx: ShopCtx, npc: Npc)
 	npc.state = "leaving"
 	removeFromLine(ctx, npc)
 	npc.bubble.Enabled = false
+	npc.bubble:SetAttribute("Wanted", false)
 	walkTo(npc, ctx.plot.approachCF)
 	walkTo(npc, ctx.plot.customerSpawnCF)
 	if ctx.all[npc] then
@@ -409,7 +475,7 @@ local function runCustomer(ctx: ShopCtx)
 	end
 	npc.orderId = order.id
 	fillBubble(npc, order)
-	say(npc, pick(def.greetings), 5)
+	say(npc, pick(def.greetings), 3)
 	hop(npc)
 
 	-- Gentle patience: leave politely, no penalty. Infinite during the tutorial.
@@ -533,6 +599,7 @@ function CustomerService.react(player: Player, result: any, snapshot: any)
 	npc.state = "served"
 	removeFromLine(ctx, npc) -- the next customer can step up
 	npc.bubble.Enabled = false
+	npc.bubble:SetAttribute("Wanted", false)
 	npc.face.Text = if result.evaluation.perfect then FACES.starry else FACES.happy
 	local line = pick(npc.def.happy)
 	if result.evaluation.stars == 1 then
@@ -540,6 +607,7 @@ function CustomerService.react(player: Player, result: any, snapshot: any)
 	end
 	say(npc, line, 4)
 	hop(npc)
+	hearts(npc, if result.evaluation.perfect then 5 elseif result.evaluation.stars >= 2 then 3 else 1)
 	-- Carry the actual drink the player made.
 	local cup = CupBuilder.build(snapshot, { recipeId = result.recipeId, anchored = false })
 	cup:ScaleTo(0.32)

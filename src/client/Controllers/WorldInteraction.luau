@@ -51,11 +51,13 @@ local function updateMarker(state: any)
 		nextSt = nil
 	end
 	local part = nextSt and stationPart(nextSt)
-	marker.Adornee = part
-	marker.Enabled = part ~= nil
 	-- Floor trail only for the very first drink; the ring stays as a gentle cue afterwards.
 	local firstDrink = not state.tutorial.done and ((state.stats and state.stats.served) or 0) == 0
 	GuideTrail.setTarget(part, firstDrink)
+	-- The marker hangs on an upright anchor above the station's real top (not the part itself,
+	-- whose local "up" is sideways for cylinders).
+	marker.Adornee = if part then GuideTrail.anchor() else nil
+	marker.Enabled = part ~= nil
 	if nextSt then
 		markerLabel.Text = HUD.stationName(nextSt)
 	end
@@ -87,7 +89,7 @@ function WorldInteraction.init(_root: Instance)
 	marker = Instance.new("BillboardGui")
 	marker.Name = "NextMarker"
 	marker.Size = UDim2.fromOffset(190, 84)
-	marker.StudsOffsetWorldSpace = Vector3.new(0, 5, 0)
+	marker.StudsOffsetWorldSpace = Vector3.new(0, 2.5, 0)
 	marker.AlwaysOnTop = true
 	marker.MaxDistance = 120
 	marker.Enabled = false
@@ -111,7 +113,7 @@ function WorldInteraction.init(_root: Instance)
 	local arrow = Theme.label("▼", 40, Theme.Heading, Theme.C("Gold"), { Name = "Arrow", Position = UDim2.fromOffset(0, 36), Size = UDim2.new(1, 0, 0, 46), TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.2, TextStrokeColor3 = Theme.C("BrownSugar") })
 	arrow.Parent = marker
 	marker.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
-	TweenService:Create(marker, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { StudsOffsetWorldSpace = Vector3.new(0, 6, 0) }):Play()
+	TweenService:Create(marker, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { StudsOffsetWorldSpace = Vector3.new(0, 3.3, 0) }):Play()
 
 	CollectionService:GetInstanceAddedSignal("BobaStation"):Connect(refreshPrompts)
 	Store.onChange(function(state)

@@ -24,6 +24,7 @@ Legend — **Automated** (runs code), **Static** (compile/syntax only), **Simula
 | HUD layout pass 3: brand-new player (welcome banner) on 9 devices × HUD/station | Simulated (estimated text heights) | ✅ 538 checks total, 0 problems (found & fixed banner under thumbstick and chat) |
 | Compact Brewer sheet + guide trail/ring (0.4.1) | Simulated | ✅ 2 smoke checks; layout 722 checks, 0 problems (HUD / compact Brewer / full panel × 9 devices × 3 passes) |
 | Real Rojo 7.4.4 build of default.project.json | Build | ✅ builds; 1 Script, 1 LocalScript, 34 ModuleScripts in the expected services |
+| Playtest fixes (0.4.2): marker/ring at the kettle's real top/base in all 6 shops; order card AlwaysOnTop, ≤4 studs up, names the drink; menu board rows fit for all recipes (2 columns); 8 steps on one row; coins/confetti/hearts appear and clean up | Simulated | ✅ smoke 19/19 |
 | Type checking (luau-analyze strict) | Static | ❌ Not run — tool unavailable in this environment |
 
 The mock validates API names/types but **not** rendering, physics, replication, DataStores, real text metrics or input.
@@ -57,4 +58,6 @@ The mock validates API names/types but **not** rendering, physics, replication, 
 | B24 | Brand-new save (Settings → 🧪 Wipe my save, rejoin), phone: first 60 s | Banner names your stand and fades; only 🪙 and ⚙ show; coach line is readable in one glance; gold pill marker over the Brewer; Black Tea is gold with "Wants this!"; first serve dims the world and waits for "Next customer"; then menu pops in and 🛠 shows a goal bar | ☐ |
 | B26 | First drink: follow the floor trail from the counter to the Brewer, then the Fridge | Dots are visible on the floor (not floating/buried), lead the right way, vanish when you arrive; ring circles the station | ☐ |
 | B27 | Brewer on a phone (Device emulator, iPhone SE) | Compact sheet; you can see the shop above it; tea tiles readable; HOLD easy to press with a thumb | ☐ |
+| B28 | After 0.4.2: marker sits directly above the kettle; order card readable from behind the counter; lighting no longer glaring (try a phone too) | Owner noted the 0.4.1 marker bug, the awkward order card and very bright saturation | ☐ |
+| B29 | Serve the first drink | Confetti, coins fly into the coin pill, hearts over the customer; feels rewarding, not noisy | ☐ |
 | B25 | Time the first minute with a kid (9–12) who hasn't played | Note the second they first look confused; whether they find Skip; whether they read the coach line | ☐ |

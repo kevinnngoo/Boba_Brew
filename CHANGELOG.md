@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.4.2 — First playtest fixes + celebration
+From the owner's first Studio playtest (screenshots):
+- **Fixed: "▼ Tea Brewer" marker floated beside the kettle, over the wall.** The kettle is a Roblox
+  cylinder turned upright, so its "up" is sideways; the marker (and the floor ring) used the part's own
+  size/axes. Both now use the part's world-space bounding box; the marker hangs on an upright invisible
+  anchor just above the station's real top. Regression test covers every shop.
+- **Order bubble redesigned:** compact card just above the head (lid-colour cup badge, drink name, ingredient
+  icons), drawn on top so the shop sign can't cut it off. Cup/ice/sugar details stay in the HUD ticket.
+  While a customer is talking, the card steps aside and comes back after.
+- **Less glare:** softer sun, slight negative exposure, much less haze, a little desaturation and more
+  contrast, weaker bloom; theme walls/awnings toned down from near-white.
+- **Chalkboard menu:** gold "☕ Menu ☕" title, one row per drink with its lid colour and ingredient icons,
+  two columns past 6 drinks so every recipe fits.
+- **Order ticket:** 8 steps now fit on one row (bubbles shrink to 26–30px); the seal step is 🧋 (🔒 means
+  "locked" everywhere else).
+- **Celebration:** coins fly from the result card into the 🪙 pill (it pops as they land); confetti for the
+  first drink and every 3-star cup; hearts float up from happy customers (more for better drinks).
+  All respect Reduced motion.
+
 ## 0.4.1 — Trail, ring and the compact Brewer
 - **Guide trail:** during the first drink, a wave of glowing dots on the shop floor leads from you to the
   next station (stops 3.5 studs short; hides once you're within 7 studs). Client-only parts that never

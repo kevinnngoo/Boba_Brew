@@ -131,7 +131,38 @@ check("Customer NPCs build for every personality with order bubbles", function()
 		local npc = CustomerService._buildNpc(def, plot.customerSpawnCF)
 		CustomerService._fillBubble(npc, { recipeId = "rainbow_pearl_tea", cup = "cup_large", ice = "less", sweet = "half" })
 		assert(npc.bubble.Enabled, "bubble enabled")
+		-- Playtest: the old card floated 6.6 studs up and hid behind the shop sign.
+		assert(npc.bubble.AlwaysOnTop, "order card draws on top of shop geometry")
+		assert(npc.bubble.StudsOffsetWorldSpace.Y <= 4, "order card sits just above the head")
+		if def == Customers[1] then
+			CustomerService._hearts(npc, 3)
+			Mock.runFor(0.5)
+			local h = 0
+			for _, c in npc.model:GetChildren() do if c.Name == "Heart" then h += 1 end end
+			assert(h == 3, "hearts float up from a happy customer, got " .. h)
+			Mock.runFor(2)
+			for _, c in npc.model:GetChildren() do assert(c.Name ~= "Heart", "hearts clean up") end
+		end
+		assert(npc.bubble.Card.DrinkName.Text == "Rainbow Pearl Tea (L)", "card names the drink: " .. npc.bubble.Card.DrinkName.Text)
 	end
+end)
+
+check("Menu board: one chalkboard row per recipe with its lid colour and ingredient icons", function()
+	local p = WorldService.all()[2]
+	WorldService.setMenu(p, { "classic_milk_tea", "brown_sugar_boba", "strawberry_milk_tea" })
+	local rows = 0
+	for _, c in p.menuList:GetChildren() do if c.ClassName == "Frame" then rows += 1 end end
+	assert(rows == 3, "3 rows, got " .. rows)
+	assert(p.menu.Text == "☕ Menu ☕", "title")
+	local all = {}
+	for _, r in require("src/shared/Config/Recipes").List do table.insert(all, r.id) end
+	WorldService.setMenu(p, all)
+	local g = p.menuList:FindFirstChildOfClass("UIGridLayout")
+	local cols = math.floor(1 / g.CellSize.X.Scale + 0.5)
+	local h = math.ceil(#all / cols) * (g.CellSize.Y.Offset + g.CellPadding.Y.Offset)
+	assert(h <= 240 - 60 - 24 + 4, "every recipe fits on the board (" .. h .. "px, " .. cols .. " columns)")
+	assert(g.CellSize.Y.Offset >= 16, "rows stay readable")
+	WorldService.setMenu(p, {})
 end)
 
 -- ---------------------------------------------------------------- client UI
@@ -275,6 +306,8 @@ check("First minute: welcome banner, progressive reveal, coach chip, step strip,
 	local n = 0
 	for _, c in steps:GetChildren() do if c:IsA("TextLabel") then n += 1 end end
 	assert(n == 8, "classic milk tea = 8 steps, got " .. n)
+	local cell = steps:FindFirstChildOfClass("UIGridLayout").CellSize.Y.Offset
+	assert(steps.Size.Y.Offset == cell, "all 8 steps on one row (playtest: the 8th wrapped alone)")
 	assert(root.Coach.Row.Line.Text == "Grab a cup at the Tea Brewer!" and root.Coach.Row.Sub.Text == "Step 1 of 8", root.Coach.Row.Line.Text .. " / " .. root.Coach.Row.Sub.Text)
 	-- Brewer: the wanted tea is first, gold and badged; others are dimmed during the tutorial
 	fresh.drink = { cup = "cup_regular", addins = {}, toppings = {} }
@@ -296,6 +329,12 @@ check("First minute: welcome banner, progressive reveal, coach chip, step strip,
 	Store._fx("served", { accepted = true, stars = 3, coins = 20, xp = 10, bonus = 25, notes = {}, recipeId = "classic_milk_tea" })
 	Mock.runFor(0.2)
 	assert(root.ResultDim.Visible, "first serve dims the world")
+	local function count(name) local n = 0 for _, c in root:GetChildren() do if c.Name == name then n += 1 end end return n end
+	assert(count("Confetti") >= 20, "confetti for the first drink")
+	Mock.runFor(0.4)
+	assert(count("FlyingCoin") >= 3, "coins fly to the pill")
+	Mock.runFor(3)
+	assert(count("Confetti") == 0 and count("FlyingCoin") == 0, "celebration cleans up after itself")
 	local btn = nil
 	for _, d in root:GetDescendants() do if d.Name == "NextButton" then btn = d end end
 	assert(btn and btn.Text == "Next customer ➜", "result card has one 'Next customer' button")
@@ -350,6 +389,29 @@ check("Compact Brewer sheet (600x224, tiles in one row, HOLD beside the meter); 
 	assert(panel.Size.X.Offset == 700 and panel.Size.Y.Offset == 340, "mixins keeps the full panel")
 	StationPanel.close()
 	HUD.setStationOpen(false)
+end)
+
+check("Next marker + ring sit on the station's real top/base (kettles are rotated cylinders)", function()
+	local GuideTrail = require("src/client/Controllers/GuideTrail")
+	for _, p in WorldService.all() do
+		local kettle = p.stations.Brewer
+		-- vcyl: height along the part's X axis, turned upright. Size.Y is the diameter.
+		local top = kettle.Position.Y + kettle.Size.X / 2
+		local he = GuideTrail._halfExtents(kettle)
+		assert(math.abs(he.Y - kettle.Size.X / 2) < 1e-3, "world height of an upright cylinder")
+		GuideTrail.setTarget(kettle, false)
+		local a = GuideTrail.anchor()
+		assert(math.abs(a.Position.X - kettle.Position.X) < 1e-3 and math.abs(a.Position.Z - kettle.Position.Z) < 1e-3,
+			"marker anchor is straight above the kettle (shop " .. p.id .. ")")
+		assert(a.Position.Y > top and a.Position.Y < top + 1, "anchor just above the kettle top")
+		GuideTrail.step(0.1)
+		local ring = workspace.BobaGuide.NextRing
+		assert(math.abs(ring.Position.Y - (kettle.Position.Y - kettle.Size.X / 2 + 0.06)) < 1e-3, "ring at the kettle base")
+	end
+	GuideTrail.setTarget(nil, false)
+	-- the marker BillboardGui hangs on that anchor
+	local marker = Mock.localPlayer.PlayerGui:FindFirstChild("NextMarker")
+	assert(marker and marker.StudsOffsetWorldSpace.Y < 4, "marker offset is small and upright")
 end)
 
 check("Guide trail: dots run from the player to the next station on the shop floor; ring around the station", function()

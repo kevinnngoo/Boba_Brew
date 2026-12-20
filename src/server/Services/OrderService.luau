@@ -126,11 +126,7 @@ local function refreshMenu(player: Player)
 	if not plot or not s then
 		return
 	end
-	local names = {}
-	for _, id in s:availableRecipes() do
-		table.insert(names, Recipes.ById[id].name)
-	end
-	WorldService.setMenu(plot, names)
+	WorldService.setMenu(plot, s:availableRecipes())
 	WorldService.applyCosmetics(plot, s.data.upgrades, s.data.shopTier, s.data.cosmetics.equipped.theme)
 	CustomerService.configure(player, EconomyLogic.totalEffect(Economy, s.data.upgrades, "patience"), s:queueSize())
 end

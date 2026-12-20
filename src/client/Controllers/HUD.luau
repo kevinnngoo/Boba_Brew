@@ -52,7 +52,8 @@ local stationOpen = false
 local coachWanted = false
 local maxOrderRows = 20
 local orderBudget = 1000 -- px left under the card header (set by layout())
-local STRIP_CELL, STRIP_PER_ROW = 30, 7
+local STRIP_CELL = 30
+local ORDER_W = 270
 local compactOrder = false
 local statsFrame: Frame
 local lastState: any = nil
@@ -88,10 +89,11 @@ function HUD.toast(text: string, color: string?)
 	end)
 end
 
-local STEP_ICONS = { cup = "🥤", ice = "🧊", sweet = "🍯", shake = "🌀", seal = "🔒" }
+-- 🔒 means "locked" everywhere else in the game, so the seal step is the finished drink 🧋.
+local STEP_ICONS = { cup = "🥤", ice = "🧊", sweet = "🍯", shake = "🌀", seal = "🧋" }
 local function itemIcon(kind: string, id: string): string
 	if STEP_ICONS[kind] then
-		return if kind == "cup" and id == "cup_large" then "🧋" else STEP_ICONS[kind]
+		return STEP_ICONS[kind]
 	end
 	local ing = Ingredients.ById[id]
 	return if ing then ing.icon else "•"
@@ -135,7 +137,7 @@ local function renderOrder(state: any)
 	local checks = Guide.checklist(recipe, order, state.drink)
 	local extras = Guide.extras(recipe, state.drink)
 	-- Icon strip: one bubble per step (green ✓ done, gold = now, cream = later). Wraps into
-	-- rows of STRIP_PER_ROW, so even the longest recipe is 2 rows instead of 10 text lines.
+	-- a second row only for very long recipes, instead of up to 10 text lines.
 	local nowIndex = nil
 	for i, c in checks do
 		if not c.done then
@@ -143,15 +145,24 @@ local function renderOrder(state: any)
 			break
 		end
 	end
-	local rows = math.ceil(#checks / STRIP_PER_ROW)
+	-- Shrink bubbles (down to 26px) to keep the strip on one row; wrap only if still too long.
+	local inner = ORDER_W - 24
+	local gap = 3
+	local cell = math.min(STRIP_CELL, math.floor((inner - (#checks - 1) * gap) / #checks))
+	local perRow = #checks
+	if cell < 26 then
+		cell, gap = STRIP_CELL, 4
+		perRow = math.floor((inner + gap) / (cell + gap))
+	end
+	local rows = math.ceil(#checks / perRow)
 	local strip = Instance.new("Frame")
 	strip.Name = "Steps"
 	strip.BackgroundTransparency = 1
-	strip.Size = UDim2.new(1, 0, 0, rows * (STRIP_CELL + 4) - 4)
+	strip.Size = UDim2.new(1, 0, 0, rows * (cell + gap) - gap)
 	strip.LayoutOrder = 5
 	local grid = Instance.new("UIGridLayout")
-	grid.CellSize = UDim2.fromOffset(STRIP_CELL, STRIP_CELL)
-	grid.CellPadding = UDim2.fromOffset(4, 4)
+	grid.CellSize = UDim2.fromOffset(cell, cell)
+	grid.CellPadding = UDim2.fromOffset(gap, gap)
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
 	grid.Parent = strip
 	for i, c in checks do
@@ -160,13 +171,13 @@ local function renderOrder(state: any)
 			Theme.C(if c.done then "CreamLight" else "Ink"), { Name = "Step" .. i, LayoutOrder = i, TextXAlignment = Enum.TextXAlignment.Center })
 		b.BackgroundTransparency = 0
 		b.BackgroundColor3 = Theme.C(if c.done then "Good" elseif isNow then "Gold" else "CreamLight")
-		Theme.corner(b, STRIP_CELL // 2)
+		Theme.corner(b, cell // 2)
 		Theme.stroke(b, Theme.C(if isNow then "BrownSugar" elseif c.done then "Good" else "Stone"), if isNow then 2.5 else 1.5)
 		b.Parent = strip
 	end
 	strip.Parent = orderBody
 	-- Short phones: the "Now:" line goes first so a wrong extra (more useful) still fits.
-	local budget = orderBudget - (rows * (STRIP_CELL + 4) - 4) - 2
+	local budget = orderBudget - (rows * (cell + gap) - gap) - 2
 	local showNow = nowIndex ~= nil and budget >= 24 + (if #extras > 0 then 24 else 0)
 	if showNow then
 		budget -= 24
@@ -308,6 +319,64 @@ local function maybeWelcome(state: any)
 	end)
 end
 
+-- ------------------------------------------------------------------ celebration juice
+local CONFETTI_COLORS = { "Strawberry", "Matcha", "Taro", "Gold", "Sky", "Blossom" }
+
+-- Coins hop from the result card into the 🪙 pill, which pops when they land.
+function HUD.flyCoins(amount: number)
+	if Theme.reducedMotion or amount <= 0 then
+		return
+	end
+	local size = HUD.designSize or Vector2.new(1000, 420)
+	local from = Vector2.new(size.X / 2, size.Y * 0.36)
+	local to = Vector2.new(size.X - 12 - 65, 33) -- centre of the coin pill (rightmost stat)
+	local n = math.clamp(math.floor(amount / 4), 3, 9)
+	for i = 1, n do
+		task.delay(0.25 + i * 0.07, function()
+			local c = Theme.label("🪙", 28, Theme.Heading, Theme.C("Gold"), { Name = "FlyingCoin", AnchorPoint = Vector2.new(0.5, 0.5),
+				Size = UDim2.fromOffset(34, 34), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 30 })
+			c.Position = UDim2.fromOffset(from.X + (math.random() - 0.5) * 120, from.Y + (math.random() - 0.5) * 50)
+			c.Parent = root
+			local t = TweenService:Create(c, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.fromOffset(to.X, to.Y) })
+			t:Play()
+			task.delay(0.56, function()
+				c:Destroy()
+				Theme.pop(coinLabel.Parent :: GuiObject)
+			end)
+		end)
+	end
+end
+
+-- Paper confetti falls from the top for big moments (first drink, perfect cups).
+function HUD.confetti(pieces: number?)
+	if Theme.reducedMotion then
+		return
+	end
+	local size = HUD.designSize or Vector2.new(1000, 420)
+	for i = 1, pieces or 28 do
+		local f = Instance.new("Frame")
+		f.Name = "Confetti"
+		f.BorderSizePixel = 0
+		f.BackgroundColor3 = Theme.C(CONFETTI_COLORS[(i % #CONFETTI_COLORS) + 1])
+		f.Size = UDim2.fromOffset(math.random(8, 14), math.random(12, 20))
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		local x = size.X * (0.2 + 0.6 * math.random())
+		f.Position = UDim2.fromOffset(x, -20)
+		f.Rotation = math.random(0, 360)
+		f.ZIndex = 25
+		f.Parent = root
+		local dur = 1.3 + math.random() * 0.9
+		TweenService:Create(f, TweenInfo.new(dur, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			Position = UDim2.fromOffset(x + (math.random() - 0.5) * 220, size.Y * (0.65 + 0.3 * math.random())),
+			Rotation = f.Rotation + math.random(-540, 540),
+			BackgroundTransparency = 1,
+		}):Play()
+		task.delay(dur + 0.05, function()
+			f:Destroy()
+		end)
+	end
+end
+
 -- ------------------------------------------------------------------ result card
 local function showResult(r: any)
 	for _, c in resultCard:GetChildren() do
@@ -352,6 +421,10 @@ local function showResult(r: any)
 			line(table.concat(tips, "\n"), 15, Theme.Body, "InkSoft", 4)
 		end
 		AudioController.play(if r.stars == 3 then "perfect" else "happy_customer")
+		HUD.flyCoins((r.coins or 0) + (r.bonus or 0))
+		if r.stars == 3 or (r.bonus and r.bonus > 0) then
+			HUD.confetti()
+		end
 		task.delay(0.3, function()
 			AudioController.play("coins")
 		end)
@@ -490,7 +563,6 @@ local function computeZones(vp: Vector2, pos: Vector2, s: number, touch: boolean
 end
 
 local MENU_W, MENU_H = 4 * 84 + 3 * 10, 70
-local ORDER_W = 270
 
 local function layout()
 	local vp = workspace.CurrentCamera.ViewportSize

@@ -9,6 +9,8 @@ local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Palette = require(Shared.Config.Palette)
 local Themes = require(Shared.Config.Themes)
+local Recipes = require(Shared.Config.Recipes)
+local Ingredients = require(Shared.Config.Ingredients)
 local Util = require(Shared.Util)
 local C = Util.color
 
@@ -29,6 +31,7 @@ export type Plot = {
 	tier2Seats: { CFrame },
 	sign: TextLabel,
 	menu: TextLabel,
+	menuList: Frame,
 	cosmetics: { [string]: Instance },
 	accent: string,
 }
@@ -99,6 +102,48 @@ local function surfaceText(p: BasePart, face: Enum.NormalId, text: string, textC
 	return label
 end
 
+-- The shop's chalkboard menu (playtest: plain text looked flat). Returns the title label and
+-- the list frame that setMenu fills.
+local function menuBoard(board: BasePart): (TextLabel, Frame)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Back
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 0.15
+	gui.Parent = board
+	local frame = Instance.new("Frame")
+	frame.Size = UDim2.fromScale(1, 1)
+	frame.BackgroundTransparency = 1
+	local pad = Instance.new("UIPadding", frame)
+	pad.PaddingLeft = UDim.new(0, 22)
+	pad.PaddingRight = UDim.new(0, 22)
+	pad.PaddingTop = UDim.new(0, 12)
+	pad.PaddingBottom = UDim.new(0, 12)
+	frame.Parent = gui
+	local title = Instance.new("TextLabel")
+	title.Name = "Title"
+	title.BackgroundTransparency = 1
+	title.Size = UDim2.new(1, 0, 0, 46)
+	title.Font = Enum.Font.FredokaOne
+	title.TextScaled = true
+	title.TextColor3 = C(Palette.Gold)
+	title.Text = "☕ Menu ☕"
+	title.Parent = frame
+	local rule = Instance.new("Frame")
+	rule.BackgroundColor3 = C(Palette.Strawberry)
+	rule.BorderSizePixel = 0
+	rule.Position = UDim2.new(0.15, 0, 0, 50)
+	rule.Size = UDim2.new(0.7, 0, 0, 3)
+	rule.Parent = frame
+	local list = Instance.new("Frame")
+	list.Name = "List"
+	list.BackgroundTransparency = 1
+	list.Position = UDim2.fromOffset(0, 60)
+	list.Size = UDim2.new(1, 0, 1, -60)
+	list.Parent = frame
+	return title, list
+end
+
 local function light(p: BasePart, range: number, brightness: number, color: Color3?)
 	local l = Instance.new("PointLight")
 	l.Range = range
@@ -163,28 +208,34 @@ local function flowerBed(parent: Instance, cf: CFrame, w: number)
 end
 
 local function buildLighting()
+	-- Playtest feedback (0.4.2): the old settings looked washed-out and glaring (bright sun +
+	-- heavy haze + high ambient on near-white walls). Softer sun, slight negative exposure, less
+	-- haze, a little desaturation and more contrast keep the pastels readable instead of neon.
 	Lighting.ClockTime = 15.2
-	Lighting.Brightness = 2.2
-	Lighting.Ambient = Color3.fromRGB(120, 108, 118)
-	Lighting.OutdoorAmbient = Color3.fromRGB(170, 150, 150)
-	Lighting.EnvironmentDiffuseScale = 0.6
-	Lighting.EnvironmentSpecularScale = 0.3
+	Lighting.Brightness = 1.6
+	Lighting.ExposureCompensation = -0.25
+	Lighting.Ambient = Color3.fromRGB(96, 88, 96)
+	Lighting.OutdoorAmbient = Color3.fromRGB(138, 126, 130)
+	Lighting.EnvironmentDiffuseScale = 0.5
+	Lighting.EnvironmentSpecularScale = 0.25
 	Lighting.GeographicLatitude = 30
 	local atmo = Instance.new("Atmosphere")
-	atmo.Density = 0.28
-	atmo.Haze = 1.2
-	atmo.Color = Color3.fromRGB(255, 226, 226)
-	atmo.Decay = Color3.fromRGB(255, 205, 214)
+	atmo.Density = 0.3
+	atmo.Haze = 0.4
+	atmo.Glare = 0
+	atmo.Color = Color3.fromRGB(236, 222, 222)
+	atmo.Decay = Color3.fromRGB(200, 176, 186)
 	atmo.Parent = Lighting
 	local cc = Instance.new("ColorCorrectionEffect")
-	cc.Saturation = 0.05
-	cc.Contrast = 0.04
-	cc.TintColor = Color3.fromRGB(255, 249, 244)
+	cc.Saturation = -0.12
+	cc.Contrast = 0.1
+	cc.Brightness = -0.02
+	cc.TintColor = Color3.fromRGB(255, 250, 246)
 	cc.Parent = Lighting
 	local bloom = Instance.new("BloomEffect")
-	bloom.Intensity = 0.25
-	bloom.Size = 20
-	bloom.Threshold = 1.6
+	bloom.Intensity = 0.12
+	bloom.Size = 18
+	bloom.Threshold = 2.2
 	bloom.Parent = Lighting
 end
 
@@ -376,8 +427,7 @@ local function buildShop(root: Instance, id: number, origin: CFrame, accentHex: 
 	-- Menu board on the back wall
 	-- Sits right of the tall Mix-in Fridge (x -6..-1) so the fridge never hides it.
 	local board = newPart(model, Vector3.new(10, 6, 0.4), at(5, 8, -13.3), Color3.fromRGB(70, 62, 58), Enum.Material.Slate)
-	local menu = surfaceText(board, Enum.NormalId.Back, "MENU", cream)
-	menu.Font = Enum.Font.Gotham
+	local menu, menuList = menuBoard(board)
 	newPart(model, Vector3.new(10.6, 0.4, 0.6), at(5, 11.2, -13.3), wood, Enum.Material.Wood)
 
 	local stations: { [string]: BasePart } = {}
@@ -605,6 +655,7 @@ local function buildShop(root: Instance, id: number, origin: CFrame, accentHex: 
 		tier2Seats = tier2Seats,
 		sign = sign,
 		menu = menu,
+		menuList = menuList,
 		cosmetics = cosmetics,
 		accent = accentHex,
 	}
@@ -675,7 +726,7 @@ function WorldService.release(player: Player)
 	plot.owner = nil
 	plot.model:SetAttribute("OwnerUserId", 0)
 	plot.sign.Text = "Open Boba Shop"
-	plot.menu.Text = "MENU"
+	WorldService.setMenu(plot, {})
 	WorldService.applyCosmetics(plot, {}, 1, Themes.Default)
 end
 
@@ -717,8 +768,72 @@ function WorldService.applyCosmetics(plot: Plot, upgrades: { [string]: boolean }
 	end
 end
 
-function WorldService.setMenu(plot: Plot, names: { string })
-	plot.menu.Text = "MENU\n" .. table.concat(names, "\n")
+-- Chalkboard rows: lid-colour dot, recipe name, ingredient icons. Rows shrink to fit.
+function WorldService.setMenu(plot: Plot, recipeIds: { string })
+	local list = plot.menuList
+	list:ClearAllChildren()
+	-- One column up to 6 drinks, then two columns; rows shrink to fit the 156px under the title.
+	local cols = if #recipeIds > 6 then 2 else 1
+	local perCol = math.max(1, math.ceil(#recipeIds / cols))
+	local rowH = math.clamp(math.floor(160 / perCol) - 4, 16, 38)
+	local grid = Instance.new("UIGridLayout")
+	grid.CellSize = UDim2.new(1 / cols, if cols > 1 then -8 else 0, 0, rowH)
+	grid.CellPadding = UDim2.fromOffset(if cols > 1 then 16 else 0, 4)
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.FillDirection = Enum.FillDirection.Vertical
+	grid.FillDirectionMaxCells = perCol
+	grid.Parent = list
+	for i, id in recipeIds do
+		local r = Recipes.ById[id]
+		if r then
+			local row = Instance.new("Frame")
+			row.Name = id
+			row.BackgroundTransparency = 1
+			row.LayoutOrder = i
+			local dot = Instance.new("Frame")
+			dot.AnchorPoint = Vector2.new(0, 0.5)
+			dot.Position = UDim2.fromScale(0, 0.5)
+			dot.Size = UDim2.fromOffset(rowH - 12, rowH - 12)
+			dot.BackgroundColor3 = C(r.lid)
+			Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
+			local st = Instance.new("UIStroke", dot)
+			st.Color = C(Palette.CreamLight)
+			st.Thickness = 2
+			dot.Parent = row
+			local name = Instance.new("TextLabel")
+			name.BackgroundTransparency = 1
+			name.Position = UDim2.fromOffset(rowH, 0)
+			name.Size = UDim2.new(0.62, -rowH, 1, 0)
+			name.Font = Enum.Font.FredokaOne
+			name.TextScaled = true
+			name.TextXAlignment = Enum.TextXAlignment.Left
+			name.TextColor3 = C(Palette.CreamLight)
+			name.Text = r.name
+			name.Parent = row
+			local icons = {}
+			if r.tea then
+				table.insert(icons, Ingredients.ById[r.tea].icon)
+			end
+			for _, a in r.addins do
+				table.insert(icons, Ingredients.ById[a].icon)
+			end
+			for _, t in r.toppings do
+				table.insert(icons, Ingredients.ById[t].icon)
+			end
+			local ic = Instance.new("TextLabel")
+			ic.BackgroundTransparency = 1
+			ic.AnchorPoint = Vector2.new(1, 0)
+			ic.Position = UDim2.fromScale(1, 0)
+			ic.Size = UDim2.new(0.38, -6, 1, 0)
+			ic.Font = Enum.Font.GothamMedium
+			ic.TextScaled = true
+			ic.TextXAlignment = Enum.TextXAlignment.Right
+			ic.TextColor3 = C(Palette.CreamLight)
+			ic.Text = table.concat(icons, " ")
+			ic.Parent = row
+			row.Parent = list
+		end
+	end
 end
 
 -- Is the player's character close enough to their own station to use it?
