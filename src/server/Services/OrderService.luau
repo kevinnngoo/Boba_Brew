@@ -96,6 +96,8 @@ local function pushState(player: Player)
 		special = s:dailySpecial(today()),
 		streak = s.streak,
 		collections = data.collections,
+		furniture = data.furniture,
+		finish = data.finish,
 		plotId = (WorldService.get(player) or {} :: any).id,
 		memoryOnly = PlayerDataService.isMemoryOnly(),
 	})
@@ -140,7 +142,7 @@ local function refreshMenu(player: Player)
 	end
 	s.boardSpecial = s:dailySpecial(today())
 	WorldService.setMenu(plot, s:availableRecipes(), s.boardSpecial)
-	WorldService.applyCosmetics(plot, s.data.upgrades, s.data.shopTier, s.data.cosmetics.equipped.theme)
+	WorldService.applyCosmetics(plot, s.data.upgrades, s.data.shopTier, s.data.cosmetics.equipped.theme, s.data.finish)
 	CustomerService.configure(player, EconomyLogic.totalEffect(Economy, s.data.upgrades, "patience"), s:queueSize())
 end
 
@@ -407,8 +409,14 @@ local function setupPlayer(player: Player)
 		spawnAtShop(player, player.Character)
 	end
 	CustomerService.startFor(player, plot, EconomyLogic.totalEffect(Economy, data.upgrades, "patience"), sessions[player]:queueSize())
+	for _, hook in OrderService.joinHooks do
+		hook(player, plot, data)
+	end
 	pushState(player)
 end
+
+-- Called once a player's save is loaded and their shop is claimed (FurnitureService uses it).
+OrderService.joinHooks = {} :: { (Player, any, any) -> () }
 
 function OrderService.Init()
 	StateEvent = Net.event(Net.Events.State)

@@ -14,6 +14,7 @@ Net.Events = {
 Net.Functions = {
 	Act = "Act", -- client -> server: drink preparation action, returns (ok, err)
 	Shop = "Shop", -- client -> server: ("upgrade"|"recipe", id) returns (ok, err)
+	Decor = "Decor", -- client -> server: café decorating (buy/place/move/store/finish/name), returns (ok, err)
 }
 
 local FOLDER = "BobaRemotes"

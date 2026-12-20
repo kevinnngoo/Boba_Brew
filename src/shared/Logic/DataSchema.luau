@@ -21,6 +21,10 @@ function DataSchema.defaults(): { [string]: any }
 		garden = {},
 		collections = {}, -- [recipeTier] = true once every recipe in that book section was served
 		special = { day = -1, id = "" }, -- today's daily special (picked once per UTC day)
+		-- 0.6.0 café decorating. A starter fern + chair so the first try costs nothing.
+		furniture = { owned = { potted_fern = 1, chair_oak = 1 }, placed = {} }, -- placed = { {id,x,z,r} }
+		finish = { floor = "theme", wall = "theme", apron = "none" },
+		cafeName = "", -- raw text; re-filtered by Roblox TextService every time it is shown
 	}
 end
 

@@ -20,7 +20,7 @@ end
 -- Boot the real server
 local Net = require("src/shared/Net")
 Net.setupServer()
-local names = { "PlayerDataService", "WorldService", "AtmosphereService", "BobaAnalytics", "CustomerService", "OrderService", "PurchaseService", "DevService" }
+local names = { "PlayerDataService", "WorldService", "AtmosphereService", "BobaAnalytics", "CustomerService", "OrderService", "FurnitureService", "PurchaseService", "DevService" }
 local S = {}
 for _, n in names do S[n] = require("src/server/Services/" .. n) end
 for _, n in names do S[n].Init() end
@@ -200,6 +200,69 @@ check("Studio test tools: coins, level up, wipe save (keeps the session lock)", 
 	assert(select(1, Dev(ben, "explode")) == false and select(1, Dev(ben, 42)) == false)
 end)
 
+check("café decorating: buy, place, move, store, finishes, filtered name — only in your own shop", function()
+	local Decor = remotes:FindFirstChild("Decor").OnServerInvoke
+	local data = S.PlayerDataService.get(ana)
+	advance(2) -- rate limiter refills
+	-- starter pieces are in storage; place the fern in a clear yard corner
+	assert(data.furniture.owned.potted_fern == 1, "starter fern")
+	local ok, err = Decor(ana, "place", "potted_fern", 15, 27, 0)
+	assert(ok, err)
+	local folder = plotA.model:FindFirstChild("Furniture")
+	assert(folder and #folder:GetChildren() == 1, "fern built in Ana's shop")
+	assert(#plotB.model:FindFirstChild("Furniture"):GetChildren() == 0, "nothing in Ben's shop")
+	assert(lastState.furniture.placed[1].id == "potted_fern", "state carries placements")
+	assert(select(2, Decor(ana, "place", "potted_fern", 17, 27, 0)) == "none_in_storage")
+	assert(select(2, Decor(ana, "place", "chair_oak", 1, 27, 0)) == "path", "never on the queue line")
+	assert(select(2, Decor(ana, "place", "chair_oak", 13, 17, 0)) == "blocked", "never on a seat")
+	assert(select(2, Decor(ana, "place", "chair_oak", 15, 27, 0)) == "overlap")
+	assert(select(2, Decor(ana, "place", "chair_oak", 1, 1, 0)) == "zone", "never in the work area")
+	assert(select(2, Decor(ana, "place", "chair_oak", {}, 27, 0)) == "bad_request")
+	-- buying
+	advance(2)
+	data.coins = 100
+	assert(select(2, Decor(ana, "buy", "giant_boba")) == "locked", "level-gated")
+	ok, err = Decor(ana, "buy", "table_round_oak")
+	assert(ok and data.coins == 40 and data.furniture.owned.table_round_oak == 1, tostring(err))
+	assert(select(2, Decor(ana, "buy", "table_round_oak")) == "not_enough_coins")
+	-- move + rotate, then store back
+	advance(2)
+	assert(Decor(ana, "place", "table_round_oak", -12, 28, 0))
+	ok, err = Decor(ana, "move", 2, -14, 28, 1)
+	assert(ok and data.furniture.placed[2].x == -14 and data.furniture.placed[2].r == 1, tostring(err))
+	assert(select(2, Decor(ana, "move", 2, 0, 28, 0)) == "path")
+	assert(Decor(ana, "store", 2))
+	assert(#data.furniture.placed == 1 and #plotA.model:FindFirstChild("Furniture"):GetChildren() == 1, "stored")
+	assert(select(2, Decor(ana, "store", 9)) == "bad_request")
+	-- finishes recolour the floor / dress the barista
+	advance(2)
+	assert(Decor(ana, "finish", "floor", "pink_tile"))
+	assert(plotA.model.Floor.Material.Name == "Marble", "floor finish applied")
+	assert(Decor(ana, "finish", "floor", "theme"))
+	assert(plotA.model.Floor.Material.Name == "WoodPlanks", "back to the theme floor")
+	assert(select(2, Decor(ana, "finish", "floor", "lava")) == "bad_request")
+	local torso = Instance.new("Part", ana.Character); torso.Name = "UpperTorso"
+	assert(Decor(ana, "finish", "apron", "matcha"))
+	assert(ana.Character:FindFirstChild("BobaApron"), "apron on the barista")
+	-- café name: cleaned, Roblox-filtered, shown on the sign; filtered or unavailable → refused
+	advance(2)
+	ok, err = Decor(ana, "name", "  Mochi  Moon ")
+	assert(ok and data.cafeName == "Mochi Moon" and plotA.sign.Text == "Mochi Moon", tostring(err))
+	assert(plotA.model:GetAttribute("CafeName") == "Mochi Moon")
+	assert(select(2, Decor(ana, "name", "Other")) == "rename_cooldown")
+	advance(31)
+	assert(select(2, Decor(ana, "name", "Badword Tea")) == "name_filtered")
+	assert(select(2, Decor(ana, "name", "<script>")) == "name_chars")
+	Mock.filterDown = true
+	assert(select(2, Decor(ana, "name", "Sunny Sips")) == "filter_unavailable", "never shows unfiltered text")
+	Mock.filterDown = false
+	assert(plotA.sign.Text == "Mochi Moon", "sign unchanged by refused names")
+	-- spam is rate limited
+	local limited = false
+	for _ = 1, 20 do if select(2, Decor(ana, "finish", "wall", "sage")) == "slow_down" then limited = true end end
+	assert(limited, "decor remote is rate limited")
+end)
+
 check("day/night + rain: lighting, lamp boost and workspace attributes follow the schedule", function()
 	local A = S.AtmosphereService
 	local Atm = require("src/shared/Config/Atmosphere")
@@ -245,6 +308,8 @@ check("player leaving frees the shop and customer", function()
 	game:GetService("Players").PlayerRemoving:Fire(ana)
 	assert(S.WorldService.get(ana) == nil)
 	assert(plotA.model:GetAttribute("OwnerUserId") == 0)
+	assert(#plotA.model:FindFirstChild("Furniture"):GetChildren() == 0, "furniture cleared for the next owner")
+	assert(plotA.sign.Text == "Open Boba Shop")
 	assert(not S.CustomerService.isWaitingAtCounter(ana))
 end)
 

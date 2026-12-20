@@ -45,8 +45,14 @@ function AtmosphereService.step(t: number)
 		atmo.Haze = lerp(D.Haze, R.Haze, w.rain)
 	end
 	local boost = lerp(1, N.LampBoost, w.nightAmount)
-	for _, l in lamps do
-		l.light.Brightness = l.base * boost
+	AtmosphereService.boost = boost
+	for i = #lamps, 1, -1 do
+		local l = lamps[i]
+		if l.light.Parent == nil then
+			table.remove(lamps, i) -- furniture lamp that was moved or stored
+		else
+			l.light.Brightness = l.base * boost
+		end
 	end
 	workspace:SetAttribute("Clock", math.floor(w.clock * 100 + 0.5) / 100)
 	workspace:SetAttribute("Night", w.night)
@@ -54,15 +60,24 @@ function AtmosphereService.step(t: number)
 	return w
 end
 
+AtmosphereService.boost = 1
+
+-- Start night-boosting every tagged lamp under `container` (furniture lamps built later).
+function AtmosphereService.track(container: Instance)
+	for _, d in container:GetDescendants() do
+		if d:IsA("PointLight") and d:GetAttribute("Lamp") then
+			local l = d :: PointLight
+			table.insert(lamps, { light = l, base = d:GetAttribute("Lamp") :: number })
+			l.Brightness = (d:GetAttribute("Lamp") :: number) * AtmosphereService.boost
+		end
+	end
+end
+
 function AtmosphereService.Init() end
 
 function AtmosphereService.Start()
 	-- WorldService has built the town by now; every lamp's PointLight carries its day brightness.
-	for _, d in workspace:GetDescendants() do
-		if d:IsA("PointLight") and d:GetAttribute("Lamp") then
-			table.insert(lamps, { light = d :: PointLight, base = d:GetAttribute("Lamp") :: number })
-		end
-	end
+	AtmosphereService.track(workspace)
 	AtmosphereService.step(now())
 	task.spawn(function()
 		while true do

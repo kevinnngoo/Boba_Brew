@@ -9,6 +9,10 @@ local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Palette = require(Shared.Config.Palette)
 local Themes = require(Shared.Config.Themes)
+local Furniture = require(Shared.Config.Furniture)
+local CafeLayout = require(Shared.Config.CafeLayout)
+local FurnitureLogic = require(Shared.Logic.FurnitureLogic)
+local FurnitureBuilder = require(Shared.FurnitureBuilder)
 local Recipes = require(Shared.Config.Recipes)
 local Ingredients = require(Shared.Config.Ingredients)
 local Util = require(Shared.Util)
@@ -377,6 +381,7 @@ local function buildShop(root: Instance, id: number, origin: CFrame, accentHex: 
 	model.Name = "Plot" .. id
 	model:SetAttribute("PlotId", id)
 	model:SetAttribute("OwnerUserId", 0)
+	model:SetAttribute("Origin", origin) -- the client places furniture ghosts in plot space
 	local function at(x: number, y: number, z: number): CFrame
 		return origin * CFrame.new(x, y, z)
 	end
@@ -727,16 +732,47 @@ function WorldService.release(player: Player)
 	plot.owner = nil
 	plot.model:SetAttribute("OwnerUserId", 0)
 	plot.sign.Text = "Open Boba Shop"
+	plot.model:SetAttribute("CafeName", nil)
+	WorldService.buildFurniture(plot, {}, 1)
 	WorldService.setMenu(plot, {})
 	WorldService.applyCosmetics(plot, {}, 1, Themes.Default)
 end
+
+-- Rebuilds the shop's placed furniture (cheap: ≤ 40 pieces of ≤ 8 parts). Returns the folder.
+function WorldService.buildFurniture(plot: Plot, placed: { any }, tier: number): Folder
+	local folder = plot.model:FindFirstChild("Furniture")
+	if folder then
+		folder:Destroy()
+	end
+	local f = Instance.new("Folder")
+	f.Name = "Furniture"
+	local accent = C(plot.accent)
+	for i, p in placed do
+		local item = Furniture.ById[p.id]
+		if item then
+			local zone = FurnitureLogic.zoneFor(CafeLayout, FurnitureLogic.rect(Furniture, item, p))
+			local y = if zone then FurnitureLogic.floorY(CafeLayout, zone, p.x, p.z, tier) else 0
+			local m = FurnitureBuilder.build(p.id, FurnitureBuilder.placeCF(plot.origin, p.x, y, p.z, p.r), accent)
+			m:SetAttribute("Index", i)
+			m.Parent = f
+		end
+	end
+	f.Parent = plot.model
+	;(plot :: any).furniturePlaced = placed
+	;(plot :: any).furnitureTier = tier
+	if WorldService.onFurnitureBuilt then
+		WorldService.onFurnitureBuilt(f)
+	end
+	return f
+end
+WorldService.onFurnitureBuilt = nil :: ((Folder) -> ())?
 
 function WorldService.get(player: Player): Plot?
 	return byPlayer[player]
 end
 
 -- Shows owned cosmetic upgrades, the tier-2 patio, and recolors the shop with its theme.
-function WorldService.applyCosmetics(plot: Plot, upgrades: { [string]: boolean }, tier: number?, themeId: string?)
+function WorldService.applyCosmetics(plot: Plot, upgrades: { [string]: boolean }, tier: number?, themeId: string?, finish: { [string]: string }?)
 	for id, inst in plot.cosmetics do
 		local show = if id == "tier2" then (tier or 1) >= 2 else upgrades[id] == true
 		inst.Parent = if show then plot.model else nil
@@ -750,14 +786,32 @@ function WorldService.applyCosmetics(plot: Plot, upgrades: { [string]: boolean }
 			table.insert(plot.seatCFs, cf)
 		end
 	end
+	-- The tier-2 deck raises the yard floor: lift yard furniture onto it.
+	local pf = (plot :: any).furniturePlaced
+	if pf and #pf > 0 and (plot :: any).furnitureTier ~= (tier or 1) then
+		WorldService.buildFurniture(plot, pf, tier or 1)
+	end
 	local theme = Themes.ById[themeId or Themes.Default] or Themes.ById[Themes.Default]
 	local colors = theme.colors :: any
 	local accentHex = colors.accent or plot.accent
+	-- Floor / wall finishes picked in Decorate override the theme for those roles only.
+	local over: { [string]: any } = {}
+	for _, kind in { "floor", "wall" } do
+		local opt = finish and Furniture.FinishById[kind][finish[kind] or "theme"]
+		if opt and opt.color then
+			over[kind] = opt
+		end
+	end
 	local function paint(container: Instance)
 		for _, d in container:GetDescendants() do
 			local role = d:GetAttribute("ThemeRole")
 			if role and d:IsA("BasePart") then
-				d.Color = C(if role == "accent" then accentHex else colors[role])
+				if d:GetAttribute("BaseMaterial") == nil then
+					d:SetAttribute("BaseMaterial", d.Material.Name)
+				end
+				local o = over[role]
+				d.Color = C(if o then o.color else if role == "accent" then accentHex else colors[role])
+				d.Material = if o then FurnitureBuilder.Materials[o.material] else (Enum.Material :: any)[d:GetAttribute("BaseMaterial")]
 			end
 		end
 	end

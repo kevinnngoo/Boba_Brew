@@ -369,6 +369,14 @@ local function service(name)
 		rawset(s, "IsServer", function() return true end)
 		rawset(s, "IsStudio", function() return true end)
 		rawset(s, "IsClient", function() return true end)
+	elseif name == "TextService" then
+		-- Stand-in filter: hashes the word "badword"; M.filterDown makes the service error.
+		rawset(s, "FilterStringAsync", function(_, text, userId, ctx)
+			assert(type(text) == "string" and type(userId) == "number", "FilterStringAsync(text, userId)")
+			if M.filterDown then error("TextService unavailable") end
+			local out = text:gsub("[Bb][Aa][Dd][Ww][Oo][Rr][Dd]", "#######")
+			return { GetNonChatStringForBroadcastAsync = function() return out end }
+		end)
 	elseif name == "DataStoreService" then
 		rawset(s, "GetDataStore", function() return { GetAsync = function() error("no api access in smoke") end } end)
 	end
