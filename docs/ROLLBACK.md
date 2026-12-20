@@ -5,7 +5,7 @@ rebuilding the place file. No production experience or player data is involved.
 
 | Version | Where it lives |
 |---|---|
-| 0.6.0 (dev) | `main` on GitHub (kevinnngoo/Boba_Brew) |
+| 0.6.0 (dev) | `main` and branch `release/v0.6.0-dev` (commit 9cb1578) on GitHub (kevinnngoo/Boba_Brew) |
 | 0.5.0 (dev) | branch `release/v0.5.0` (commit 3e39aaa). The `v0.5.0` tag exists locally only; the git proxy refused tag pushes. |
 
 ## Go back to 0.5.0 locally (non-destructive)
