@@ -1,26 +1,26 @@
 {
   "game": "Boba Barista Simulator",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "channel": "dev",
-  "build_date": "2026-12-20T06:27:50+00:00",
-  "source_commit": "006868116aca6d2ccde93b23a603e97eb212ef90",
-  "local_build": "local only (not committed): BobaBaristaSimulator_v0.6.0-dev.rbxlx, built with Rojo 7.4.4 from source_commit",
+  "build_date": "2026-12-20T07:36:42+00:00",
+  "source_commit": "730ab92220845c8d183cc3f8f8f517a48beaf00d",
+  "local_build": "local only (not committed): BobaBaristaSimulator_v0.7.0-dev.rbxlx, built with Rojo 7.4.4 from source_commit",
   "automated_tests": {
     "exit_code": 0,
     "syntax": [
-      "67",
+      "71",
       "0"
     ],
     "unit": [
-      "83",
+      "95",
       "0"
     ],
     "smoke": [
-      "25",
+      "26",
       "0"
     ],
     "server_e2e": [
-      "17",
+      "19",
       "0"
     ],
     "layout": [
@@ -32,10 +32,11 @@
     "note": "Edit by hand after a real Studio playtest. Never mark untested items as passing.",
     "last_studio_playtest": "0.4.1 by owner (feedback fixed in 0.4.2)",
     "0.5.0": "not playtested",
-    "0.6.0": "not playtested (no Roblox Studio in the build environment; see docs/TESTING.md B35-B52; 30-minute fresh session not run)"
+    "0.6.0": "not playtested (no Roblox Studio in the build environment; see docs/TESTING.md B35-B52; 30-minute fresh session not run)",
+    "0.7.0": "staff + Tier 3 not playtested (no Roblox Studio in the build environment; see docs/TESTING.md B53-B58)"
   },
   "known_issues": [
-    "See docs/KNOWN_ISSUES.md (0.6.0 specifics first) and docs/SPEC_STATUS.md"
+    "See docs/KNOWN_ISSUES.md (0.7.0 and 0.6.0 specifics first) and docs/SPEC_STATUS.md"
   ],
   "intended_place_id": null,
   "intended_universe_id": null,
