@@ -403,6 +403,7 @@ local function buildShop(root: Instance, id: number, origin: CFrame, accentHex: 
 		R(newPart(model, Vector3.new(1, 5, 4), at(x, 7, 8), cream, Enum.Material.Plaster), "wall")
 		local win = newPart(model, Vector3.new(0.3, 5, 16), at(x, 7, -2), C(Palette.Sky), Enum.Material.Glass)
 		win.Transparency = 0.55
+		win:SetAttribute("NightGlow", true) -- AtmosphereService warms windows after dark
 		R(newPart(model, Vector3.new(1.3, 0.5, 24), at(x, 4.6, -2), wood, Enum.Material.Wood), "trim")
 	end
 	R(newPart(model, Vector3.new(34, 1, 26), at(0, 13, -2), woodDark, Enum.Material.Wood), "roof")

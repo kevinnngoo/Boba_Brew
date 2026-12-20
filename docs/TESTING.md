@@ -29,6 +29,13 @@ Legend — **Automated** (runs code), **Static** (compile/syntax only), **Simula
 | 0.5.0 UI: recipe book sections/mastery/best time/special star, version label in Settings, special on the order ticket, bonus line on the result card, milestone toasts; chalkboard caps at 16 cells with special first and "+N more" | Simulated | ✅ smoke 21/21 |
 | Palette contrast: Ink/InkSoft/BrownSugar ≥ 4.5:1 on Cream and CreamLight (two tokens darkened to pass) | Automated | ✅ |
 | Playtest fixes (0.4.2): marker/ring at the kettle's real top/base in all 6 shops; order card AlwaysOnTop, ≤4 studs up, names the drink; menu board rows fit for all recipes (2 columns); 8 steps on one row; coins/confetti/hearts appear and clean up | Simulated | ✅ smoke 19/19 |
+| **0.6.0** rules: day/night clock mapping, night share ≤ 30 %, rain windows deterministic + fade; furniture catalog (25–40 items, all themes/categories, every item fits in every rotation), grid snap/rotation, zone/seat/door/path/overlap/rug rules, storage, save sanitizing, café name rules; Recipe Lab results (secret once, known, learnable without a free unlock, too-early, close with nudge and no answer, never changes the drink) | Automated | ✅ 83/83 unit tests total (2026-12-20) |
+| 0.6.0 UI (mock): fruit chunks, three SoundGroups + ambience beds, StyleSfx→Sfx mapping, ambience slider; rain particles / beds / music mood / door chime; Decorate tabs, category grid, place flow (ghost legal start, red on the path, snapped send, pick up → store), finishes, name box + idea; Lab button hidden in the tutorial, a message for every result | Simulated | ✅ smoke 25/25 |
+| 0.6.0 server e2e: lighting, lamp night boost, window glow by night only, Studio rain/night toggles; decorating via the real remote (starter pieces, path/seat/door/zone/overlap refusals, buy with level + coins, move/rotate/store, floor finish + reset, apron, filtered name on the sign, filtered/unavailable names refused, rename cooldown, rate limit, furniture cleared when the owner leaves); Recipe Lab only at the shaker bench, secret discovered once, drink untouched | Simulated | ✅ e2e 17/17 |
+| 0.6.0 layout: decor bar on 9 devices clear of the thumbstick, jump button, chat, stats and menu (found and fixed: first version sat under the thumbstick and over the menu row) | Simulated (estimated sizes) | ✅ 836 checks, 0 problems |
+| Audio manifest: every ID in Config/Audio.luau is listed in AUDIO_ASSETS.md (test.sh step) | Automated | ✅ 41/41 |
+| Preview renders of the decorated yard, window corner and Recipe Lab bench (real WorldService + FurnitureLogic on the mock, three.js) | Simulated (approximate) | ✅ reviewed: [8](preview/8_decorated_yard.jpg), [9](preview/9_window_corner_inside.jpg), [10](preview/10_recipe_lab_bench.jpg); noticed yard pieces past the patio sit on the shared street (KNOWN_ISSUES) |
+| **30-minute fresh-session playtest** (brief, phase 11) | Studio | ❌ **Not run** — no Roblox Studio in this environment. See B52. |
 | Type checking (luau-analyze strict) | Static | ❌ Not run — tool unavailable in this environment |
 
 The mock validates API names/types but **not** rendering, physics, replication, DataStores, real text metrics or input.
@@ -70,4 +77,22 @@ The owner playtested 0.4.1 and sent screenshots. The fixes are in 0.4.2, but no 
 | B32 | 0.5.0: three perfect cups in a row | "🔥 Perfect streak!" toast after the result card (not on top of it); the next perfect cup shows "Streak x4"; a 2-star cup resets it | ☐ |
 | B33 | 0.5.0: Settings | "Version 0.5.0 (dev)" under the tagline | ☐ |
 | B34 | 0.5.0: new advanced ingredients look right in the cup (oat/coconut milk layer on top, crystal boba, cheese foam, golden pearls) | Colors readable, nothing invisible against the cup | ☐ |
+| B35 | 0.6.0: make a strawberry and a mango drink | Fruit pieces float inside; milk swirls into tea; syrup drips down the side; a splash ring on each pour; nothing pokes through the cup | ☐ |
+| B36 | 0.6.0: shake and seal | Cup hides in the shaker, pops out; sealer plate presses down; the finished cup spins once; nothing is left floating afterwards | ☐ |
+| B37 | 0.6.0: serve | Served cup shows on the result card; coins + tip sound; seated customer sips 2–3 times then leaves | ☐ |
+| B38 | 0.6.0: **listen** to everything for one full drink | Milk/syrup/topping/foam sounds differ and fit; nothing harsh; door chime when a customer arrives | ☐ |
+| B39 | 0.6.0: Settings → three sliders (Music / Effects / Ambience) | Each changes only its own group; values persist after rejoin | ☐ |
+| B40 | 0.6.0: music for 10 minutes | Tracks crossfade (no hard cuts, no silence gaps); no vocals | ☐ |
+| B41 | 0.6.0: Studio test tools → Rain on | Rain streaks fall around you (not sparkles), rain bed fades in, birds fade out; sky dims. Reduced motion → lighter rain | ☐ |
+| B42 | 0.6.0: Studio test tools → Day/night | Night: lamps brighter, café windows glow warm, jazz/piano more likely next; day restores glass windows | ☐ |
+| B43 | 0.6.0: Decorate → Furniture → place the starter fern | Ghost follows the mouse / your tap, green in the yard, red on the queue line; ✓ Place works; piece appears for other players too | ☐ |
+| B44 | 0.6.0: buy a table, turn it, move it, store it | Coins drop once; turn works with ⟳ and R; tap a placed piece to pick it up; Store returns it to storage | ☐ |
+| B45 | 0.6.0: try to block things | Can't place on the queue line, seats, side doors or behind the counter; customers still walk to seats freely | ☐ |
+| B46 | 0.6.0: decorating on a phone (emulator + real phone if possible) | Decor bar top-left is readable and tappable; thumbstick still lets you walk; taps on the ground move the ghost | ☐ |
+| B47 | 0.6.0: Floors & walls + apron | Floor/wall change instantly and survive rejoin; apron sits on the torso (R15 and R6) | ☐ |
+| B48 | 0.6.0: name the café (published test place, real filter) | A normal name shows on the sign for everyone; a rude word is refused; rejoin re-filters and keeps it | ☐ |
+| B49 | 0.6.0: rejoin after decorating | Every piece, finish and name comes back exactly | ☐ |
+| B50 | 0.6.0: Recipe Lab at the shaker bench | 🧪 button after the tutorial; a classic milk tea says "you already know it"; milk + strawberry + cloud foam at Lv 2 discovers Strawberry Dream once (+60) with confetti; a near miss gives "2 of 3 right" + a nudge | ☐ |
+| B51 | 0.6.0: performance (MicroProfiler, phone emulation) with every café furnished to 40 pieces + rain at night | Stable frame rate; note FPS / memory in PERFORMANCE.md | ☐ |
+| B52 | 0.6.0: **30-minute fresh session** (wipe save, play 30 min, note times) | First drink, first purchase, first furniture placed, first secret found; anything confusing or boring; any errors in Output | ☐ |
 | B25 | Time the first minute with a kid (9–12) who hasn't played | Note the second they first look confused; whether they find Skip; whether they read the coach line | ☐ |

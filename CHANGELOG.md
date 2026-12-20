@@ -1,5 +1,61 @@
 # Changelog
 
+## 0.6.0 (dev) — Café life, game feel & customization
+Built from the owner's v0.6.0 brief. Their scope fallback was applied: employees, customer journal / regulars /
+rush hour, multiplayer features and the 8-plot town move to 0.7+. **Not playtested in Studio:** there is no Studio
+in the build environment (see "Verification" below).
+- **Drink prep feel:** fruit pieces float in fruit drinks (strawberry, mango, peach, honeydew, lychee, blueberry).
+  Milk swirls into existing tea, syrups drip down the cup wall, and each pour throws a splash ring. While shaking,
+  the cup hides inside a metal shaker shell, then pops out. The sealer plate presses the lid on, and the finished
+  cup spins on presentation. The served cup appears on the result card. Seated customers take 2–3 sips (with
+  hearts for perfect drinks) before leaving.
+- **Audio:**
+  - Three SoundGroups (Music, Effects, **Ambience**), each with its own saved slider.
+  - The music playlist grew from 6 to 12 tracks (lo-fi beds, solo piano, café jazz), with 2-second crossfades.
+    In rain it leans to the piano tracks, at night to the jazz.
+  - Ambience beds: birds by day, rain on the window, café murmur while a customer is in.
+  - A door chime plays for each new customer.
+  - Pour sounds now differ by ingredient type (milk pour, syrup drip, plop, foam).
+  - New sounds for coin tips, opening the recipe book, buying a recipe, mastery/collection, and placing furniture.
+  - A spam guard skips repeats of the same sound.
+  - 17 new IDs, all from Roblox's licensed partner accounts, all measured. **None have been listened to.**
+  - `test.sh` fails if an ID is missing from docs/AUDIO_ASSETS.md.
+- **Boba Bay atmosphere:** a 20-minute day/night cycle (night is the short, cozy part). Gentle rain windows are
+  about 25% of the time and the same on every server. Lamps and furniture lights brighten at night, café windows
+  glow warm, and the sky dims and hazes in rain. Rain particles follow the camera (lighter with reduced motion).
+  Studio test tools gain "Rain on/off" and "Day/night".
+- **Café decorating:**
+  - 34 furniture pieces across the six themes (Strawberry Milk, Matcha Garden, Taro Dream, Brown Sugar,
+    Sakura Blossom, Minimalist Tea House) and 8 categories: tables, seats, plants, lights, rugs, shelves,
+    signs, decor. Pieces mix freely across themes.
+  - Pieces are bought into storage, then placed on a 2-stud grid. Turn, move and store them.
+  - A see-through preview glows green or red, using the same rules the server enforces. Pieces can only go in
+    the front yard or the window corner, never on customer walk lines, seats, side doors or the work area.
+    Rugs can go under furniture. The limit is 40 per café.
+  - Floor and wall finishes (6 each) and 6 barista apron colours. All are free.
+  - **Café name** on the shop sign:
+    - 3–20 characters: letters, numbers, spaces and ' & - ! . only.
+    - Filtered by Roblox TextService before anyone sees it, re-filtered on every join, and never shown
+      unfiltered. If filtering fails, the default sign shows.
+    - 30-second rename cooldown, plus an "idea" button with safe preset names.
+  - New players get a free fern and chair.
+  - Everything saves.
+- **Recipe Lab** (on the shaker bench): tests the drink in your hands against the normal catalog without using
+  it up. It discovers secrets (the reward is paid once, shared with seal-discovery), names known and learnable
+  recipes, keeps above-level secrets unnamed, and for near misses gives "you're on the trail: 2 of 3 right" plus
+  a nudge and the book hint. There is no randomness and nothing to buy. It's hidden during the tutorial.
+- **Figma:** the BrownSugar (#835F49) and InkSoft (#786256) variables were updated to the 0.5.0 code values. No
+  layer used the old colours as raw paint.
+- **Version** 0.6.0 (dev) in Settings.
+- **Tests:**
+  - 83 unit (+19): Weather, Furniture, RecipeLab.
+  - 25 smoke (+4): drink feel and audio, atmosphere, Decorate UI flow, Recipe Lab.
+  - 17 e2e (+3): weather/lamps/windows, decorating incl. filtering and rate limits, lab discovery once.
+  - 836 layout checks: the new decor bar on 9 devices.
+  - The API table now covers ParticleEmitter, Highlight, TextBox and TextService.
+- **Verification:** all of the above is headless (mocked Roblox). Rendering, sound, physics, input, DataStores and
+  text filtering have **not** been run in Roblox. See docs/TESTING.md B35–B52 for what to check in Studio.
+
 ## 0.5.0 — Boba Barista Simulator spec, part 1
 The owner's full spec ("Boba Barista Simulator") was adopted. We are evolving this codebase, not restarting it;
 see docs/SPEC_STATUS.md for coverage of every section and the milestone plan.

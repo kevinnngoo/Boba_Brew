@@ -62,6 +62,7 @@ manifest = {
         "note": "Edit by hand after a real Studio playtest. Never mark untested items as passing.",
         "last_studio_playtest": "0.4.1 by owner (feedback fixed in 0.4.2)",
         "0.5.0": "not playtested",
+        "0.6.0": "not playtested (no Roblox Studio in the build environment; see docs/TESTING.md B35-B52)",
     }),
     "known_issues": old.get("known_issues", ["See docs/KNOWN_ISSUES.md and docs/SPEC_STATUS.md"]),
     "intended_place_id": old.get("intended_place_id"),

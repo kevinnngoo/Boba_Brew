@@ -309,6 +309,9 @@ check("day/night + rain: lighting, lamp boost and workspace attributes follow th
 	assert(workspace:GetAttribute("Night") == true and workspace:GetAttribute("Rain") == 1)
 	assert(math.abs(lamp.Brightness - base * Atm.Night.LampBoost) < 1e-6, "lamps glow brighter at night")
 	assert(Lighting.Brightness < Atm.Day.Brightness, "night/rain is dimmer")
+	local win
+	for _, d in plotA.model:GetDescendants() do if d:GetAttribute("NightGlow") then win = d break end end
+	assert(win and win.Material.Name == "Neon", "café windows glow at night")
 	-- Studio toggles go through the Dev remote
 	local dev = remotes:FindFirstChild("Dev").OnServerInvoke
 	local ok, msg = dev(ana, "rain")
@@ -317,6 +320,7 @@ check("day/night + rain: lighting, lamp boost and workspace attributes follow th
 	assert(ok and msg == "Day" and A.forceClock == 13, msg)
 	A.forceRain, A.forceClock = nil, nil
 	A.step(0)
+	assert(win.Material.Name == "Glass", "windows back to glass by day")
 	assert(workspace:GetAttribute("Clock") == 7, "schedule resumes: t=0 is 07:00")
 end)
 

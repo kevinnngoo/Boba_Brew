@@ -36,6 +36,31 @@ local claimed = WorldService.claim(owner)
 if claimed then
 	WorldService.setMenu(claimed, { "Classic Milk Tea", "Strawberry Milk Tea", "Brown Sugar Pearl Milk", "Matcha Latte" })
 end
+-- 0.6.0 decorating sample: shop 1 has a furnished yard + window corner, oak floor, a café name.
+-- Every piece goes through the real FurnitureLogic rules (the dump fails on an illegal spot).
+do
+	local Furniture = require("src/shared/Config/Furniture")
+	local CafeLayout = require("src/shared/Config/CafeLayout")
+	local FurnitureLogic = require("src/shared/Logic/FurnitureLogic")
+	local want = {
+		{ "rug_taro_cloud", -14, 27, 0 }, { "table_low_taro", -14, 28, 0 }, { "cushion_sakura", -17, 27, 0 }, { "cushion_sakura", -11, 27, 0 },
+		{ "paper_lantern", -19, 27, 0 }, { "sakura_sapling", -19, 29, 0 },
+		{ "rug_matcha", 15, 28, 0 }, { "picnic_table", 15, 28, 0 }, { "potted_fern", 19, 29, 0 }, { "garden_lantern", 11, 29, 0 },
+		{ "sign_chalk", 5, 13, 0 }, { "flower_planter", -6, 13, 0 }, { "fruit_crate", 7, 13, 0 },
+		{ "bookshelf_taro", -14, -2, 1 }, { "chair_strawberry", -11, -1, 0 }, { "floor_lamp_taro", -11, -3, 0 }, { "cat_bed", -13, 1, 0 },
+	}
+	local placed = {}
+	for _, w in want do
+		local q = { id = w[1], x = w[2], z = w[3], r = w[4] }
+		q.x, q.z = FurnitureLogic.snap(Furniture, Furniture.ById[q.id], q.r, q.x, q.z) -- like the client
+		local ok, why = FurnitureLogic.canPlace(Furniture, CafeLayout, placed, q)
+		assert(ok, "sample furniture " .. w[1] .. " is not allowed there: " .. tostring(why))
+		table.insert(placed, q)
+	end
+	WorldService.buildFurniture(p1, placed, 2)
+	WorldService.applyCosmetics(p1, { fairy_lights = true, flower_boxes = true }, 2, "strawberry_cafe", { floor = "oak", wall = "theme" })
+	p1.sign.Text = "Mochi Moon"
+end
 -- Customers: one ordering at the counter, one waiting behind, two seated.
 local defs = Customers.List or Customers
 local function npc(i, cf, order)

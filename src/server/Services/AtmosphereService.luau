@@ -13,6 +13,9 @@ AtmosphereService.forceRain = nil :: number?
 AtmosphereService.forceClock = nil :: number?
 
 local lamps: { { light: PointLight, base: number } } = {}
+local windows: { { part: BasePart, color: Color3, transparency: number } } = {}
+local WARM = Color3.fromRGB(255, 205, 140)
+local glowing: boolean? = nil
 
 local function now(): number
 	local ok, t = pcall(function()
@@ -54,6 +57,16 @@ function AtmosphereService.step(t: number)
 			l.light.Brightness = l.base * boost
 		end
 	end
+	-- Café windows glow warm at night (only touched when day/night flips).
+	local glow = w.night
+	if glow ~= glowing then
+		glowing = glow
+		for _, wnd in windows do
+			wnd.part.Color = if glow then WARM else wnd.color
+			wnd.part.Material = if glow then Enum.Material.Neon else Enum.Material.Glass
+			wnd.part.Transparency = if glow then 0.35 else wnd.transparency
+		end
+	end
 	workspace:SetAttribute("Clock", math.floor(w.clock * 100 + 0.5) / 100)
 	workspace:SetAttribute("Night", w.night)
 	workspace:SetAttribute("Rain", math.floor(w.rain * 100 + 0.5) / 100)
@@ -65,6 +78,9 @@ AtmosphereService.boost = 1
 -- Start night-boosting every tagged lamp under `container` (furniture lamps built later).
 function AtmosphereService.track(container: Instance)
 	for _, d in container:GetDescendants() do
+		if d:IsA("BasePart") and d:GetAttribute("NightGlow") then
+			table.insert(windows, { part = d, color = d.Color, transparency = d.Transparency })
+		end
 		if d:IsA("PointLight") and d:GetAttribute("Lamp") then
 			local l = d :: PointLight
 			table.insert(lamps, { light = l, base = d:GetAttribute("Lamp") :: number })

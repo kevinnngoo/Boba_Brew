@@ -1,0 +1,38 @@
+# Rollback instructions
+
+Nothing has been published to Roblox, so "rollback" means going back to an earlier **source** version and
+rebuilding the place file. No production experience or player data is involved.
+
+| Version | Where it lives |
+|---|---|
+| 0.6.0 (dev) | `main` on GitHub (kevinnngoo/Boba_Brew) |
+| 0.5.0 (dev) | branch `release/v0.5.0` (commit 3e39aaa). The `v0.5.0` tag exists locally only; the git proxy refused tag pushes. |
+
+## Go back to 0.5.0 locally (non-destructive)
+```sh
+git fetch origin release/v0.5.0
+git switch -c rollback-0.5.0 origin/release/v0.5.0
+rojo build default.project.json -o BobaBaristaSimulator_v0.5.0-dev.rbxlx
+```
+Open that file in Studio. `main` is untouched.
+
+## Revert 0.6.0 on main (keeps history; only with the owner's go-ahead)
+```sh
+git switch main
+git revert --no-edit 3e39aaa..HEAD   # one revert commit per 0.6.0 commit, newest first
+```
+Don't `git reset --hard` or force-push `main`. Both are destructive and need explicit approval.
+
+## Save data
+0.6.0 only **adds** save fields (`furniture`, `finish`, `cafeName`, `settings.ambience`). It does not change
+`DataSchema.Version`, so a 0.5.0 server reads 0.6.0 saves and keeps the extra fields untouched (unknown keys
+are preserved). Rolling back loses no coins, XP or recipes. Furniture simply isn't shown until 0.6.0 returns.
+
+## If a single 0.6.0 feature misbehaves in Studio
+- **Rain or day/night:** remove `"AtmosphereService"` from the order list in `src/server/init.server.luau`. Lighting
+  stays at the old fixed afternoon (15:12), and the client simply sees no rain.
+- **Decorating:** remove `"FurnitureService"` from the same list. The Decor remote stays unanswered, and Decorate
+  shows "Couldn't reach the server". Saved furniture is kept.
+- **Recipe Lab:** delete the `lab = "ShakeSeal"` line in `OrderService`'s `STATION_FOR`. The button then gets
+  "unknown_action".
+- **One bad sound:** set its `id = ""` in `src/shared/Config/Audio.luau`. Empty IDs are skipped silently.
