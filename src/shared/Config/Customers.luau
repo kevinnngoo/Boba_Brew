@@ -21,7 +21,7 @@ return {
 		remake = { "Hmm, I think I'm dreaming... could you try again?" } },
 	{ id = "cheerful_traveler", name = "Pip the Traveler", skin = "#D9A27A", shirt = "#B8CBA3", hair = "#2E2420", accessory = "hat",
 		favorites = { "mango_fruit_tea", "peach_jasmine_tea", "strawberry_milk_tea" },
-		greetings = { "Hello! What's good in this village?", "I came all this way for boba!" },
+		greetings = { "Hello! What's good in Boba Bay?", "I came all this way for boba!" },
 		happy = { "Best stop on my whole trip!", "Wait till I tell my friends!" },
 		remake = { "Ooh, close! Mind giving it another go?" } },
 	{ id = "office_worker", name = "Morgan", skin = "#C68B62", shirt = "#89634D", hair = "#1F1A17", accessory = "glasses",

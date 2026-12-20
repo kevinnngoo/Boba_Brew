@@ -1,12 +1,17 @@
 # Known Issues & Limitations
 
 ## Verification gaps (most important)
-- **Never run in Roblox Studio.** Developed in a cloud container without Studio or Studio MCP tools.
-  Code compiles, unit tests and headless smoke tests pass, but real rendering, input, replication,
-  DataStores, ProximityPrompts and visual proportions are unverified. Expect a round of fixes after B-tests.
+- **0.5.0 has not been run in Roblox Studio.** It was developed in a cloud container without Studio. The owner
+  playtested 0.4.1 (fixed in 0.4.2). For 0.5.0, rendering, input, replication, DataStores and the new menus are
+  verified only by the headless suite. See TESTING section B (B30–B34).
+- Figma variables still hold the old InkSoft and BrownSugar values (darkened in code in 0.5.0 for contrast).
 - No strict type-check run (luau-analyze unavailable here). Run Luau LSP/`luau-analyze` locally.
 
 ## Gameplay / content
+- 6 café plots; the spec asks for 8 (planned for 0.6.0 along with the plaza buildings).
+- The daily special switches at UTC midnight. A shop's chalkboard redraws with the next customer, not exactly at midnight.
+- The perfect streak is per session (not saved), so leaving the game resets it. This is by design, to avoid "don't log off" pressure.
+- No ingredient stock: unlocked ingredients are unlimited (deliberate, see SPEC_STATUS "no ingredient stock yet").
 - Line length is 1 (Tier 1) or 2 (Tier 2); no Tier 3 yet.
 - NPCs walk straight lines between waypoints (by design); they pass through props without collision.
 - Seated customers are approximated (lowered root), no sit animation.

@@ -10,7 +10,7 @@ function DataSchema.defaults(): { [string]: any }
 		coins = 0,
 		xp = 0,
 		reputation = 0,
-		recipes = {}, -- [recipeId] = { learned = bool, discovered = bool, made = n, best = stars }
+		recipes = {}, -- [recipeId] = { learned, discovered, made = n, best = stars, perfect = n, bestTime = s? }
 		upgrades = {}, -- [upgradeId] = true
 		tutorial = { done = false, step = 0 },
 		settings = { music = 0.6, sfx = 0.8, reducedMotion = false },
@@ -19,6 +19,8 @@ function DataSchema.defaults(): { [string]: any }
 		shopTier = 1,
 		cosmetics = { owned = {}, equipped = { theme = "classic" } },
 		garden = {},
+		collections = {}, -- [recipeTier] = true once every recipe in that book section was served
+		special = { day = -1, id = "" }, -- today's daily special (picked once per UTC day)
 	}
 end
 

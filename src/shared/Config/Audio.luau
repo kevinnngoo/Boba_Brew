@@ -5,7 +5,7 @@
 -- These are free to use in Roblox experiences. Do NOT add random user uploads (many are ripped
 -- from other games). Each file was downloaded and measured; volumes are normalised from the
 -- measured loudness. Nobody has LISTENED to them yet — confirm the feel in Studio
--- (docs/ASSET_REGISTRY.md has the full table and how to swap a sound).
+-- (docs/AUDIO_ASSETS.md has the full table and how to swap a sound).
 -- Empty id = silently skipped. start/length (seconds) play only part of a longer file.
 
 export type SoundDef = { id: string, volume: number, pitchJitter: number?, start: number?, length: number?, title: string? }

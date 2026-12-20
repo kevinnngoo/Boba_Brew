@@ -7,9 +7,35 @@ Simulation: `tools/economy_sim.luau` drives the **real** `ShopSession` rules wit
 **The profiles are assumptions, not measurements** (drink time, mistake rate, minigame quality).
 Replace them with analytics/playtest data once available.
 
-## Reward formula
-`coins = round(baseReward × starMult[stars] × (1.25 if large cup)) + tip + firstDrinkBonus`
-starMult = 0.7 / 1.0 / 1.3 · XP = 10 + 5×(stars−1) · rejected drinks pay 0 and cost 0.
+## Reward formula (0.5.0)
+```
+base   = baseReward × starMult[stars] × (1.25 if a large cup was ordered and used)
+coins  = round(base) + tip + firstDrinkBonus
+       + round(base × masteryBonus[tier before this serve])   -- 0 / 5 / 10 / 15 %
+       + round(base × streakBonus(streak))                    -- 0 below 3 in a row, then +10 % per perfect cup, max +50 %
+       + round(base × 0.5 if today's special)                 -- never on the very first drink
+xp     = 10 + 5×(stars−1), × 1.5 if today's special
+```
+starMult = 0.7 / 1.0 / 1.3. Rejected drinks pay 0, cost 0 and reset the streak.
+One-time coins: mastery tiers 20 / 50 / 120 (at 5 / 15 / 40 accepted serves of that recipe), and book-section
+collections 60 / 200 / 500 / 800 (serve every recipe in the section once). All of these are in `Config/Economy.luau`.
+
+**Why these bonuses are small:** they reward active, accurate play (spec §12, §16) without making
+early coins snowball. The largest stack (Gold mastery + max streak + special) is +115 % of base on one drink,
+reachable only by a skilled player many hours in.
+
+## Results — 0.5.0 (2026-12-20, 28 recipes, mastery/streak/special on)
+Daily special is simulated as in the live game. Profiles are still assumptions.
+| Milestone (spec target) | Casual 70s/drink | Average 50s | Skilled 34s |
+|---|---|---|---|
+| First drink (≤ 2 min) | 1.6 ✅ | 1.2 ✅ | 0.9 ✅ |
+| First upgrade (5–8 min) | 6.3 ✅ | 4.2 (slightly early) | 2.7 (early) |
+| First new recipe (≤ 5 min) | 7.1 (late) | 4.6 ✅ | 2.8 ✅ |
+| Shop expansion (30–60 min, "goal" policy) | 46.0 ✅ | 29.8 ✅ | 17.2 (early) |
+| First employee (20–35 min) | n/a (employees not built) | | |
+
+Change that moved first-recipe from 9.3 → 4.6 min (average): new starter **Jasmine Milk Tea** at Lv 2 for 45 coins.
+Full output: [economy_sim_output.txt](economy_sim_output.txt).
 
 ## Results — first pass (superseded, kept for the log)
 | Milestone (target) | Casual 70s/drink | Average 50s | Skilled 34s |

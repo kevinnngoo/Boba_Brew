@@ -1,4 +1,6 @@
-# Boba Brew Simulator
+# Boba Barista Simulator
+
+*(formerly Boba Brew Simulator. Repo, folders and DataStore names keep the old name so saves carry over.)*
 
 *Brew happiness, one cup at a time.*
 
@@ -6,8 +8,10 @@ A cozy social Roblox simulator about **making** bubble tea: choose a cup, steep 
 hold-and-release minigame, add milk and fruit, scoop toppings, pick ice and sweetness, shake
 to the rhythm, seal, and serve charming customers in your own pastel boba shop.
 
-**Status: Phase 1 vertical slice — code complete, NOT yet playtested in Roblox Studio.**
-See [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) and [docs/TEST_PLAN.md](docs/TEST_PLAN.md).
+**Status: 0.5.0 (dev).** The vertical slice was playtested by the owner in Studio (0.4.1), and the fixes
+shipped in 0.4.2. 0.5.0 has passed the automated suite only and has not been playtested in Studio.
+Spec coverage, section by section: [docs/SPEC_STATUS.md](docs/SPEC_STATUS.md) · Tests: [docs/TESTING.md](docs/TESTING.md) ·
+Known issues: [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) · Build manifest: [RELEASE_MANIFEST.json](RELEASE_MANIFEST.json).
 
 
 ## Preview (approximate renders, not Roblox screenshots)
@@ -27,7 +31,7 @@ Roblox lighting/materials/UI are not shown. See [tools/preview](tools/preview/RE
 2. Install the **Rojo** plugin in Roblox Studio (Plugins → Manage / Creator Store "Rojo").
 3. Either:
    - **Live sync:** `rojo serve`, open a new Baseplate in Studio, click *Connect* in the Rojo plugin; or
-   - **Build a place file:** `rojo build -o BobaBrew.rbxl`, then open `BobaBrew.rbxl` in Studio.
+   - **Build a place file:** `rojo build -o BobaBaristaSimulator.rbxlx`, then open `BobaBaristaSimulator.rbxlx` in Studio.
 4. Press **Play**. You spawn behind the counter of your shop; a customer walks up within ~10 seconds.
 
 The world (village, 6 shops, stations, lighting) is built by script at server start, so the
@@ -51,11 +55,11 @@ Needs Rust/cargo once to build the tiny Luau runner in `tools/luau-runner` (uses
 |---|---|
 | Add a recipe | Append to `src/shared/Config/Recipes.luau` (tests verify ingredients/unlocks) |
 | Add an ingredient | `src/shared/Config/Ingredients.luau` |
-| Tune the economy | `src/shared/Config/Economy.luau`, then run the sim — see [docs/ECONOMY_BALANCE.md](docs/ECONOMY_BALANCE.md) |
+| Tune the economy | `src/shared/Config/Economy.luau`, then run the sim — see [docs/ECONOMY.md](docs/ECONOMY.md) |
 | Add a customer personality | `src/shared/Config/Customers.luau` |
 | Add a shop theme | `src/shared/Config/Themes.luau` (tests check every colour) |
 | Add a shop upgrade / cosmetic | `Economy.Upgrades` + a prebuilt model in `WorldService.buildShop` cosmetics |
-| Change a sound / music track | Edit `src/shared/Config/Audio.luau` — see [docs/ASSET_REGISTRY.md](docs/ASSET_REGISTRY.md) |
+| Change a sound / music track | Edit `src/shared/Config/Audio.luau` — see [docs/AUDIO_ASSETS.md](docs/AUDIO_ASSETS.md) |
 | Monetization | Off by flag; see [docs/MONETIZATION.md](docs/MONETIZATION.md) |
 | Publish safely | [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) |
 
@@ -64,6 +68,6 @@ UI is designed in Figma first: [Boba Brew — First Minute UI](https://www.figma
 (row ① = old HUD, row ② = current first-minute flow; colours are bound to the palette in `src/shared/Config/Palette.luau`).
 
 ## Docs
-[Game design](docs/GAME_DESIGN.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/DEVELOPMENT_ROADMAP.md) ·
-[Economy](docs/ECONOMY_BALANCE.md) · [Test plan & results](docs/TEST_PLAN.md) · [Playtest guide](docs/PLAYTEST_GUIDE.md) ·
-[Known issues](docs/KNOWN_ISSUES.md) · [Assets](docs/ASSET_REGISTRY.md) · [Changelog](CHANGELOG.md)
+[Game design](docs/GAME_DESIGN.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) ·
+[Economy](docs/ECONOMY.md) · [Test plan & results](docs/TESTING.md) · [Playtest guide](docs/PLAYTEST_GUIDE.md) ·
+[Known issues](docs/KNOWN_ISSUES.md) · [Assets](docs/AUDIO_ASSETS.md) · [Changelog](CHANGELOG.md)

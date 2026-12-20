@@ -1,4 +1,7 @@
-# Game Design — Boba Brew Simulator
+# Game Design: Boba Barista Simulator
+
+> Full spec coverage and the milestone plan: [SPEC_STATUS.md](SPEC_STATUS.md). Recipes: [RECIPE_CATALOG.md](RECIPE_CATALOG.md).
+
 
 **Pillars:** Brew · Discover · Decorate · Grow · Connect. Phase 1 proves **Brew**.
 **Guiding principle:** make the first cup fun before building an empire around it.
@@ -35,6 +38,14 @@ first big savings goal, pinned at the top of Upgrades. **Decorate** offers 8 col
 (Classic free, others 250–550 coins, Lv 2–6): buy once, switch freely, cosmetic only.
 Customers form a line; only the front customer's patience counts down, and a customer who runs
 out of patience simply leaves (no penalty).
+
+## 0.5.0 additions (spec §7, §15, §16)
+- **28 recipes** in four book sections: 6 starter, 8 intermediate, 8 advanced, and 6 secret signature drinks.
+- **Recipe mastery:** Bronze / Silver / Gold at 5 / 15 / 40 serves of a drink. Each tier gives one-time coins and a small permanent bonus on that drink.
+- **Collections:** serve every recipe in a section once to earn a title and coins.
+- **Daily special:** one drink per shop per day, +50% coins and XP, ordered more often, starred on the chalkboard.
+- **Perfect streak:** 3+ perfect cups in a row add +10% per cup (up to +50%). Rewards skill and never punishes (a miss just resets it).
+- **Personal best:** fastest 2+ star serve per recipe, shown in the book. It never lowers rewards.
 
 ## Out of scope for Phase 1 (by design)
 Garden, rush hour, festivals, Tier 3+, furniture placement, gifting/trading, arcade.

@@ -22,6 +22,17 @@ export type ServeResult = {
 	leveledUp: boolean?,
 	level: number?,
 	firstServe: boolean?,
+	streak: number?, -- perfect streak after this serve
+	special: boolean?, -- this was today's daily special
+	masteryCoins: number?, -- bonus coins from the recipe's mastery tier
+	streakCoins: number?,
+	specialCoins: number?,
+	masteryUp: number?, -- new mastery tier index reached by this serve
+	masteryReward: number?,
+	collection: string?, -- recipe tier completed by this serve
+	collectionReward: number?,
+	seconds: number?, -- order start → serve
+	newBest: boolean?, -- fastest accurate serve of this recipe so far
 }
 
 function ShopSession.new(deps: DrinkLogic.Deps, data: { [string]: any })
@@ -30,7 +41,9 @@ function ShopSession.new(deps: DrinkLogic.Deps, data: { [string]: any })
 		data = data,
 		drink = DrinkLogic.newDrink(),
 		order = nil :: DrinkLogic.Order?,
+		orderStartedAt = nil :: number?,
 		nextOrderId = 1,
+		streak = 0, -- consecutive perfect serves this session
 	}, ShopSession)
 	-- Starter recipes are always known.
 	for _, id in deps.Recipes.StarterIds do
@@ -45,6 +58,7 @@ function ShopSession._recipeEntry(self: any, id: string)
 		e = { learned = false, discovered = false, made = 0, best = 0 }
 		self.data.recipes[id] = e
 	end
+	e.perfect = e.perfect or 0
 	return e
 end
 
@@ -66,16 +80,49 @@ function ShopSession.availableRecipes(self: any): { string }
 	return out
 end
 
-function ShopSession.newOrder(self: any, rand: () -> number, favorites: { string }, forcedRecipe: string?)
+-- Today's daily special for this shop. Picked once per UTC `day` from the recipes the player can
+-- make (never secret ones) and saved, so learning a new recipe mid-day doesn't change it.
+function ShopSession.dailySpecial(self: any, day: number): string?
+	local sp = self.data.special
+	if typeof(sp) ~= "table" then
+		sp = { day = -1, id = "" }
+		self.data.special = sp
+	end
+	local pool = {}
+	for _, id in self:availableRecipes() do
+		if not self.deps.Recipes.ById[id].hidden then
+			table.insert(pool, id)
+		end
+	end
+	if sp.day == day and table.find(pool, sp.id) then
+		return sp.id
+	end
+	local pick = EconomyLogic.dailySpecial(day, pool)
+	sp.day = day
+	sp.id = pick or ""
+	return pick
+end
+
+-- `special` (optional) = today's special recipe id; customers order it more often.
+function ShopSession.newOrder(self: any, rand: () -> number, favorites: { string }, forcedRecipe: string?, now: number?, special: string?)
 	local id = self.nextOrderId
 	self.nextOrderId += 1
 	local order
 	if forcedRecipe then
 		order = { id = id, recipeId = forcedRecipe, cup = "cup_regular", ice = "regular", sweet = "regular" }
 	else
-		order = DrinkLogic.makeOrder(self.deps, id, rand, self:availableRecipes(), favorites, self:level())
+		local favs = favorites
+		local ds = self.deps.Economy.DailySpecial
+		if special and ds then
+			favs = table.clone(favorites)
+			for _ = 1, ds.orderWeight do
+				table.insert(favs, special) -- each copy counts as one more "favorite"
+			end
+		end
+		order = DrinkLogic.makeOrder(self.deps, id, rand, self:availableRecipes(), favs, self:level())
 	end
 	self.order = order
+	self.orderStartedAt = now
 	return order
 end
 
@@ -106,7 +153,8 @@ end
 
 -- Serve the sealed drink to the active order. The drink is ALWAYS consumed (so it can never be
 -- served twice); the order is consumed only when accepted. Rewards are computed here, never by clients.
-function ShopSession.serve(self: any): ServeResult
+-- now (optional) = clock for service time; special (optional) = today's special recipe id.
+function ShopSession.serve(self: any, now: number?, special: string?): ServeResult
 	local order = self.order
 	if order == nil then
 		return { ok = false, err = "no_order" }
@@ -121,24 +169,77 @@ function ShopSession.serve(self: any): ServeResult
 	local ev = DrinkLogic.evaluate(deps, drink, order)
 	if not ev.accepted then
 		self.data.stats.remakes += 1
-		return { ok = true, accepted = false, evaluation = ev, recipeId = order.recipeId }
+		self.streak = 0
+		return { ok = true, accepted = false, evaluation = ev, recipeId = order.recipeId, streak = 0 }
 	end
 
 	self.order = nil
+	local Economy = deps.Economy
 	local recipe = deps.Recipes.ById[order.recipeId]
+	local entry = self:_recipeEntry(order.recipeId)
 	local firstServe = (self.data.stats.served or 0) == 0
-	local reward = EconomyLogic.drinkReward(deps.Economy, recipe, ev.stars, order.cup == "cup_large", self.data.upgrades, firstServe)
+	self.streak = if ev.perfect then self.streak + 1 else 0
+	local isSpecial = special ~= nil and special == order.recipeId and not firstServe
+	local tierBefore = EconomyLogic.masteryTier(Economy, entry.made)
+	local reward = EconomyLogic.drinkReward(Economy, recipe, ev.stars, order.cup == "cup_large", self.data.upgrades, firstServe, {
+		masteryTier = tierBefore,
+		streak = self.streak,
+		special = isSpecial,
+	})
 	local before = self:level()
 	self.data.coins += reward.coins
 	self.data.xp += reward.xp
 	self.data.stats.served += 1
 	if ev.perfect then
 		self.data.stats.perfect += 1
-		self.data.reputation += 1 + EconomyLogic.totalEffect(deps.Economy, self.data.upgrades, "reputation")
+		self.data.reputation += 1 + EconomyLogic.totalEffect(Economy, self.data.upgrades, "reputation")
+		entry.perfect += 1
 	end
-	local entry = self:_recipeEntry(order.recipeId)
 	entry.made += 1
 	entry.best = math.max(entry.best, ev.stars)
+
+	-- Mastery tier-up: one-time coins.
+	local tierAfter = EconomyLogic.masteryTier(Economy, entry.made)
+	local masteryUp, masteryReward = nil, nil
+	if tierAfter > tierBefore and Economy.Mastery then
+		masteryUp = tierAfter
+		masteryReward = Economy.Mastery[tierAfter].reward
+		self.data.coins += masteryReward
+	end
+
+	-- Personal best service time (only for 2+ star drinks so rushing a wrong drink never counts).
+	local seconds, newBest = nil, nil
+	if now and self.orderStartedAt and ev.stars >= 2 then
+		seconds = math.max(0, math.floor((now - self.orderStartedAt) * 10 + 0.5) / 10)
+		if entry.bestTime == nil or seconds < entry.bestTime then
+			newBest = entry.bestTime ~= nil -- the first time isn't a "new" best
+			entry.bestTime = seconds
+		end
+	end
+	self.orderStartedAt = nil
+
+	-- Collection: every recipe in this book section served at least once.
+	local collection, collectionReward = nil, nil
+	local col = Economy.Collections and Economy.Collections[recipe.tier]
+	self.data.collections = self.data.collections or {}
+	if col and not self.data.collections[recipe.tier] then
+		local complete = true
+		for _, r in deps.Recipes.List do
+			if r.tier == recipe.tier then
+				local e = self.data.recipes[r.id]
+				if not e or (e.made or 0) < 1 then
+					complete = false
+					break
+				end
+			end
+		end
+		if complete then
+			self.data.collections[recipe.tier] = true
+			self.data.coins += col.reward
+			collection, collectionReward = recipe.tier, col.reward
+		end
+	end
+
 	local after = self:level()
 	return {
 		ok = true,
@@ -152,6 +253,17 @@ function ShopSession.serve(self: any): ServeResult
 		leveledUp = after > before,
 		level = after,
 		firstServe = firstServe,
+		streak = self.streak,
+		special = isSpecial,
+		masteryCoins = reward.mastery,
+		streakCoins = reward.streak,
+		specialCoins = reward.special,
+		masteryUp = masteryUp,
+		masteryReward = masteryReward,
+		collection = collection,
+		collectionReward = collectionReward,
+		seconds = seconds,
+		newBest = newBest,
 	}
 end
 

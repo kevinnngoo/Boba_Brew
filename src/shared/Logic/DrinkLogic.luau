@@ -356,7 +356,13 @@ function DrinkLogic.makeOrder(deps: Deps, id: number, rand: () -> number, availa
 	assert(#available > 0, "no recipes available")
 	local pool = {}
 	for _, rid in available do
-		local w = if contains(favorites, rid) then 3 else 1
+		-- Each time a recipe appears in `favorites` it gets 2 more tickets (a favorite = 3x as likely).
+		local w = 1
+		for _, f in favorites do
+			if f == rid then
+				w += 2
+			end
+		end
 		for _ = 1, w do
 			table.insert(pool, rid)
 		end

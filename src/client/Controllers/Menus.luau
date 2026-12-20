@@ -11,6 +11,8 @@ local Store = require(script.Parent.Store)
 local AudioController = require(script.Parent.AudioController)
 local CupPreview = require(script.Parent.CupPreview)
 local DevCommands = require(Shared.Logic.DevCommands)
+local EconomyLogic = require(Shared.Logic.EconomyLogic)
+local Version = require(Shared.Config.Version)
 
 local Menus = {}
 local root: Frame
@@ -67,57 +69,102 @@ local function card(height: number, order: number): Frame
 	return f
 end
 
+local function masteryText(e: any): string?
+	local tier = EconomyLogic.masteryTier(Economy, e.made or 0)
+	local nextDef = Economy.Mastery[tier + 1]
+	local cur = Economy.Mastery[tier]
+	if nextDef then
+		return (if cur then cur.icon .. " " else "") .. (e.made or 0) .. "/" .. nextDef.made .. " to " .. nextDef.name
+	end
+	return cur and (cur.icon .. " " .. cur.name .. " master")
+end
+
 local function renderRecipes(state: any)
 	local known, total = 0, 0
-	for i, r in Recipes.List do
-		local e = state.recipes[r.id] or {}
-		local isKnown = e.learned or e.discovered
-		total += 1
-		if isKnown then
-			known += 1
+	local order = 0
+	for _, tier in Recipes.Tiers do
+		-- Section header: name, progress toward the collection, and its reward/title.
+		local served, count = 0, 0
+		for _, r in Recipes.List do
+			if r.tier == tier.id then
+				count += 1
+				local e = state.recipes[r.id]
+				if e and (e.made or 0) > 0 then
+					served += 1
+				end
+			end
 		end
-		local secretHidden = r.hidden and not e.discovered
-		local c = card(124, i)
-		CupPreview.thumbnail(c, r, UDim2.fromOffset(100, 108), secretHidden or not isKnown).Position = UDim2.fromOffset(8, 8)
-		local info = Instance.new("Frame")
-		info.BackgroundTransparency = 1
-		info.Position = UDim2.fromOffset(120, 8)
-		info.Size = UDim2.new(1, -300, 1, -16)
-		Theme.list(info, false, 2).VerticalAlignment = Enum.VerticalAlignment.Top
-		info.Parent = c
-		Theme.label(if secretHidden then "??? Secret Recipe" else r.name, 22, Theme.Heading, Theme.C("Ink")).Parent = info
-		if secretHidden then
-			Theme.label("Hint: " .. r.hint, 15, Theme.Body, Theme.C("BrownSugar"), { Size = UDim2.new(1, 0, 0, 40) }).Parent = info
-			Theme.label("Experiment at your stations" .. (if r.unlockLevel > state.level then " (from Lv " .. r.unlockLevel .. ")" else "") .. ". Seal the right combo to discover it!", 13, Theme.Body, Theme.C("InkSoft"), { Size = UDim2.new(1, 0, 0, 34) }).Parent = info
-		else
-			Theme.label(ingredientLine(r), 15, Theme.Bold, Theme.C("BrownSugar")).Parent = info
-			Theme.label(r.description, 14, Theme.Body, Theme.C("InkSoft"), { Size = UDim2.new(1, 0, 0, 36) }).Parent = info
-		end
-		local side = Instance.new("Frame")
-		side.BackgroundTransparency = 1
-		side.AnchorPoint = Vector2.new(1, 0.5)
-		side.Position = UDim2.new(1, -10, 0.5, 0)
-		side.Size = UDim2.fromOffset(170, 100)
-		Theme.list(side, false, 4, Enum.HorizontalAlignment.Center)
-		side.Parent = c
-		if isKnown then
-			local stars = string.rep("★", e.best or 0) .. string.rep("☆", 3 - (e.best or 0))
-			Theme.label(stars, 24, Theme.Heading, Theme.C("Gold"), { TextXAlignment = Enum.TextXAlignment.Center }).Parent = side
-			Theme.label("Made " .. (e.made or 0) .. "×", 15, Theme.Bold, Theme.C("InkSoft"), { TextXAlignment = Enum.TextXAlignment.Center }).Parent = side
-		elseif r.hidden then
-			Theme.label("🔍 Secret", 18, Theme.Heading, Theme.C("Taro"), { TextXAlignment = Enum.TextXAlignment.Center }).Parent = side
-		elseif r.unlockLevel > state.level then
-			Theme.label("🔒 Reach Lv " .. r.unlockLevel, 17, Theme.Heading, Theme.C("InkSoft"), { TextXAlignment = Enum.TextXAlignment.Center }).Parent = side
-			Theme.label("then " .. r.unlockCost .. " 🪙", 15, Theme.Bold, Theme.C("InkSoft"), { TextXAlignment = Enum.TextXAlignment.Center }).Parent = side
-		else
-			local can = state.coins >= r.unlockCost
-			local b = Theme.button("Learn · " .. r.unlockCost .. " 🪙", if can then "Matcha" else "Stone", function()
-				buy("recipe", r.id)
-			end, { Size = UDim2.fromOffset(160, 50) })
-			b.TextSize = 17
-			b.Parent = side
-			if not can then
-				Theme.label("Need " .. (r.unlockCost - state.coins) .. " more", 13, Theme.Body, Theme.C("InkSoft"), { TextXAlignment = Enum.TextXAlignment.Center }).Parent = side
+		local col = Economy.Collections[tier.id]
+		local done = state.collections and state.collections[tier.id]
+		order += 1
+		local header = Theme.label(string.format("%s %s  ·  %d/%d served", tier.icon, tier.name, served, count)
+			.. (if col then (if done then "  ·  ✓ " .. col.title else "  ·  serve all: " .. col.title .. " +" .. col.reward .. " 🪙") else ""),
+			18, Theme.Heading, Theme.C(if done then "Good" else "BrownSugar"), { Name = "Section_" .. tier.id, LayoutOrder = order, Size = UDim2.new(1, -16, 0, 30), TextTruncate = Enum.TextTruncate.AtEnd })
+		header.Parent = body
+		for _, r in Recipes.List do
+			if r.tier ~= tier.id then
+				continue
+			end
+			order += 1
+			local e = state.recipes[r.id] or {}
+			local isKnown = e.learned or e.discovered
+			total += 1
+			if isKnown then
+				known += 1
+			end
+			local secretHidden = r.hidden and not e.discovered
+			local c = card(124, order)
+			c.Name = "Recipe_" .. r.id
+			CupPreview.thumbnail(c, r, UDim2.fromOffset(100, 108), secretHidden or not isKnown).Position = UDim2.fromOffset(8, 8)
+			local info = Instance.new("Frame")
+			info.BackgroundTransparency = 1
+			info.Position = UDim2.fromOffset(120, 8)
+			info.Size = UDim2.new(1, -300, 1, -16)
+			Theme.list(info, false, 2).VerticalAlignment = Enum.VerticalAlignment.Top
+			info.Parent = c
+			local special = state.special == r.id and isKnown
+			Theme.label((if special then "⭐ " else "") .. (if secretHidden then "??? Secret Recipe" else r.name), 22, Theme.Heading, Theme.C("Ink"), { TextTruncate = Enum.TextTruncate.AtEnd }).Parent = info
+			if secretHidden then
+				Theme.label("Hint: " .. r.hint, 15, Theme.Body, Theme.C("BrownSugar"), { Size = UDim2.new(1, 0, 0, 40) }).Parent = info
+				Theme.label("Experiment at your stations" .. (if r.unlockLevel > state.level then " (from Lv " .. r.unlockLevel .. ")" else "") .. ". Seal the right combo to discover it!", 13, Theme.Body, Theme.C("InkSoft"), { Size = UDim2.new(1, 0, 0, 34) }).Parent = info
+			else
+				Theme.label(ingredientLine(r), 15, Theme.Bold, Theme.C("BrownSugar")).Parent = info
+				Theme.label(if special then "Today's special: +" .. math.floor(Economy.DailySpecial.coinBonus * 100 + 0.5) .. "% coins and XP!" else r.description, 14, Theme.Body,
+					Theme.C(if special then "BrownSugar" else "InkSoft"), { Size = UDim2.new(1, 0, 0, 36) }).Parent = info
+			end
+			local side = Instance.new("Frame")
+			side.BackgroundTransparency = 1
+			side.AnchorPoint = Vector2.new(1, 0.5)
+			side.Position = UDim2.new(1, -10, 0.5, 0)
+			side.Size = UDim2.fromOffset(170, 108)
+			Theme.list(side, false, 2, Enum.HorizontalAlignment.Center)
+			side.Parent = c
+			local function sideLabel(text: string, size: number, font: Enum.Font, color: string, name: string?)
+				Theme.label(text, size, font, Theme.C(color), { Name = name or "Line", TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd }).Parent = side
+			end
+			if isKnown then
+				local stars = string.rep("★", e.best or 0) .. string.rep("☆", 3 - (e.best or 0))
+				sideLabel(stars, 22, Theme.Heading, "Gold")
+				sideLabel("Made " .. (e.made or 0) .. "×  ·  Perfect " .. (e.perfect or 0), 13, Theme.Bold, "InkSoft", "Counts")
+				sideLabel(masteryText(e) or "", 13, Theme.Bold, "BrownSugar", "Mastery")
+				if e.bestTime then
+					sideLabel("⏱ Best " .. e.bestTime .. "s", 13, Theme.Bold, "InkSoft", "BestTime")
+				end
+			elseif r.hidden then
+				sideLabel("🔍 Secret", 18, Theme.Heading, "Taro")
+			elseif r.unlockLevel > state.level then
+				sideLabel("🔒 Reach Lv " .. r.unlockLevel, 17, Theme.Heading, "InkSoft")
+				sideLabel("then " .. r.unlockCost .. " 🪙", 15, Theme.Bold, "InkSoft")
+			else
+				local can = state.coins >= r.unlockCost
+				local b = Theme.button("Learn · " .. r.unlockCost .. " 🪙", if can then "Matcha" else "Stone", function()
+					buy("recipe", r.id)
+				end, { Size = UDim2.fromOffset(160, 50) })
+				b.TextSize = 17
+				b.Parent = side
+				if not can then
+					sideLabel("Need " .. (r.unlockCost - state.coins) .. " more", 13, Theme.Body, "InkSoft")
+				end
 			end
 		end
 	end
@@ -316,7 +363,8 @@ local function renderSettings(state: any)
 		local warn = Theme.label("⚠ Test mode: saving is off on this server (Studio API access disabled).", 15, Theme.Bold, Theme.C("Warn"), { LayoutOrder = 9 })
 		warn.Parent = body
 	end
-	Theme.label("Boba Brew · Brew happiness, one cup at a time.", 14, Theme.Body, Theme.C("InkSoft"), { LayoutOrder = 10, TextXAlignment = Enum.TextXAlignment.Center }).Parent = body
+	Theme.label(Version.GameName .. " · Brew happiness, one cup at a time.", 14, Theme.Body, Theme.C("InkSoft"), { LayoutOrder = 10, TextXAlignment = Enum.TextXAlignment.Center }).Parent = body
+	Theme.label("Version " .. Version.Version .. " (" .. Version.Channel .. ")", 13, Theme.Bold, Theme.C("InkSoft"), { Name = "VersionLabel", LayoutOrder = 11, TextXAlignment = Enum.TextXAlignment.Center }).Parent = body
 
 	-- Studio test tools: the server only creates this remote inside Roblox Studio.
 	local remotes = game:GetService("ReplicatedStorage"):FindFirstChild("BobaRemotes")

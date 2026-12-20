@@ -1,6 +1,6 @@
 --!strict
 -- Plays sounds from Config/Audio. Entries with an empty id are skipped silently, so the game
--- still runs if an ID is removed (see docs/ASSET_REGISTRY.md).
+-- still runs if an ID is removed (see docs/AUDIO_ASSETS.md).
 local SoundService = game:GetService("SoundService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Audio = require(Shared.Config.Audio)

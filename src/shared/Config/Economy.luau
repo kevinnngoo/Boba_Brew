@@ -1,5 +1,5 @@
 --!strict
--- All tunable economy numbers live here. See ECONOMY_BALANCE.md and tools/economy_sim.luau.
+-- All tunable economy numbers live here. See ECONOMY.md and tools/economy_sim.luau.
 
 return {
 	StartingCoins = 0,
@@ -25,6 +25,30 @@ return {
 	-- Anti-exploit minimum durations (server-enforced) for minigames, in seconds.
 	MinBrewSeconds = 1.0,
 	MinShakeSeconds = 1.2,
+
+	-- Recipe mastery: serving the same drink well. `made` = accepted serves of that recipe.
+	-- bonus = extra share of that recipe's base coins; reward = one-time coins on reaching the tier.
+	Mastery = {
+		{ name = "Bronze", icon = "🥉", made = 5, bonus = 0.05, reward = 20 },
+		{ name = "Silver", icon = "🥈", made = 15, bonus = 0.10, reward = 50 },
+		{ name = "Gold", icon = "🥇", made = 40, bonus = 0.15, reward = 120 },
+	},
+
+	-- Perfect streak: consecutive 3-star serves. From `from` onward, each step adds `perStep` of base
+	-- coins, capped at `max`. Any non-perfect serve or remake resets it. Session-only (not saved).
+	Streak = { from = 3, perStep = 0.1, max = 0.5 },
+
+	-- Daily special: one recipe per shop per UTC day, picked deterministically from what the player can
+	-- make. orderWeight = how many "favorites" it counts as when customers pick an order.
+	DailySpecial = { coinBonus = 0.5, xpBonus = 0.5, orderWeight = 1 },
+
+	-- Recipe collections: serve every recipe in a book section once for a one-time reward + title.
+	Collections = {
+		starter = { reward = 60, title = "Starter Sipper" },
+		intermediate = { reward = 200, title = "Tea Explorer" },
+		advanced = { reward = 500, title = "Boba Artisan" },
+		signature = { reward = 800, title = "Secret Keeper" },
+	},
 
 	-- Shop upgrades. effect fields are read by services; costs are deliberately "sinks" for coins.
 	Upgrades = {

@@ -3,68 +3,68 @@ Boba Brew economy simulation: 200 runs x 120 min per profile x 2 shopping polici
 ######## policy: cheapest (buys the cheapest thing it can)
 == Casual (age ~9, first session) (70s/drink, quality 0.55)
   firstDrink       1.6 min  (200/200 runs)
-  firstPurchase    7.2 min  (200/200 runs)
-  firstRecipe     16.7 min  (200/200 runs)
+  firstPurchase    6.3 min  (200/200 runs)
+  firstRecipe      7.1 min  (200/200 runs)
   350+ purchase     never   (0/200 runs)
   tier 2 shop       never   (0/200 runs)
-  levels: L2@7m L3@21m L4@41m L5@67m L6@100m
-  @ 30 min: unspent   50 coins, earned   350, level 3.0, drinks 21
-  @ 60 min: unspent   78 coins, earned   708, level 4.0, drinks 41
-  @120 min: unspent  133 coins, earned  1464, level 6.0, drinks 82
+  levels: L2@6m L3@17m L4@34m L5@57m L6@86m L7@118m
+  @ 30 min: unspent   68 coins, earned   455, level 3.1, drinks 21
+  @ 60 min: unspent  121 coins, earned   980, level 4.9, drinks 42
+  @120 min: unspent  130 coins, earned  1973, level 6.2, drinks 83
 
 == Average (50s/drink, quality 0.72)
   firstDrink       1.2 min  (200/200 runs)
-  firstPurchase    4.8 min  (200/200 runs)
-  firstRecipe     10.8 min  (200/200 runs)
+  firstPurchase    4.2 min  (200/200 runs)
+  firstRecipe      4.6 min  (200/200 runs)
   350+ purchase     never   (0/200 runs)
   tier 2 shop       never   (0/200 runs)
-  levels: L2@5m L3@13m L4@26m L5@43m L6@63m L7@92m L8@120m
-  @ 30 min: unspent   93 coins, earned   553, level 4.0, drinks 29
-  @ 60 min: unspent   92 coins, earned  1150, level 5.1, drinks 57
-  @120 min: unspent  170 coins, earned  2396, level 7.0, drinks 114
+  levels: L2@4m L3@11m L4@22m L5@36m L6@54m L7@79m L8@111m
+  @ 30 min: unspent  104 coins, earned   721, level 4.0, drinks 29
+  @ 60 min: unspent  115 coins, earned  1551, level 6.0, drinks 57
+  @120 min: unspent  150 coins, earned  3049, level 8.0, drinks 114
 
 == Skilled (34s/drink, quality 0.90)
   firstDrink       0.9 min  (200/200 runs)
-  firstPurchase    3.1 min  (200/200 runs)
-  firstRecipe      6.5 min  (200/200 runs)
-  350+ purchase   85.4 min  (200/200 runs)
-  tier 2 shop       never   (0/200 runs)
-  levels: L2@3m L3@8m L4@15m L5@25m L6@37m L7@53m L8@74m L9@98m
-  @ 30 min: unspent   86 coins, earned   942, level 5.0, drinks 39
-  @ 60 min: unspent  110 coins, earned  1958, level 7.0, drinks 79
-  @120 min: unspent  178 coins, earned  4120, level 9.0, drinks 157
+  firstPurchase    2.7 min  (200/200 runs)
+  firstRecipe      2.8 min  (200/200 runs)
+  350+ purchase   85.0 min  (200/200 runs)
+  tier 2 shop    111.0 min  (40/200 runs)
+  levels: L2@3m L3@7m L4@13m L5@22m L6@32m L7@47m L8@65m L9@88m L10@114m
+  @ 30 min: unspent  110 coins, earned  1332, level 5.1, drinks 39
+  @ 60 min: unspent  152 coins, earned  2778, level 7.0, drinks 79
+  @120 min: unspent  219 coins, earned  5922, level 10.0, drinks 158
 
 ######## policy: goal (saves for the shop expansion once unlocked)
 == Casual (age ~9, first session) (70s/drink, quality 0.55)
   firstDrink       1.6 min  (200/200 runs)
-  firstPurchase    7.2 min  (200/200 runs)
-  firstRecipe     16.7 min  (200/200 runs)
-  350+ purchase   65.5 min  (200/200 runs)
-  tier 2 shop     65.5 min  (200/200 runs)
-  levels: L2@7m L3@21m L4@41m L5@67m L6@97m
-  @ 30 min: unspent  168 coins, earned   348, level 3.0, drinks 21
-  @ 60 min: unspent  437 coins, earned   686, level 4.0, drinks 41
-  @120 min: unspent  102 coins, earned  1484, level 6.0, drinks 87
+  firstPurchase    6.3 min  (200/200 runs)
+  firstRecipe      7.1 min  (200/200 runs)
+  350+ purchase   46.0 min  (200/200 runs)
+  tier 2 shop     46.0 min  (200/200 runs)
+  levels: L2@6m L3@17m L4@34m L5@55m L6@80m L7@113m
+  @ 30 min: unspent  325 coins, earned   460, level 3.2, drinks 21
+  @ 60 min: unspent   80 coins, earned   998, level 5.0, drinks 43
+  @120 min: unspent  121 coins, earned  2100, level 6.9, drinks 90
 
 == Average (50s/drink, quality 0.72)
   firstDrink       1.2 min  (200/200 runs)
-  firstPurchase    4.8 min  (200/200 runs)
-  firstRecipe     10.8 min  (200/200 runs)
-  350+ purchase   41.5 min  (200/200 runs)
-  tier 2 shop     41.5 min  (200/200 runs)
-  levels: L2@5m L3@13m L4@26m L5@43m L6@60m L7@84m L8@113m
-  @ 30 min: unspent  363 coins, earned   543, level 4.0, drinks 29
-  @ 60 min: unspent  114 coins, earned  1157, level 5.6, drinks 61
-  @120 min: unspent  153 coins, earned  2604, level 8.0, drinks 128
+  firstPurchase    4.2 min  (200/200 runs)
+  firstRecipe      4.6 min  (200/200 runs)
+  350+ purchase   29.8 min  (200/200 runs)
+  tier 2 shop     29.8 min  (200/200 runs)
+  levels: L2@4m L3@11m L4@22m L5@35m L6@49m L7@70m L8@96m L9@120m
+  @ 30 min: unspent  150 coins, earned   717, level 4.0, drinks 29
+  @ 60 min: unspent  119 coins, earned  1686, level 6.0, drinks 63
+  @120 min: unspent  162 coins, earned  3544, level 8.0, drinks 131
 
 == Skilled (34s/drink, quality 0.90)
   firstDrink       0.9 min  (200/200 runs)
-  firstPurchase    3.1 min  (200/200 runs)
-  firstRecipe      6.5 min  (200/200 runs)
-  350+ purchase   24.9 min  (200/200 runs)
-  tier 2 shop     24.9 min  (200/200 runs)
-  levels: L2@3m L3@8m L4@15m L5@25m L6@34m L7@47m L8@63m L9@82m L10@104m
-  @ 30 min: unspent   79 coins, earned   957, level 5.0, drinks 41
-  @ 60 min: unspent  114 coins, earned  2240, level 7.0, drinks 92
-  @120 min: unspent  207 coins, earned  5028, level 10.0, drinks 194
+  firstPurchase    2.7 min  (200/200 runs)
+  firstRecipe      2.8 min  (200/200 runs)
+  350+ purchase   17.2 min  (200/200 runs)
+  tier 2 shop     17.2 min  (200/200 runs)
+  levels: L2@3m L3@7m L4@13m L5@20m L6@29m L7@40m L8@54m L9@71m L10@91m L11@115m
+  @ 30 min: unspent  104 coins, earned  1498, level 6.0, drinks 44
+  @ 60 min: unspent  146 coins, earned  3285, level 8.0, drinks 95
+  @120 min: unspent  254 coins, earned  7503, level 11.0, drinks 197
 

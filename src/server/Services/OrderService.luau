@@ -52,6 +52,15 @@ local StateEvent: RemoteEvent
 local FxEvent: RemoteEvent
 
 -- ------------------------------------------------------------------ helpers
+local function today(): number
+	return os.time() // 86400 -- UTC day number
+end
+
+local function specialFor(player: Player): string?
+	local s = sessions[player]
+	return s and s:dailySpecial(today())
+end
+
 local function pushState(player: Player)
 	local s = sessions[player]
 	local data = PlayerDataService.get(player)
@@ -84,6 +93,9 @@ local function pushState(player: Player)
 		tutorial = data.tutorial,
 		settings = data.settings,
 		stats = data.stats,
+		special = s:dailySpecial(today()),
+		streak = s.streak,
+		collections = data.collections,
 		plotId = (WorldService.get(player) or {} :: any).id,
 		memoryOnly = PlayerDataService.isMemoryOnly(),
 	})
@@ -126,7 +138,8 @@ local function refreshMenu(player: Player)
 	if not plot or not s then
 		return
 	end
-	WorldService.setMenu(plot, s:availableRecipes())
+	s.boardSpecial = s:dailySpecial(today())
+	WorldService.setMenu(plot, s:availableRecipes(), s.boardSpecial)
 	WorldService.applyCosmetics(plot, s.data.upgrades, s.data.shopTier, s.data.cosmetics.equipped.theme)
 	CustomerService.configure(player, EconomyLogic.totalEffect(Economy, s.data.upgrades, "patience"), s:queueSize())
 end
@@ -155,9 +168,15 @@ local function onCustomerArrive(player: Player, def: any)
 	-- Only the very first order is the scripted tutorial order (Classic, infinite patience).
 	-- After that, orders are normal even if the player never taps the coach's "Got it".
 	local tutorial = not data.tutorial.done and (data.stats.served or 0) == 0
+	-- A new UTC day may have started since the chalkboard was drawn.
+	local plot = WorldService.get(player)
+	if plot and s.boardSpecial ~= specialFor(player) then
+		s.boardSpecial = specialFor(player)
+		WorldService.setMenu(plot, s:availableRecipes(), s.boardSpecial)
+	end
 	local order = s:newOrder(function()
 		return rng:NextNumber()
-	end, def.favorites, if tutorial then Recipes.TutorialRecipeId else nil)
+	end, def.favorites, if tutorial then Recipes.TutorialRecipeId else nil, os.clock(), specialFor(player))
 	if tutorial and data.tutorial.step < 1 then
 		data.tutorial.step = 1
 		BobaAnalytics.funnel(player, 2, "FirstOrder")
@@ -182,7 +201,7 @@ local function handleServe(player: Player): (boolean, string?)
 		return false, "no_customer"
 	end
 	local snapshot = DrinkLogic.snapshot(s.drink)
-	local result = s:serve()
+	local result = s:serve(os.clock(), specialFor(player))
 	if not result.ok then
 		return false, result.err
 	end
@@ -200,6 +219,12 @@ local function handleServe(player: Player): (boolean, string?)
 		if result.leveledUp then
 			BobaAnalytics.event(player, "LevelReached", result.level)
 			refreshMenu(player)
+		end
+		if result.masteryUp then
+			BobaAnalytics.event(player, "RecipeMastery", result.masteryUp, { recipe = result.recipeId })
+		end
+		if result.collection then
+			BobaAnalytics.event(player, "CollectionComplete", 1, { tier = result.collection })
 		end
 	else
 		BobaAnalytics.event(player, "DrinkRemake", 1, { recipe = result.recipeId })
@@ -219,6 +244,17 @@ local function handleServe(player: Player): (boolean, string?)
 		recipeId = result.recipeId,
 		leveledUp = result.leveledUp,
 		level = result.level,
+		streak = result.streak,
+		special = result.special,
+		masteryCoins = result.masteryCoins,
+		streakCoins = result.streakCoins,
+		specialCoins = result.specialCoins,
+		masteryUp = result.masteryUp,
+		masteryReward = result.masteryReward,
+		collection = result.collection,
+		collectionReward = result.collectionReward,
+		seconds = result.seconds,
+		newBest = result.newBest,
 		customer = CustomerService.customerName(player),
 	})
 	pushState(player)

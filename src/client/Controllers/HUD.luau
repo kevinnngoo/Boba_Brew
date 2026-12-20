@@ -130,10 +130,12 @@ local function renderOrder(state: any)
 		return
 	end
 	local recipe = Recipes.ById[order.recipeId]
+	local isSpecial = state.special ~= nil and state.special == order.recipeId and (state.stats and (state.stats.served or 0) > 0)
 	if not compactOrder then
-		Theme.label((order.customer or "Your customer") .. " wants", 14, Theme.Bold, Theme.C("InkSoft")).Parent = orderBody
+		Theme.label((order.customer or "Your customer") .. " wants" .. (if isSpecial then "  ·  ⭐ today's special" else ""), 14, Theme.Bold,
+			Theme.C(if isSpecial then "BrownSugar" else "InkSoft"), { Name = "Wants", TextTruncate = Enum.TextTruncate.AtEnd }).Parent = orderBody
 	end
-	Theme.label(recipe.name, 24, Theme.Heading, Theme.C("Ink"), { TextTruncate = Enum.TextTruncate.AtEnd }).Parent = orderBody
+	Theme.label((if isSpecial then "⭐ " else "") .. recipe.name, 24, Theme.Heading, Theme.C("Ink"), { Name = "RecipeName", TextTruncate = Enum.TextTruncate.AtEnd }).Parent = orderBody
 	local checks = Guide.checklist(recipe, order, state.drink)
 	local extras = Guide.extras(recipe, state.drink)
 	-- Icon strip: one bubble per step (green ✓ done, gold = now, cream = later). Wraps into
@@ -402,6 +404,20 @@ local function showResult(r: any)
 			coins ..= "\nFirst drink bonus +" .. r.bonus .. "!"
 		end
 		line(coins, 20, Theme.Bold, "BrownSugar", 3)
+		-- Bonuses earned on top of the base price, one compact line.
+		local extras = {}
+		if (r.streakCoins or 0) > 0 then
+			table.insert(extras, "🔥 Streak x" .. r.streak .. " +" .. r.streakCoins)
+		end
+		if (r.specialCoins or 0) > 0 then
+			table.insert(extras, "⭐ Special +" .. r.specialCoins)
+		end
+		if (r.masteryCoins or 0) > 0 then
+			table.insert(extras, "🏅 Mastery +" .. r.masteryCoins)
+		end
+		if #extras > 0 then
+			line(table.concat(extras, "   "), 16, Theme.Bold, "Matcha", 4).Name = "Bonuses"
+		end
 		local tips = {}
 		for _, n in r.notes do
 			if n == "ice" then
@@ -418,7 +434,7 @@ local function showResult(r: any)
 			table.insert(tips, "Steep and shake in the zones for 3 stars!")
 		end
 		if #tips > 0 then
-			line(table.concat(tips, "\n"), 15, Theme.Body, "InkSoft", 4)
+			line(table.concat(tips, "\n"), 15, Theme.Body, "InkSoft", 5)
 		end
 		AudioController.play(if r.stars == 3 then "perfect" else "happy_customer")
 		HUD.flyCoins((r.coins or 0) + (r.bonus or 0))
@@ -508,6 +524,27 @@ end
 local function onFx(kind: string, p: any)
 	if kind == "served" then
 		showResult(p)
+		-- Milestones queue up as toasts after the result card so they never stack on top of it.
+		local later = {}
+		if p.accepted and p.streak == Economy.Streak.from then
+			table.insert(later, { "🔥 Perfect streak! Bonus coins on every perfect cup until you miss one.", "Strawberry" })
+		end
+		if p.masteryUp then
+			local m = Economy.Mastery[p.masteryUp]
+			table.insert(later, { m.icon .. " " .. m.name .. " mastery: " .. Recipes.ById[p.recipeId].name .. "! +" .. (p.masteryReward or 0) .. " 🪙\nThis drink now pays +" .. math.floor(m.bonus * 100 + 0.5) .. "%.", "Gold" })
+		end
+		if p.collection then
+			local col = Economy.Collections[p.collection]
+			table.insert(later, { "📖 Collection complete! New title: " .. col.title .. "  +" .. (p.collectionReward or 0) .. " 🪙", "Taro" })
+		end
+		if p.newBest and p.seconds then
+			table.insert(later, { "⏱ New personal best: " .. Recipes.ById[p.recipeId].name .. " in " .. p.seconds .. "s", "Matcha" })
+		end
+		for i, t in later do
+			task.delay(2 + (i - 1) * 2.6 + (if p.leveledUp then 2.6 else 0), function()
+				HUD.toast(t[1], t[2])
+			end)
+		end
 		if p.leveledUp then
 			task.delay(1.2, function()
 				local unlocked = {}

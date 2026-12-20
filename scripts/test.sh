@@ -20,3 +20,6 @@ echo "== HUD layout across device sizes"
 echo "== Economy simulation"
 "$RUNNER" tools/economy_sim.luau > docs/economy_sim_output.txt
 tail -n 30 docs/economy_sim_output.txt
+echo "== Recipe catalog doc (regenerated from config)"
+"$RUNNER" tools/gen_recipe_catalog.luau > docs/RECIPE_CATALOG.md
+echo "docs/RECIPE_CATALOG.md: $(grep -c '^| \*\*' docs/RECIPE_CATALOG.md) recipes"

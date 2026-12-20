@@ -16,4 +16,4 @@ end
 for _, name in order do
 	loaded[name].Start()
 end
-print("[Boba Brew] server ready")
+print("[Boba Barista] server ready")

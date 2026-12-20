@@ -2,11 +2,11 @@
 
 ```
 src/shared/            (ReplicatedStorage.Shared)
-  Config/              data: Ingredients, Recipes, Economy, Customers, Audio, Palette, FeatureFlags, Themes
+  Config/              data: Ingredients, Recipes (tiers), Economy (mastery, streak, daily special, collections), Customers, Audio, Palette, FeatureFlags, Themes, Version
   Logic/               PURE rules, no Roblox APIs (unit-tested):
     DrinkLogic         drink state machine, scoring, recipe matching, order generation
-    ShopSession        per-player authoritative state: order, drink, serve, rewards, discovery, purchases
-    EconomyLogic       levels, rewards, purchase checks
+    ShopSession        per-player authoritative state: order, drink, serve, rewards, streak, mastery, collections, best times, discovery, purchases
+    EconomyLogic       levels, rewards (+ mastery/streak/special bonuses), daily-special pick, purchase checks
     DataSchema         save defaults, migrations, sanitizing, session-lock decision
     Guide              next station + order checklist (drives marker, checklist, tutorial)
     RateLimiter        token bucket
@@ -29,6 +29,12 @@ src/client/            (StarterPlayerScripts.BobaClient)
   Controllers/WorldInteraction prompts (owner-only), serve, ▼ Next marker
   Controllers/AudioController  sound registry playback, volume groups
 ```
+
+The spec's suggested tree maps onto these modules: RecipeCatalog → Config/Recipes, IngredientCatalog → Config/Ingredients,
+Economy → Config/Economy + Logic/EconomyLogic, DrinkService/OrderService → OrderService + Logic/ShopSession,
+UIController → HUD/Menus/StationPanel, DrinkController → StationPanel + CupPreview, TutorialController → Logic/Guide + HUD coach,
+EffectsController → HUD (flyCoins/confetti) + CustomerService (hearts). Services not built yet (EmployeeService, FurnitureService, QuestService)
+are listed in [SPEC_STATUS.md](SPEC_STATUS.md).
 
 ## Key decisions
 - **Server-authoritative pure core.** The client sends intents (`Act(action, arg)`), the server applies

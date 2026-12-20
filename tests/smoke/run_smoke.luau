@@ -143,7 +143,7 @@ check("Customer NPCs build for every personality with order bubbles", function()
 			Mock.runFor(2)
 			for _, c in npc.model:GetChildren() do assert(c.Name ~= "Heart", "hearts clean up") end
 		end
-		assert(npc.bubble.Card.DrinkName.Text == "Rainbow Pearl Tea (L)", "card names the drink: " .. npc.bubble.Card.DrinkName.Text)
+		assert(npc.bubble.Card.DrinkName.Text == "Galaxy Fruit Tea (L)", "card names the drink: " .. npc.bubble.Card.DrinkName.Text)
 	end
 end)
 
@@ -156,10 +156,19 @@ check("Menu board: one chalkboard row per recipe with its lid colour and ingredi
 	assert(p.menu.Text == "☕ Menu ☕", "title")
 	local all = {}
 	for _, r in require("src/shared/Config/Recipes").List do table.insert(all, r.id) end
-	WorldService.setMenu(p, all)
+	WorldService.setMenu(p, all, "thai_milk_tea")
 	local g = p.menuList:FindFirstChildOfClass("UIGridLayout")
 	local cols = math.floor(1 / g.CellSize.X.Scale + 0.5)
-	local h = math.ceil(#all / cols) * (g.CellSize.Y.Offset + g.CellPadding.Y.Offset)
+	local cells = 0
+	for _, c in p.menuList:GetChildren() do if c.ClassName ~= "UIGridLayout" then cells += 1 end end
+	assert(cells == WorldService.MenuMaxCells, "board caps at " .. WorldService.MenuMaxCells .. " cells, got " .. cells)
+	assert(p.menuList:FindFirstChild("More") and p.menuList.More.Text:find("more"), "overflow note points at the Recipe Book")
+	local sp = p.menuList:FindFirstChild("thai_milk_tea")
+	assert(sp and sp.LayoutOrder == 1, "daily special is listed first")
+	local starred = false
+	for _, c in sp:GetChildren() do if c.ClassName == "TextLabel" and c.Text:sub(1, #"⭐") == "⭐" then starred = true end end
+	assert(starred, "daily special is starred")
+	local h = math.ceil(cells / cols) * (g.CellSize.Y.Offset + g.CellPadding.Y.Offset)
 	assert(h <= 240 - 60 - 24 + 4, "every recipe fits on the board (" .. h .. "px, " .. cols .. " columns)")
 	assert(g.CellSize.Y.Offset >= 16, "rows stay readable")
 	WorldService.setMenu(p, {})
@@ -229,6 +238,42 @@ check("Menus render: recipe book, upgrades, settings", function()
 		Menus.open(m)
 		Menus.close()
 	end
+end)
+
+check("Recipe book: tier sections, mastery/best time on known cards, special starred; version in Settings", function()
+	local gui = Mock.localPlayer.PlayerGui
+	local function find(name)
+		for _, d in gui:GetDescendants() do
+			if d.Name == name then return d end
+		end
+		return nil
+	end
+	local st = Store.state
+	st.recipes.classic_milk_tea = { learned = true, made = 7, best = 3, perfect = 5, bestTime = 14.2 }
+	st.special = "classic_milk_tea"
+	st.collections = { starter = true }
+	Menus.open("recipes")
+	for _, t in require("src/shared/Config/Recipes").Tiers do
+		assert(find("Section_" .. t.id), "section header for " .. t.id)
+	end
+	assert(find("Section_starter").Text:find("Starter Sipper"), "finished collection shows its title")
+	local cardC = find("Recipe_classic_milk_tea")
+	assert(cardC, "classic card")
+	local texts = {}
+	for _, d in cardC:GetDescendants() do if d.ClassName == "TextLabel" then texts[d.Name] = d.Text; texts[d.Text] = true end end
+	assert(texts.Mastery == "🥉 7/15 to Silver", "mastery progress: " .. tostring(texts.Mastery))
+	assert(texts.BestTime == "⏱ Best 14.2s", "best time: " .. tostring(texts.BestTime))
+	assert(texts["⭐ Classic Milk Tea"], "special starred in the book")
+	local n = 0
+	for _, d in gui:GetDescendants() do if d.Name:sub(1, 7) == "Recipe_" then n += 1 end end
+	assert(n == #require("src/shared/Config/Recipes").List, "one card per recipe, got " .. n)
+	Menus.close()
+	Menus.open("settings")
+	local v = find("VersionLabel")
+	assert(v and v.Text:find(require("src/shared/Config/Version").Version, 1, true), "version label in Settings")
+	Menus.close()
+	st.special = nil
+	st.collections = nil
 end)
 
 check("Settings shows Studio test tools only when the Dev remote exists; wipe needs two taps", function()
@@ -359,6 +404,44 @@ check("First minute: welcome banner, progressive reveal, coach chip, step strip,
 	Store._apply(fresh)
 	Mock.runFor(0.2)
 	assert(menu.Upgrades.Badge.Visible, "NEW! badge when the first upgrade is affordable")
+end)
+
+check("Daily special on the order ticket; streak/special/mastery bonus line; milestone toasts", function()
+	local root = HUD.root
+	local st = fakeState(empty, order)
+	st.special = "classic_milk_tea"
+	Store._apply(st)
+	Mock.runFor(0.2)
+	local nameLabel, wants = nil, nil
+	for _, d in root:GetDescendants() do
+		if d.Name == "RecipeName" then nameLabel = d end
+		if d.Name == "Wants" then wants = d end
+	end
+	assert(nameLabel and nameLabel.Text == "⭐ Classic Milk Tea", "ticket stars the special: " .. tostring(nameLabel and nameLabel.Text))
+	assert(wants and wants.Text:find("special"), "ticket says it's today's special")
+	Store._fx("served", { accepted = true, stars = 3, coins = 40, xp = 30, notes = {}, recipeId = "classic_milk_tea",
+		streak = 3, streakCoins = 2, special = true, specialCoins = 9, masteryCoins = 1, masteryUp = 1, masteryReward = 20,
+		collection = "starter", collectionReward = 60, newBest = true, seconds = 12.5 })
+	Mock.runFor(0.2)
+	local bonus = nil
+	for _, d in root:GetDescendants() do if d.Name == "Bonuses" then bonus = d end end
+	assert(bonus and bonus.Text:find("Streak x3") and bonus.Text:find("Special") and bonus.Text:find("Mastery"), "bonus line: " .. tostring(bonus and bonus.Text))
+	local seen = {}
+	for _ = 1, 30 do
+		Mock.runFor(0.5)
+		for _, d in root:GetDescendants() do
+			if d.ClassName == "TextLabel" then
+				for _, key in { "Perfect streak", "Bronze mastery", "Collection complete", "personal best" } do
+					if d.Text:find(key, 1, true) then seen[key] = true end
+				end
+			end
+		end
+	end
+	for _, key in { "Perfect streak", "Bronze mastery", "Collection complete", "personal best" } do
+		assert(seen[key], "toast shown: " .. key)
+	end
+	HUD.closeResult()
+	Store._apply(fakeState(empty, order))
 end)
 
 check("Compact Brewer sheet (600x224, tiles in one row, HOLD beside the meter); other stations stay full size", function()

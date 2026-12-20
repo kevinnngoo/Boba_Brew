@@ -1,10 +1,10 @@
 # Release Checklist (owner approval required at each ☐ marked 🔑)
 
-- ☐ All TEST_PLAN section B rows pass in Studio; results recorded
+- ☐ All TESTING section B rows pass in Studio; results recorded
 - ☐ `./scripts/test.sh` green
 - ☐ Studio API access test: save, rejoin, shutdown save (B11, B16)
 - ☐ Game Settings → Places → **Max players = 6** (one shop per player)
-- ☐ Audio: IDs filled from licensed partner accounts ✅ (ASSET_REGISTRY); ☐ listened to in Studio, volumes adjusted by ear
+- ☐ Audio: IDs filled from licensed partner accounts ✅ (AUDIO_ASSETS); ☐ listened to in Studio, volumes adjusted by ear
 - ☐ Real phone test (not only emulator)
 - ☐ Experience Questionnaire / content maturity completed honestly (expected: Minimal)
 - ☐ `FeatureFlags.DebugCommands = false`

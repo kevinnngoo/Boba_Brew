@@ -61,7 +61,7 @@ function CupBuilder.blendColor(snapshot: any): Color3?
 			base = c
 		elseif ing.style == "streak" then
 			base = (base :: Color3):Lerp(c, 0.2)
-		elseif id == "milk" then
+		elseif ing.style == "milk" then
 			base = (base :: Color3):Lerp(c, 0.5)
 		else
 			base = (base :: Color3):Lerp(c, 0.45)
@@ -75,15 +75,18 @@ local function layerList(snapshot: any): { { key: string, color: Color3 } }
 	local layers = {}
 	for _, id in snapshot.addins do
 		local ing = Ingredients.ById[id]
-		if id ~= "milk" and ing.style ~= "streak" then
+		if ing.style ~= "milk" and ing.style ~= "streak" then
 			table.insert(layers, { key = id, color = Util.color(ing.color) })
 		end
 	end
 	if snapshot.tea then
 		table.insert(layers, { key = snapshot.tea, color = Util.color(Ingredients.ById[snapshot.tea].color) })
 	end
-	if table.find(snapshot.addins, "milk") then
-		table.insert(layers, { key = "milk", color = Util.color(Ingredients.ById.milk.color) })
+	for _, id in snapshot.addins do
+		local ing = Ingredients.ById[id]
+		if ing.style == "milk" then
+			table.insert(layers, { key = id, color = Util.color(ing.color) })
+		end
 	end
 	if #layers == 0 and #snapshot.addins > 0 then
 		-- streak-only drink: show the syrup as a thin base

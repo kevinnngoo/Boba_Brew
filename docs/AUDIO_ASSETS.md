@@ -1,4 +1,4 @@
-# Asset Registry
+# Audio & Asset Registry
 
 All visuals are procedural Roblox parts + built-in fonts/materials. **No free models, no external meshes,
 no decals, no third-party scripts.** Emoji glyphs are rendered by Roblox's text system.

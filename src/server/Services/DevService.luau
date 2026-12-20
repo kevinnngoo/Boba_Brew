@@ -39,7 +39,7 @@ function DevService.Start()
 		return ok, msg
 	end
 	remote.Parent = ReplicatedStorage:WaitForChild("BobaRemotes")
-	print("[Boba Brew] Studio test tools enabled (Settings → Studio test tools)")
+	print("[Boba Barista] Studio test tools enabled (Settings → Studio test tools)")
 end
 
 return DevService

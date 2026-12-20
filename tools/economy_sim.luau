@@ -105,13 +105,15 @@ local function simulate(p, seed, policy)
 	t += 20 -- spawn, walk in, tutorial intro
 	local customerFavs = { "classic_milk_tea" }
 	while t < SESSION_MIN * 60 do
-		local order = s:newOrder(rand, customerFavs, if data.stats.served == 0 then "classic_milk_tea" else nil)
+		-- Daily special as the live game does it (day 0 for the whole sim session).
+		local special = s:dailySpecial(0)
+		local order = s:newOrder(rand, customerFavs, if data.stats.served == 0 then "classic_milk_tea" else nil, t, special)
 		local accepted = false
 		while not accepted do
 			brew(s, order, t, rand, p)
 			t += p.drinkSec * (0.8 + rand() * 0.4)
 			local before = data.coins
-			local r = s:serve()
+			local r = s:serve(t, special)
 			accepted = r.accepted
 			if accepted then
 				earned += data.coins - before

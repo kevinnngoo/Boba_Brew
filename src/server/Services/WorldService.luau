@@ -337,7 +337,7 @@ local function buildVillage(root: Instance)
 	storefront("Decor & Furniture", CFrame.new(140, 0, 0) * CFrame.Angles(0, -math.pi / 2, 0), Palette.Taro)
 
 	local welcome = newPart(village, Vector3.new(22, 4, 0.6), CFrame.new(0, 12.5, 22) * CFrame.Angles(0, math.pi, 0), C(Palette.Strawberry))
-	surfaceText(welcome, Enum.NormalId.Front, "Welcome to Boba Brew Village!", C(Palette.CreamLight))
+	surfaceText(welcome, Enum.NormalId.Front, "Welcome to Boba Bay!", C(Palette.CreamLight))
 	for _, x in { -10, 10 } do
 		vcyl(village, 12, 0.8, CFrame.new(x, 6, 22), C(Palette.WoodDark), Enum.Material.Wood)
 	end
@@ -769,12 +769,35 @@ function WorldService.applyCosmetics(plot: Plot, upgrades: { [string]: boolean }
 end
 
 -- Chalkboard rows: lid-colour dot, recipe name, ingredient icons. Rows shrink to fit.
-function WorldService.setMenu(plot: Plot, recipeIds: { string })
+WorldService.MenuMaxCells = 16
+function WorldService.setMenu(plot: Plot, recipeIds: { string }, special: string?)
 	local list = plot.menuList
 	list:ClearAllChildren()
+	-- The board shows at most 16 cells: today's special first (starred), then the newest drinks.
+	-- Anything else is summed up in a "+N more" cell that points at the Recipe Book.
+	local shown: { string } = {}
+	if special and table.find(recipeIds, special) then
+		table.insert(shown, special)
+	end
+	local more = 0
+	local room = WorldService.MenuMaxCells - #shown
+	local rest = {}
+	for _, id in recipeIds do
+		if id ~= special then
+			table.insert(rest, id)
+		end
+	end
+	if #rest > room then
+		room -= 1 -- keep a cell for the "+N more" note
+		more = #rest - room
+	end
+	for i = math.max(1, #rest - room + 1), #rest do
+		table.insert(shown, rest[i])
+	end
+	local cells = #shown + (if more > 0 then 1 else 0)
 	-- One column up to 6 drinks, then two columns; rows shrink to fit the 156px under the title.
-	local cols = if #recipeIds > 6 then 2 else 1
-	local perCol = math.max(1, math.ceil(#recipeIds / cols))
+	local cols = if cells > 6 then 2 else 1
+	local perCol = math.max(1, math.ceil(cells / cols))
 	local rowH = math.clamp(math.floor(160 / perCol) - 4, 16, 38)
 	local grid = Instance.new("UIGridLayout")
 	grid.CellSize = UDim2.new(1 / cols, if cols > 1 then -8 else 0, 0, rowH)
@@ -783,6 +806,19 @@ function WorldService.setMenu(plot: Plot, recipeIds: { string })
 	grid.FillDirection = Enum.FillDirection.Vertical
 	grid.FillDirectionMaxCells = perCol
 	grid.Parent = list
+	if more > 0 then
+		local note = Instance.new("TextLabel")
+		note.Name = "More"
+		note.LayoutOrder = 999
+		note.BackgroundTransparency = 1
+		note.Font = Enum.Font.FredokaOne
+		note.TextScaled = true
+		note.TextXAlignment = Enum.TextXAlignment.Left
+		note.TextColor3 = C(Palette.Gold)
+		note.Text = "+" .. more .. " more in your Recipe Book 📖"
+		note.Parent = list
+	end
+	recipeIds = shown
 	for i, id in recipeIds do
 		local r = Recipes.ById[id]
 		if r then
@@ -808,7 +844,10 @@ function WorldService.setMenu(plot: Plot, recipeIds: { string })
 			name.TextScaled = true
 			name.TextXAlignment = Enum.TextXAlignment.Left
 			name.TextColor3 = C(Palette.CreamLight)
-			name.Text = r.name
+			name.Text = if id == special then "⭐ " .. r.name else r.name
+			if id == special then
+				name.TextColor3 = C(Palette.Gold)
+			end
 			name.Parent = row
 			local icons = {}
 			if r.tea then
