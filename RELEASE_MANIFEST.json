@@ -1,0 +1,42 @@
+{
+  "game": "Boba Barista Simulator",
+  "version": "0.5.0",
+  "channel": "dev",
+  "build_date": "2026-12-20T05:15:49+00:00",
+  "source_commit": "8b25c0d1751dff49a972e9506c6a5e0f232e39ea",
+  "local_build": "local only (not committed): BobaBaristaSimulator.rbxlx, built with Rojo 7.4.4 from this commit",
+  "automated_tests": {
+    "exit_code": 0,
+    "syntax": [
+      "53",
+      "0"
+    ],
+    "unit": [
+      "64",
+      "0"
+    ],
+    "smoke": [
+      "21",
+      "0"
+    ],
+    "server_e2e": [
+      "14",
+      "0"
+    ],
+    "layout": [
+      "722",
+      "0"
+    ]
+  },
+  "manual_tests": {
+    "note": "Edit by hand after a real Studio playtest. Never mark untested items as passing.",
+    "last_studio_playtest": "0.4.1 by owner (feedback fixed in 0.4.2)",
+    "0.5.0": "not playtested"
+  },
+  "known_issues": [
+    "See docs/KNOWN_ISSUES.md and docs/SPEC_STATUS.md"
+  ],
+  "intended_place_id": null,
+  "intended_universe_id": null,
+  "publishing_status": "NOT PUBLISHED. Local development build only; publishing needs the owner's approval."
+}
