@@ -62,6 +62,18 @@ function Store.shop(kind: string, id: string): (boolean, string?)
 	return res, err
 end
 
+-- Café decorating: ("buy", id) ("place", id, x, z, r) ("move", index, x, z, r) ("store", index)
+-- ("finish", kind, id) ("name", text). Returns (ok, err).
+function Store.decor(action: string, a: any?, b: any?, c: any?, d: any?): (boolean, string?)
+	local ok, res, err = pcall(function()
+		return Net.func(Net.Functions.Decor):InvokeServer(action, a, b, c, d)
+	end)
+	if not ok then
+		return false, "network"
+	end
+	return res, err
+end
+
 function Store.sendSettings(settings: any)
 	Net.event(Net.Events.Settings):FireServer(settings)
 end

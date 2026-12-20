@@ -594,6 +594,91 @@ check("Atmosphere: rain particles, ambience beds, music mood, door chime on a ne
 	assert(table.find(played, "door_chime"), "door chime for the new customer")
 end)
 
+check("Decorate: tabs, furniture grid by category, place flow with green/red ghost, finishes, café name box", function()
+	local root = HUD.root
+	local DecorMode = require("src/client/Controllers/DecorMode")
+	-- a plot model with an origin so the ghost can be placed
+	local world = workspace:FindFirstChild("BobaWorld") or Instance.new("Folder", workspace)
+	world.Name = "BobaWorld"
+	local plots = world:FindFirstChild("Plots") or Instance.new("Folder", world)
+	plots.Name = "Plots"
+	local plot = Instance.new("Model", plots)
+	plot.Name = "Plot1"
+	plot:SetAttribute("Origin", CFrame.new(0, 0, -74))
+	local st = fakeState(empty, nil)
+	st.level = 3
+	st.coins = 200
+	st.furniture = { owned = { potted_fern = 1, chair_oak = 1 }, placed = {} }
+	st.finish = { floor = "theme", wall = "sage", apron = "none" }
+	Store._apply(st)
+	Mock.runFor(0.1)
+	Menus.open("themes")
+	local menu = root.Menu
+	local function find(name)
+		for _, d in menu:GetDescendants() do if d.Name == name then return d end end
+		return nil
+	end
+	assert(find("DecorTabs") and find("Tab_furniture") and find("Tab_name"), "four decorate tabs")
+	assert(find("table_round_oak") and find("picnic_table"), "tables category lists tables")
+	assert(find("potted_fern") == nil, "other categories hidden")
+	-- switch category to plants: the starter fern has a Place button
+	for _, d in menu:GetDescendants() do
+		if d.ClassName == "TextButton" and string.find(d.Text, "Plants", 1, true) then d.Activated:Fire() end
+	end
+	Mock.runFor(0.1)
+	local fern = find("potted_fern")
+	local function deep(inst, name) for _, d in inst:GetDescendants() do if d.Name == name then return d end end return nil end
+	assert(fern and deep(fern, "Place"), "starter fern can be placed")
+	assert(find("giant_boba") == nil, "statue is decor, not a plant")
+	-- place flow
+	local sent = {}
+	local origDecor = Store.decor
+	Store.decor = function(...) table.insert(sent, { ... }) return true end
+	deep(fern, "Place").Activated:Fire()
+	Mock.runFor(0.1)
+	assert(DecorMode.active and DecorMode.holding == "potted_fern", "placement mode with the fern")
+	assert(not menu.Visible, "menu closes while placing")
+	assert(root.DecorBar.Visible, "decor bar shows")
+	local ghost = workspace:FindFirstChild("DecorGhost")
+	assert(ghost and DecorMode.valid, "ghost starts on a legal spot")
+	assert(ghost:FindFirstChildOfClass("Highlight"), "ghost is highlighted")
+	DecorMode.setPointer(0.4, 27.2) -- on the queue line
+	assert(not DecorMode.valid and DecorMode.reason == "path", "red on the customer path")
+	assert(root.DecorBar.Hint.Text == DecorMode.Errors.path)
+	assert(DecorMode.confirm() == false and #sent == 0, "invalid spot never reaches the server")
+	DecorMode.setPointer(15.3, 26.6)
+	assert(DecorMode.valid and DecorMode.x == 15 and DecorMode.z == 27, "snapped onto the grid, green")
+	DecorMode.rotate()
+	assert(DecorMode.r == 1)
+	assert(DecorMode.confirm() and sent[1][1] == "place" and sent[1][2] == "potted_fern" and sent[1][3] == 15 and sent[1][4] == 27 and sent[1][5] == 1, "place sent snapped")
+	assert(workspace:FindFirstChild("DecorGhost") == nil, "ghost cleared after placing")
+	-- pick up a placed piece to move / store it
+	st.furniture.placed = { { id = "potted_fern", x = 15, z = 27, r = 1 } }
+	Store._apply(st)
+	Mock.runFor(0.1)
+	DecorMode.pickUp(1)
+	assert(DecorMode.moving == 1 and root.DecorBar.Buttons.Store.Visible, "store button for a picked-up piece")
+	assert(DecorMode.valid, "its own spot is fine while moving")
+	assert(DecorMode.store() and sent[2][1] == "store" and sent[2][2] == 1)
+	DecorMode.stop()
+	assert(not root.DecorBar.Visible and menu.Visible, "Done returns to the Decorate menu")
+	-- finishes tab and name tab
+	Menus.decorTab("finishes")
+	assert(find("floor") and find("wall") and find("apron") and find("pink_tile") and find("sage"), "finish swatches")
+	find("pink_tile").Activated:Fire()
+	assert(sent[3][1] == "finish" and sent[3][2] == "floor" and sent[3][3] == "pink_tile")
+	Menus.decorTab("name")
+	local box = find("NameBox")
+	assert(box and box.ClassName == "TextBox", "name box")
+	find("Idea").Activated:Fire()
+	assert(#box.Text >= 3, "idea fills the box")
+	find("SaveName").Activated:Fire()
+	assert(sent[4][1] == "name" and sent[4][2] == box.Text)
+	Store.decor = origDecor
+	Menus.decorTab("furniture")
+	Menus.close()
+end)
+
 Mock.runFor(30) -- let deferred/delayed UI work (toasts, auto-close loop) run
 for _, e in Mock.errors do failed += 1; print("FAIL (in thread) " .. e) end
 local dep = {}

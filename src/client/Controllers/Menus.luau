@@ -13,6 +13,9 @@ local CupPreview = require(script.Parent.CupPreview)
 local DevCommands = require(Shared.Logic.DevCommands)
 local EconomyLogic = require(Shared.Logic.EconomyLogic)
 local Version = require(Shared.Config.Version)
+local Furniture = require(Shared.Config.Furniture)
+local FurnitureLogic = require(Shared.Logic.FurnitureLogic)
+local DecorMode = require(script.Parent.DecorMode)
 
 local Menus = {}
 local root: Frame
@@ -21,6 +24,7 @@ local titleLabel: TextLabel
 local body: ScrollingFrame
 local currentMenu: string? = nil
 local toastFn: (string, string?) -> () = function() end
+local render: () -> () -- defined below; tabs re-render the open menu
 
 local SHOP_ERRORS = { coins = "Not enough coins yet. Serve a few more drinks!", level = "Reach a higher shop level first!", owned = "You already have this!", max = "Your shop is fully expanded!" }
 local BUY_TOASTS = {
@@ -254,10 +258,9 @@ local function renderUpgrades(state: any)
 end
 
 local function renderThemes(state: any)
-	titleLabel.Text = "🎨 Decorate: Shop Themes"
 	local roles = { { "wall", "Walls" }, { "floor", "Floor" }, { "trim", "Trim" }, { "roof", "Roof" }, { "accent", "Accent" } }
 	for i, t in Themes.List do
-		local c = card(112, i)
+		local c = card(112, 10 + i)
 		local info = Instance.new("Frame")
 		info.BackgroundTransparency = 1
 		info.Position = UDim2.fromOffset(14, 8)
@@ -312,6 +315,254 @@ local function renderThemes(state: any)
 		end
 	end
 	Theme.label("Themes recolor your walls, floor, trim, roof and awning. Buy once, switch anytime for free.", 14, Theme.Body, Theme.C("InkSoft"), { LayoutOrder = 999, TextXAlignment = Enum.TextXAlignment.Center }).Parent = body
+end
+
+
+-- ---------------------------------------------------------------- Decorate (0.6.0)
+local decorTab = "furniture"
+local furnitureCat = "tables"
+local nameDraft: string? = nil
+local NAME_ERRORS = {
+	name_short = "Names need at least 3 letters.",
+	name_long = "Keep it to 20 letters or fewer.",
+	name_chars = "Use letters, numbers, spaces and ' & - ! . only.",
+	name_filtered = "That name isn't allowed. Try another one!",
+	filter_unavailable = "Names can't be checked right now — try again later.",
+	rename_cooldown = "You just renamed your café. Try again in a little while.",
+	slow_down = "Whoa, slow down a little!",
+}
+-- Safe name ideas (no typing needed).
+local NAME_A = { "Sunny", "Mochi", "Cozy", "Little", "Dreamy", "Sweet", "Cloud", "Honey", "Starlight", "Petal" }
+local NAME_B = { "Sips", "Boba Bar", "Tea House", "Pearl Café", "Cup Corner", "Brew Nook", "Tea Garden", "Boba Den" }
+
+local function chipRow(order: number, height: number): Frame
+	local row = Instance.new("Frame")
+	row.BackgroundTransparency = 1
+	row.Size = UDim2.new(1, -16, 0, height)
+	row.LayoutOrder = order
+	Theme.list(row, true, 6, Enum.HorizontalAlignment.Center)
+	row.Parent = body
+	return row
+end
+
+local function decorButton(text: string, color: string, fn: () -> (), w: number, h: number, order: number, parent: Instance): TextButton
+	local b = Theme.button(text, color, fn, { Size = UDim2.fromOffset(w, h), LayoutOrder = order })
+	b.TextSize = math.min(b.TextSize, 16)
+	b.Parent = parent
+	return b
+end
+
+local function startDecor(itemId: string?)
+	Menus.close()
+	DecorMode.start(itemId, function()
+		Menus.open("themes")
+	end)
+end
+
+local function renderFurniture(state: any)
+	local fur = state.furniture or { owned = {}, placed = {} }
+	local cats = chipRow(2, 40)
+	for i, c in Furniture.Categories do
+		local on = c.id == furnitureCat
+		decorButton(c.icon .. " " .. c.name, if on then "Taro" else "Cream", function()
+			furnitureCat = c.id
+			render()
+		end, 86, 38, i, cats)
+	end
+	local top = card(64, 3)
+	Theme.label(string.format("🏡 %d / %d pieces placed", #fur.placed, Furniture.MaxPlaced), 18, Theme.Heading, Theme.C("Ink"),
+		{ Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -230, 1, 0) }).Parent = top
+	Theme.button("✋ Arrange café", "Matcha", function() startDecor(nil) end,
+		{ Name = "Arrange", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(200, 50) }).Parent = top
+	local grid = Instance.new("Frame")
+	grid.Name = "FurnitureGrid"
+	grid.BackgroundTransparency = 1
+	grid.Size = UDim2.new(1, -16, 0, 0)
+	grid.AutomaticSize = Enum.AutomaticSize.Y
+	grid.LayoutOrder = 4
+	local gl = Instance.new("UIGridLayout")
+	gl.CellSize = UDim2.fromOffset(176, 150)
+	gl.CellPadding = UDim2.fromOffset(8, 8)
+	gl.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	gl.SortOrder = Enum.SortOrder.LayoutOrder
+	gl.Parent = grid
+	grid.Parent = body
+	local themeById = {}
+	for _, t in Furniture.Themes do themeById[t.id] = t end
+	local n = 0
+	for _, it in Furniture.List do
+		if it.category == furnitureCat then
+			n += 1
+			local c = Theme.panel({ Name = it.id, BackgroundColor3 = Theme.C("Cream"), LayoutOrder = n })
+			c.Parent = grid
+			local th = themeById[it.theme]
+			local dot = Instance.new("Frame")
+			dot.Size = UDim2.fromOffset(14, 14)
+			dot.Position = UDim2.fromOffset(10, 12)
+			dot.BackgroundColor3 = Theme.C(th.color)
+			Theme.corner(dot, 7)
+			dot.Parent = c
+			Theme.label(it.name, 16, Theme.Heading, Theme.C("Ink"), { Position = UDim2.fromOffset(30, 4), Size = UDim2.new(1, -36, 0, 30), TextWrapped = true }).Parent = c
+			Theme.label(th.name .. " · " .. it.w * 2 .. "×" .. it.d * 2, 12, Theme.Body, Theme.C("InkSoft"), { Position = UDim2.fromOffset(10, 34), Size = UDim2.new(1, -20, 0, 18) }).Parent = c
+			local stored = FurnitureLogic.inStorage(fur.owned, fur.placed, it.id)
+			local owned = fur.owned[it.id] or 0
+			Theme.label(if owned > 0 then string.format("📦 %d in storage · %d owned", stored, owned) else "Not owned yet", 12, Theme.Bold, Theme.C("BrownSugar"),
+				{ Name = "Storage", Position = UDim2.fromOffset(10, 54), Size = UDim2.new(1, -20, 0, 18) }).Parent = c
+			local btns = Instance.new("Frame")
+			btns.BackgroundTransparency = 1
+			btns.Position = UDim2.new(0, 6, 1, -56)
+			btns.Size = UDim2.new(1, -12, 0, 50)
+			Theme.list(btns, true, 6, Enum.HorizontalAlignment.Center)
+			btns.Parent = c
+			if stored > 0 then
+				decorButton("Place", "Matcha", function() startDecor(it.id) end, 76, 46, 1, btns).Name = "Place"
+			end
+			if it.unlockLevel > state.level then
+				Theme.label("🔒 Lv " .. it.unlockLevel, 15, Theme.Heading, Theme.C("InkSoft"), { Size = UDim2.fromOffset(90, 46), LayoutOrder = 2, TextXAlignment = Enum.TextXAlignment.Center }).Parent = btns
+			elseif owned < Furniture.MaxOwnedEach then
+				decorButton((if stored > 0 then "+" else "Buy ") .. it.price .. " 🪙", if state.coins >= it.price then "Taro" else "Stone", function()
+					local ok, err = Store.decor("buy", it.id)
+					if ok then
+						AudioController.play("upgrade")
+						toastFn("🛋 " .. it.name .. " is in your storage!", "Matcha")
+					else
+						AudioController.play("gentle_oops")
+						toastFn(DecorMode.Errors[err or ""] or "Couldn't buy that right now.", "Strawberry")
+					end
+				end, if stored > 0 then 82 else 150, 46, 2, btns).Name = "Buy"
+			end
+		end
+	end
+	Theme.label("Mix pieces from any theme. Furniture goes in your front yard or the window corner, never on customer paths, seats or doors.",
+		13, Theme.Body, Theme.C("InkSoft"), { LayoutOrder = 999, TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, Size = UDim2.new(1, -24, 0, 36) }).Parent = body
+end
+
+local function renderFinishes(state: any)
+	local finish = state.finish or {}
+	local labels = { floor = "🟫 Floor", wall = "🧱 Walls", apron = "👕 Barista apron" }
+	for i, kind in { "floor", "wall", "apron" } do
+		local c = card(120, 10 + i)
+		Theme.label(labels[kind], 20, Theme.Heading, Theme.C("Ink"), { Position = UDim2.fromOffset(14, 4), Size = UDim2.new(1, -20, 0, 30) }).Parent = c
+		local row = Instance.new("Frame")
+		row.Name = kind
+		row.BackgroundTransparency = 1
+		row.Position = UDim2.fromOffset(8, 38)
+		row.Size = UDim2.new(1, -16, 0, 74)
+		Theme.list(row, true, 6, Enum.HorizontalAlignment.Center)
+		row.Parent = c
+		for j, opt in Furniture.Finishes[kind] do
+			local on = (finish[kind] or Furniture.Finishes[kind][1].id) == opt.id
+			local b = Theme.button((if on then "✓ " else "") .. opt.name, "Cream", function()
+				local ok, err = Store.decor("finish", kind, opt.id)
+				if ok then
+					AudioController.play("furniture_place")
+				else
+					toastFn(DecorMode.Errors[err or ""] or "Couldn't change that right now.", "Strawberry")
+				end
+			end, { Name = opt.id, Size = UDim2.fromOffset(92, 70), LayoutOrder = j })
+			b.TextSize = 12
+			b.TextWrapped = true
+			if opt.color then
+				b.BackgroundColor3 = Theme.C(opt.color)
+			end
+			if on then
+				Theme.stroke(b, Theme.C("Ink"), 3)
+			end
+			b.Parent = row
+		end
+	end
+	Theme.label("Floors and walls go on top of your shop theme. Changing them is free.", 13, Theme.Body, Theme.C("InkSoft"),
+		{ LayoutOrder = 999, TextXAlignment = Enum.TextXAlignment.Center }).Parent = body
+end
+
+local function renderName(state: any)
+	local plotName = ""
+	local world = workspace:FindFirstChild("BobaWorld")
+	local plot = world and world:FindFirstChild("Plots") and world.Plots:FindFirstChild("Plot" .. tostring(state.plotId))
+	if plot then
+		plotName = plot:GetAttribute("CafeName") or ""
+	end
+	local c = card(250, 11)
+	Theme.label("Name your café", 22, Theme.Heading, Theme.C("Ink"), { Position = UDim2.fromOffset(14, 4), Size = UDim2.new(1, -20, 0, 32) }).Parent = c
+	Theme.label("Sign now: " .. (if plotName ~= "" then plotName else "(your name)'s Boba"), 15, Theme.Body, Theme.C("InkSoft"),
+		{ Name = "Current", Position = UDim2.fromOffset(14, 36), Size = UDim2.new(1, -20, 0, 22) }).Parent = c
+	local box = Instance.new("TextBox")
+	box.Name = "NameBox"
+	box.Size = UDim2.new(1, -28, 0, 50)
+	box.Position = UDim2.fromOffset(14, 66)
+	box.BackgroundColor3 = Theme.C("CreamLight")
+	box.Font = Theme.Heading
+	box.TextSize = 22
+	box.TextColor3 = Theme.C("Ink")
+	box.PlaceholderText = "e.g. Mochi Moon"
+	box.PlaceholderColor3 = Theme.C("InkSoft")
+	box.ClearTextOnFocus = false
+	box.Text = nameDraft or ""
+	Theme.corner(box, 10)
+	Theme.stroke(box, Theme.C("BrownSugar"), 2)
+	box:GetPropertyChangedSignal("Text"):Connect(function()
+		if #box.Text > Furniture.Name.max then
+			box.Text = box.Text:sub(1, Furniture.Name.max) -- hard cap while typing
+		end
+		nameDraft = box.Text
+	end)
+	box.Parent = c
+	local row = Instance.new("Frame")
+	row.BackgroundTransparency = 1
+	row.Position = UDim2.fromOffset(0, 128)
+	row.Size = UDim2.new(1, 0, 0, 56)
+	Theme.list(row, true, 10, Enum.HorizontalAlignment.Center)
+	row.Parent = c
+	decorButton("🎲 Idea", "Taro", function()
+		nameDraft = NAME_A[math.random(1, #NAME_A)] .. " " .. NAME_B[math.random(1, #NAME_B)]
+		box.Text = nameDraft :: string
+	end, 130, 52, 1, row).Name = "Idea"
+	decorButton("✓ Save name", "Matcha", function()
+		local ok, err = Store.decor("name", box.Text)
+		if ok then
+			nameDraft = nil
+			AudioController.play("recipe_learned")
+			toastFn("🪧 Your sign has been updated!", "Matcha")
+		else
+			AudioController.play("gentle_oops")
+			toastFn(NAME_ERRORS[err or ""] or "Couldn't save that name.", "Strawberry")
+		end
+	end, 170, 52, 2, row).Name = "SaveName"
+	decorButton("Reset", "Cream", function()
+		local ok, err = Store.decor("name", "")
+		if not ok then
+			toastFn(NAME_ERRORS[err or ""] or "Couldn't reset right now.", "Strawberry")
+		end
+	end, 110, 52, 3, row)
+	Theme.label("Everyone in the server sees your sign, so Roblox checks every name first. 3–20 letters.", 13, Theme.Body, Theme.C("InkSoft"),
+		{ Position = UDim2.fromOffset(14, 196), Size = UDim2.new(1, -28, 0, 44), TextWrapped = true }).Parent = c
+end
+
+local function renderDecorate(state: any)
+	titleLabel.Text = "🎨 Decorate"
+	local tabs = chipRow(1, 50)
+	tabs.Name = "DecorTabs"
+	for i, t in { { "furniture", "🛋 Furniture" }, { "themes", "🎨 Themes" }, { "finishes", "🧱 Floors & walls" }, { "name", "🪧 Café name" } } do
+		decorButton(t[2], if decorTab == t[1] then "Strawberry" else "Cream", function()
+			decorTab = t[1]
+			body.CanvasPosition = Vector2.zero
+			render()
+		end, 172, 46, i, tabs).Name = "Tab_" .. t[1]
+	end
+	if decorTab == "themes" then
+		renderThemes(state)
+	elseif decorTab == "finishes" then
+		renderFinishes(state)
+	elseif decorTab == "name" then
+		renderName(state)
+	else
+		renderFurniture(state)
+	end
+end
+
+function Menus.decorTab(tab: string)
+	decorTab = tab
+	render()
 end
 
 local pendingSettings: any = nil
@@ -400,7 +651,7 @@ local function renderSettings(state: any)
 	end
 end
 
-local function render()
+function render()
 	if not currentMenu or not Store.state then
 		return
 	end
@@ -411,7 +662,7 @@ local function render()
 	elseif currentMenu == "upgrades" then
 		renderUpgrades(Store.state)
 	elseif currentMenu == "themes" then
-		renderThemes(Store.state)
+		renderDecorate(Store.state)
 	elseif currentMenu == "settings" then
 		renderSettings(Store.state)
 	end
@@ -467,8 +718,9 @@ function Menus.init(r: Frame, toast: (string, string?) -> ())
 	pad.Parent = body
 	body.Parent = modal
 	modal.Parent = root
+	DecorMode.init(root, toast)
 	Store.onChange(function()
-		if currentMenu ~= "settings" then
+		if currentMenu ~= "settings" and not (currentMenu == "themes" and decorTab == "name") then
 			render()
 		end
 	end)

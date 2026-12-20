@@ -50,6 +50,9 @@ local hideOrderCard = false
 local hideWaiting = false
 local updateGoal: (any) -> ()
 local stationOpen = false
+local decorOpen = false -- café decorating: the decor bar takes the coach's corner
+HUD.decorSlot = { x = 12, y = 10, scale = 1 }
+HUD.onLayout = nil :: (() -> ())?
 local coachWanted = false
 local maxOrderRows = 20
 local orderBudget = 1000 -- px left under the card header (set by layout())
@@ -208,7 +211,7 @@ end
 local coachSuppressed = false
 -- The coach yields to bigger moments: the welcome banner and the serve-result card.
 local function applyCoachVisible()
-	coach.Visible = coachWanted and not coachSuppressed and not resultOpen and not (welcome and welcome.Visible)
+	coach.Visible = coachWanted and not coachSuppressed and not decorOpen and not resultOpen and not (welcome and welcome.Visible)
 end
 
 -- One short line (+ an optional small sub line), like the Figma "CoachChip".
@@ -694,6 +697,17 @@ local function layout()
 		width = math.clamp(right - left, 260, 470)
 		coachX, coachY = left + math.max(0, (right - left - width) / 2), 64
 	end
+	-- Decor bar (520x116 at full size): beside the pills if it fits; otherwise below them on
+	-- desktop, or shrunk beside them on touch screens (below would hit the thumbstick).
+	local room = topRight - left
+	if room >= 440 or zones.thumbstick then
+		HUD.decorSlot = { x = left, y = 10, scale = math.min(1, room / 520) }
+	else
+		HUD.decorSlot = { x = left, y = 64, scale = math.min(1, (W - 12 - left) / 520) }
+	end
+	if HUD.onLayout then
+		HUD.onLayout()
+	end
 	coach.AnchorPoint = Vector2.new(0, 0)
 	coach.Position = UDim2.fromOffset(coachX, coachY)
 	coach.Size = UDim2.fromOffset(width, 0)
@@ -758,8 +772,8 @@ function HUD.setStationOpen(open: boolean)
 	-- the panel, so it hides too.
 	local designWidth = if HUD.designSize then HUD.designSize.X else 1000
 	hideOrderCard = open and designWidth < 1150
-	orderCard.Visible = not hideOrderCard and not hideWaiting
-	menuButtons.Visible = not open
+	orderCard.Visible = not hideOrderCard and not hideWaiting and not decorOpen
+	menuButtons.Visible = not open and not decorOpen
 	-- Touch: hide Roblox's thumbstick/jump while working a station so taps can't hit them.
 	-- (The ✕ button closes the panel; walking away is not needed.)
 	if UserInputService.TouchEnabled then
@@ -768,6 +782,18 @@ function HUD.setStationOpen(open: boolean)
 		end)
 	end
 	layout()
+end
+
+-- Decorating hides the coach, order card and menu row; touch controls stay so you can walk.
+function HUD.setDecorOpen(open: boolean)
+	decorOpen = open
+	if open and welcome.Visible then
+		welcome.Visible = false
+	end
+	HUD.setStationOpen(false)
+	if lastState then
+		renderOrder(lastState)
+	end
 end
 
 function HUD.init(): Frame
@@ -945,7 +971,7 @@ function HUD.init(): Frame
 			end
 		end
 		hideWaiting = fresh and state.order == nil
-		orderCard.Visible = not hideOrderCard and not hideWaiting
+		orderCard.Visible = not hideOrderCard and not hideWaiting and not decorOpen
 		updateGoal(state)
 		maybeWelcome(state)
 		renderOrder(state)

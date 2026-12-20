@@ -145,6 +145,10 @@ function CF.lookAt(pos, target)
 	return mkcf(pos, { rx.X, uy.X, b.X, rx.Y, uy.Y, b.Y, rx.Z, uy.Z, b.Z })
 end
 function CF:Inverse() return self end
+function CF:PointToObjectSpace(v)
+	local d, r = v - self.p, self.r
+	return V3.new(r[1] * d.X + r[4] * d.Y + r[7] * d.Z, r[2] * d.X + r[5] * d.Y + r[8] * d.Z, r[3] * d.X + r[6] * d.Y + r[9] * d.Z)
+end
 function CF:Lerp(o) return o end
 
 -- ---------------------------------------------------------------- Color3 / UDim / misc
@@ -420,6 +424,7 @@ function M.install(sharedPathProxy)
 		assert(type(a) == "table", "ColorSequence.new: Color3 or keypoints")
 		return { Keypoints = { { Time = 0, Value = a }, { Time = 1, Value = b or a } } }
 	end }
+	_G.RaycastParams = { new = function() return { FilterDescendantsInstances = {}, FilterType = nil } end }
 	_G.Enum = EnumRoot
 	_G.TweenInfo = { new = function(...) return { ... } end }
 	_G.Random = { new = function() return { NextNumber = function(_, a, b) return (a or 0) + ((b or 1) - (a or 0)) * 0.5 end, NextInteger = function(_, a, b) return a end } end }

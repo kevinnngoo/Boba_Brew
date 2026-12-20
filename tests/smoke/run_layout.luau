@@ -32,6 +32,7 @@ Store.state = state(bigOrder, halfDrink, { done = false, step = 1 })
 
 local root = HUD.init()
 StationPanel.init(root, HUD.toast)
+require("src/client/Controllers/DecorMode").init(root, HUD.toast)
 for _, m in { { "📖", "Recipes" }, { "🛠", "Upgrades" }, { "🎨", "Decorate" }, { "⚙", "Settings" } } do
 	HUD.addMenuButton(m[1], m[2], "Cream", function() end)
 end
@@ -157,12 +158,16 @@ for _, d in devices do
 	Mock.setInternal(gui, "AbsoluteSize", Vector2.new(vw - 2 * side, vh - TOP_BAR))
 	Mock.setInternal(gui, "AbsolutePosition", Vector2.new(side, TOP_BAR))
 	Mock.setInternal(UIS, "TouchEnabled", touch)
-	for _, scenario in { "hud", "station", "mixins" } do
+	-- "decor" = café decorating bar (not reachable by a brand-new player: no menu yet).
+	for _, scenario in (if pass == 3 then { "hud", "station", "mixins" } else { "hud", "station", "mixins", "decor" }) do
 		-- "station" = the compact Brewer sheet, "mixins" = a full-size station panel.
 		if scenario == "station" then StationPanel.open("Brewer", brewer)
 		elseif scenario == "mixins" then StationPanel.open("Mixins", brewer)
 		else StationPanel.close() end
-		HUD.setStationOpen(scenario ~= "hud")
+		local decorBar = root:FindFirstChild("DecorBar")
+		if decorBar then decorBar.Visible = scenario == "decor" end
+		HUD.setDecorOpen(scenario == "decor")
+		HUD.setStationOpen(scenario == "station" or scenario == "mixins")
 		HUD._layout()
 		if pass == 3 then
 			HUD._resetWelcome()
@@ -183,6 +188,7 @@ for _, d in devices do
 		if menu.Visible then add("menu", menu, rowRect(menu, W, H)) end
 		add("stationPanel", root:FindFirstChild("StationPanel"))
 		add("welcome", root:FindFirstChild("Welcome"))
+		if decorBar then add("decorBar", decorBar) end
 		local issues = {}
 		for i = 1, #els do
 			local a = els[i]
@@ -197,7 +203,7 @@ for _, d in devices do
 				end
 			end
 			-- Touch controls are hidden while a station panel is open, so zones only matter otherwise.
-			if scenario == "hud" or not touch then -- touch controls hide while a panel is open
+			if scenario == "hud" or scenario == "decor" or not touch then -- touch controls hide while a panel is open
 				for zname, z in HUD.zones do
 					checks += 1
 					if overlap(a[2], z) then
