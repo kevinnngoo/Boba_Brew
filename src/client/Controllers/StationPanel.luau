@@ -389,7 +389,7 @@ local function buildPicker(category: string, field: string, title: string, sfx: 
 						AudioController.play("ui_click")
 					end
 				elseif act(verb, ing.id) then
-					AudioController.play(sfx)
+					AudioController.ingredient(ing)
 				end
 			end)
 			-- Order-wanted and unlocked first, locked last.

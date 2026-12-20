@@ -11,6 +11,7 @@ export type Ingredient = {
 	color: string,
 	icon: string,
 	unlockLevel: number,
+	chunks: boolean?, -- fruit: little pieces float in the drink
 	style: string?, -- visual hint for renderers: "milk", "layer", "streak", "bead", "cube", "foam", "jelly"
 }
 
@@ -34,14 +35,14 @@ local list: { Ingredient } = {
 
 	-- Fruit, syrups and flavors
 	{ id = "brown_sugar", name = "Brown Sugar Syrup", category = "addin", color = "#7A4A2A", icon = "🍯", unlockLevel = 1, style = "streak" },
-	{ id = "strawberry", name = "Strawberry", category = "addin", color = "#F48FA8", icon = "🍓", unlockLevel = 1, style = "layer" },
+	{ id = "strawberry", name = "Strawberry", category = "addin", color = "#F48FA8", icon = "🍓", unlockLevel = 1, style = "layer", chunks = true },
 	{ id = "taro", name = "Taro", category = "addin", color = "#B79BDD", icon = "🟣", unlockLevel = 2, style = "layer" },
-	{ id = "mango", name = "Mango", category = "addin", color = "#FFC857", icon = "🥭", unlockLevel = 3, style = "layer" },
-	{ id = "peach", name = "Peach", category = "addin", color = "#FFB38A", icon = "🍑", unlockLevel = 4, style = "layer" },
-	{ id = "honeydew", name = "Honeydew", category = "addin", color = "#BFE3A8", icon = "🍈", unlockLevel = 4, style = "layer" },
-	{ id = "lychee", name = "Lychee", category = "addin", color = "#F7E1E6", icon = "⚪", unlockLevel = 5, style = "layer" },
+	{ id = "mango", name = "Mango", category = "addin", color = "#FFC857", icon = "🥭", unlockLevel = 3, style = "layer", chunks = true },
+	{ id = "peach", name = "Peach", category = "addin", color = "#FFB38A", icon = "🍑", unlockLevel = 4, style = "layer", chunks = true },
+	{ id = "honeydew", name = "Honeydew", category = "addin", color = "#BFE3A8", icon = "🍈", unlockLevel = 4, style = "layer", chunks = true },
+	{ id = "lychee", name = "Lychee", category = "addin", color = "#F7E1E6", icon = "⚪", unlockLevel = 5, style = "layer", chunks = true },
 	{ id = "chocolate", name = "Chocolate", category = "addin", color = "#6B4226", icon = "🍫", unlockLevel = 5, style = "streak" },
-	{ id = "blueberry", name = "Blueberry", category = "addin", color = "#7D8FD6", icon = "🫐", unlockLevel = 6, style = "layer" },
+	{ id = "blueberry", name = "Blueberry", category = "addin", color = "#7D8FD6", icon = "🫐", unlockLevel = 6, style = "layer", chunks = true },
 	{ id = "vanilla", name = "Vanilla", category = "addin", color = "#F6EBC8", icon = "🌿", unlockLevel = 7, style = "streak" },
 	{ id = "ube", name = "Ube", category = "addin", color = "#8E6CC4", icon = "🍠", unlockLevel = 7, style = "layer" },
 	{ id = "honey", name = "Honey", category = "addin", color = "#E9B44C", icon = "🐝", unlockLevel = 8, style = "streak" },

@@ -208,6 +208,10 @@ function Inst.new(className, parent)
 		self._props.AnchorPoint = V2.new(0, 0)
 		self._props.AutomaticSize = { Name = "None", EnumType = "AutomaticSize" }
 	end
+	if className == "Sound" then
+		-- Not loaded in the mock: no length, not playing, at the start.
+		self._props.TimeLength = 0; self._props.TimePosition = 0; self._props.IsPlaying = false; self._props.Volume = 0.5
+	end
 	if className == "ScreenGui" then
 		self._props.AbsoluteSize = V2.new(0, 0); self._props.AbsolutePosition = V2.new(0, 0)
 	end
@@ -300,6 +304,21 @@ function Inst:GetAttribute(k) return self._attrs[k] end
 function Inst:GetPropertyChangedSignal(p) check(self, p, false); return Signal.new() end
 function Inst:GetPivot() return self.PrimaryPart and self.PrimaryPart.CFrame or CF.new() end
 function Inst:PivotTo(cf) if self.ClassName == "Part" then self.CFrame = cf end end
+-- Size of the axis-aligned box around all descendant parts (good enough for layout code).
+function Inst:GetExtentsSize()
+	local lo, hi
+	for _, d in self:GetDescendants() do
+		if d.ClassName == "Part" then
+			local p, sz = d.CFrame.Position, d.Size
+			local m = math.max(sz.X, sz.Y, sz.Z) / 2 -- rotation-safe upper bound
+			local a, b = V3.new(p.X - m, p.Y - m, p.Z - m), V3.new(p.X + m, p.Y + m, p.Z + m)
+			lo = if lo then V3.new(math.min(lo.X, a.X), math.min(lo.Y, a.Y), math.min(lo.Z, a.Z)) else a
+			hi = if hi then V3.new(math.max(hi.X, b.X), math.max(hi.Y, b.Y), math.max(hi.Z, b.Z)) else b
+		end
+	end
+	if not lo then return V3.new(0, 0, 0) end
+	return V3.new(hi.X - lo.X, hi.Y - lo.Y, hi.Z - lo.Z)
+end
 function Inst:ScaleTo(s) assert(type(s) == "number" and s > 0, "ScaleTo") end
 function Inst:FireClient() end
 function Inst:Fire(...) self.Event:Fire(...) end -- BindableEvent

@@ -534,6 +534,34 @@ check("Guide trail: dots run from the player to the next station on the shop flo
 	assert(ring.Transparency == 1, "nothing when there is no next station")
 end)
 
+check("0.6 drink feel: fruit chunks, served cup on the result card, ambience slider, ingredient sounds", function()
+	-- fruit pieces inside a strawberry drink, none in a plain milk tea
+	local function kinds(snapshot)
+		local m = CupBuilder.build(snapshot)
+		local n = 0
+		for _, d in m:GetDescendants() do if d:GetAttribute("Kind") == "fruit" then n += 1 end end
+		m:Destroy()
+		return n
+	end
+	assert(kinds({ cup = "cup_regular", tea = "green_tea", addins = { "strawberry" }, toppings = {} }) == 5, "5 strawberry chunks")
+	assert(kinds({ cup = "cup_regular", tea = "black_tea", addins = { "milk" }, toppings = {} }) == 0, "no chunks without fruit")
+	-- audio groups + ambience beds exist; ingredient styles map to their own sounds
+	local SoundService = game:GetService("SoundService")
+	for _, g in { "BobaMusic", "BobaSfx", "BobaAmbience" } do assert(SoundService:FindFirstChild(g), g .. " group") end
+	local Audio = require("src/shared/Config/Audio")
+	for key in Audio.Ambience do assert(SoundService:FindFirstChild("Ambience_" .. key), "ambience bed " .. key) end
+	for style, name in Audio.StyleSfx do assert(Audio.Sfx[name], "StyleSfx." .. style .. " -> missing sfx " .. name) end
+	require("src/client/Controllers/AudioController").ingredient({ style = "milk" })
+	-- settings has three volume rows
+	Menus.open("settings")
+	local amb = false
+	for _, d in HUD.root:GetDescendants() do
+		if d.ClassName == "TextLabel" and string.find(d.Text, "Ambience", 1, true) then amb = true end
+	end
+	Menus.close()
+	assert(amb, "ambience volume row in Settings")
+end)
+
 Mock.runFor(30) -- let deferred/delayed UI work (toasts, auto-close loop) run
 for _, e in Mock.errors do failed += 1; print("FAIL (in thread) " .. e) end
 local dep = {}

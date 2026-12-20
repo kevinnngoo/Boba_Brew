@@ -151,6 +151,28 @@ function CupBuilder.build(snapshot: any, opts: { recipeId: string?, anchored: bo
 		end
 	end
 
+	-- Fruit pieces: small diced chunks suspended in the drink (one colour per fruit).
+	if hasLiquid then
+		local f = 0
+		for _, id in snapshot.addins do
+			local ing = Ingredients.ById[id]
+			if ing.chunks then
+				local c = Util.color(ing.color)
+				for k = 1, 5 do
+					f += 1
+					local a = f * GOLDEN + 0.7
+					local r = 0.35 + (k % 3) * 0.28
+					local y = fillBottom + 0.9 + ((f * 0.37) % 1) * (fillTop - fillBottom - 1.4)
+					part(model, "fruit", id, {
+						Size = Vector3.new(0.3, 0.26, 0.3),
+						CFrame = CFrame.new(math.cos(a) * r, y, math.sin(a) * r) * CFrame.Angles(a, a * 0.7, a * 0.3),
+						Color = c:Lerp(Color3.new(1, 1, 1), 0.15),
+					})
+				end
+			end
+		end
+	end
+
 	-- Toppings: beads and jellies settle at the bottom; foam floats on top.
 	local n = 0
 	for ti, id in snapshot.toppings do

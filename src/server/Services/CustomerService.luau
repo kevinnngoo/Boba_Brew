@@ -24,6 +24,7 @@ local FACES = {
 	happy = "^ ᴗ ^",
 	starry = "★ ᴗ ★",
 	sleepy = "- ᴗ -",
+	sip = "˘ ᴗ ˘", -- eyes closed, enjoying a sip
 }
 local WALK_SPEED = 9
 local HIP = 2.1
@@ -645,7 +646,22 @@ function CustomerService.react(player: Player, result: any, snapshot: any)
 		-- Sit: lower and face the table.
 		TweenService:Create(npc.root, TweenInfo.new(0.3), { CFrame = seat * CFrame.new(0, HIP - 0.2, 0) }):Play()
 		npc.face.Text = FACES.happy
-		task.wait(rng:NextNumber(5, 8))
+		-- Enjoy the drink: a few sips (eyes close, tiny hop); a perfect cup earns a heart per sip.
+		local perfect = result.evaluation.perfect
+		for _ = 1, rng:NextInteger(2, 3) do
+			task.wait(rng:NextNumber(1.6, 2.6))
+			if not ctx.all[npc] then
+				break
+			end
+			npc.face.Text = FACES.sip
+			hop(npc)
+			if perfect then
+				hearts(npc, 1)
+			end
+			task.wait(0.8)
+			npc.face.Text = if perfect then FACES.starry else FACES.happy
+		end
+		task.wait(rng:NextNumber(0.5, 1.5))
 		ctx.seats[seatIndex] = nil
 		if ctx.all[npc] then
 			leave(ctx, npc)

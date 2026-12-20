@@ -22,7 +22,7 @@ The spec suggests Milk Tea Cream #FFF1DD, Brown Sugar #A66A45, Strawberry #F3A6B
 Taro #B6A1D8 and Chocolate #503A32. Ours are the same family, adjusted for contrast against the cream
 panels. Measured contrast on Cream #F7E6CC: Ink 7.7:1, BrownSugar 4.6:1, InkSoft 4.7:1, so every text token passes
 WCAG AA (4.5:1) at any size. In 0.5.0, BrownSugar (was #89634D, 4.3:1) and InkSoft (was #8C7364, 3.6:1) were
-darkened slightly because captions are 13–15 px. The Figma variables still hold the old values and need the same change.
+darkened slightly because captions are 13–15 px. The Figma variables were updated to match (0.6.0).
 
 ## Type
 Headings: Fredoka One. Body: Montserrat / Gotham (Roblox built-ins). Sizes are in design px, scaled by

@@ -55,8 +55,8 @@ end
 local function buy(kind: string, id: string)
 	local ok, err = Store.shop(kind, id)
 	if ok then
-		AudioController.play("upgrade")
 		toastFn(BUY_TOASTS[kind] or "Done!", "Matcha")
+		AudioController.play(if kind == "recipe" then "recipe_learned" else "upgrade")
 	else
 		AudioController.play("gentle_oops")
 		toastFn(SHOP_ERRORS[err or ""] or "Couldn't buy that right now.", "Strawberry")
@@ -320,7 +320,7 @@ local function renderSettings(state: any)
 	local s = pendingSettings or table.clone(state.settings)
 	pendingSettings = s
 	local function push()
-		AudioController.setVolumes(s.music, s.sfx)
+		AudioController.setVolumes(s.music, s.sfx, s.ambience or 0.7)
 		Theme.reducedMotion = s.reducedMotion
 		Store.sendSettings(s)
 	end
@@ -338,9 +338,11 @@ local function renderSettings(state: any)
 		Theme.button("−", "Cream", function() step(-0.1) end, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -166, 0.5, 0), Size = UDim2.fromOffset(56, 52) }).Parent = c
 		Theme.button("+", "Cream", function() step(0.1) end, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(56, 52) }).Parent = c
 	end
+	s.ambience = s.ambience or 0.7
 	volumeRow("music", "🎵 Music", 1)
 	volumeRow("sfx", "🔔 Sound effects", 2)
-	local c = card(80, 3)
+	volumeRow("ambience", "🌧 Ambience", 3)
+	local c = card(80, 4)
 	Theme.label("🌙 Reduced motion", 22, Theme.Heading, Theme.C("Ink"), { Position = UDim2.fromOffset(16, 0), Size = UDim2.new(0, 260, 1, 0) }).Parent = c
 	local toggle: TextButton
 	toggle = Theme.button(if s.reducedMotion then "On" else "Off", if s.reducedMotion then "Matcha" else "Cream", function()
@@ -352,7 +354,7 @@ local function renderSettings(state: any)
 	toggle.Parent = c
 	-- The tutorial's skip lives here (not on screen) so the first minute shows one thing at a time.
 	if state.tutorial and not state.tutorial.done then
-		local t = card(80, 4)
+		local t = card(80, 5)
 		Theme.label("🎓 Tutorial", 22, Theme.Heading, Theme.C("Ink"), { Position = UDim2.fromOffset(16, 0), Size = UDim2.new(0, 200, 1, 0) }).Parent = t
 		Theme.button("Skip tutorial", "Cream", function()
 			Store.tutorial("skip")
@@ -428,7 +430,7 @@ function Menus.open(name: string)
 	modal.Visible = true
 	body.CanvasPosition = Vector2.zero
 	Theme.pop(modal)
-	AudioController.play("ui_open")
+	AudioController.play(if name == "recipes" then "book_open" else "ui_open")
 	render()
 end
 

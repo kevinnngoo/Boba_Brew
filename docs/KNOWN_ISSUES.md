@@ -4,7 +4,7 @@
 - **0.5.0 has not been run in Roblox Studio.** It was developed in a cloud container without Studio. The owner
   playtested 0.4.1 (fixed in 0.4.2). For 0.5.0, rendering, input, replication, DataStores and the new menus are
   verified only by the headless suite. See TESTING section B (B30–B34).
-- Figma variables still hold the old InkSoft and BrownSugar values (darkened in code in 0.5.0 for contrast).
+
 - No strict type-check run (luau-analyze unavailable here). Run Luau LSP/`luau-analyze` locally.
 
 ## Gameplay / content

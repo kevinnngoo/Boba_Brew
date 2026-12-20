@@ -17,6 +17,7 @@ local Guide = require(Shared.Logic.Guide)
 local Theme = require(script.Parent.Theme)
 local Store = require(script.Parent.Store)
 local AudioController = require(script.Parent.AudioController)
+local CupPreview = require(script.Parent.CupPreview)
 
 local HUD = {}
 HUD.root = nil :: Frame?
@@ -394,7 +395,23 @@ local function showResult(r: any)
 	end
 	if r.accepted then
 		local stars = string.rep("★", r.stars) .. string.rep("☆", 3 - r.stars)
-		line(stars, 44, Theme.Heading, "Gold", 1)
+		-- The drink you just made, beside its stars.
+		local row = Instance.new("Frame")
+		row.Name = "StarsRow"
+		row.BackgroundTransparency = 1
+		row.Size = UDim2.new(1, 0, 0, 64)
+		row.LayoutOrder = 1
+		local rl = Theme.list(row, true, 10)
+		rl.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		rl.VerticalAlignment = Enum.VerticalAlignment.Center
+		if recipe then
+			local thumb = CupPreview.thumbnail(row, recipe, UDim2.fromOffset(60, 64), false)
+			thumb.Name = "ServedCup"
+			thumb.LayoutOrder = 1
+			thumb.BackgroundTransparency = 1
+		end
+		Theme.label(stars, 44, Theme.Heading, Theme.C("Gold"), { Name = "Stars", LayoutOrder = 2, Size = UDim2.fromOffset(170, 56), TextXAlignment = Enum.TextXAlignment.Center }).Parent = row
+		row.Parent = resultCard
 		line(if r.stars == 3 then "Perfect cup!" elseif r.stars == 2 then "Great job!" else "Served with a smile!", 26, Theme.Heading, "Ink", 2)
 		local coins = "+" .. r.coins .. " 🪙   +" .. r.xp .. " XP"
 		if r.tip and r.tip > 0 then
@@ -444,6 +461,11 @@ local function showResult(r: any)
 		task.delay(0.3, function()
 			AudioController.play("coins")
 		end)
+		if (r.tip or 0) > 0 then
+			task.delay(0.6, function()
+				AudioController.play("tip_coins")
+			end)
+		end
 	else
 		line("Almost! 💭", 30, Theme.Heading, "Ink", 1)
 		line((r.customer or "The customer") .. " would like a remake of their " .. recipe.name .. ". No coins lost!", 17, Theme.Body, "Ink", 2)
@@ -531,11 +553,11 @@ local function onFx(kind: string, p: any)
 		end
 		if p.masteryUp then
 			local m = Economy.Mastery[p.masteryUp]
-			table.insert(later, { m.icon .. " " .. m.name .. " mastery: " .. Recipes.ById[p.recipeId].name .. "! +" .. (p.masteryReward or 0) .. " 🪙\nThis drink now pays +" .. math.floor(m.bonus * 100 + 0.5) .. "%.", "Gold" })
+			table.insert(later, { m.icon .. " " .. m.name .. " mastery: " .. Recipes.ById[p.recipeId].name .. "! +" .. (p.masteryReward or 0) .. " 🪙\nThis drink now pays +" .. math.floor(m.bonus * 100 + 0.5) .. "%.", "Gold", "mastery" })
 		end
 		if p.collection then
 			local col = Economy.Collections[p.collection]
-			table.insert(later, { "📖 Collection complete! New title: " .. col.title .. "  +" .. (p.collectionReward or 0) .. " 🪙", "Taro" })
+			table.insert(later, { "📖 Collection complete! New title: " .. col.title .. "  +" .. (p.collectionReward or 0) .. " 🪙", "Taro", "mastery" })
 		end
 		if p.newBest and p.seconds then
 			table.insert(later, { "⏱ New personal best: " .. Recipes.ById[p.recipeId].name .. " in " .. p.seconds .. "s", "Matcha" })
@@ -543,6 +565,9 @@ local function onFx(kind: string, p: any)
 		for i, t in later do
 			task.delay(2 + (i - 1) * 2.6 + (if p.leveledUp then 2.6 else 0), function()
 				HUD.toast(t[1], t[2])
+				if t[3] then
+					AudioController.play(t[3])
+				end
 			end)
 		end
 		if p.leveledUp then
@@ -926,7 +951,7 @@ function HUD.init(): Frame
 		renderOrder(state)
 		renderCoach(state)
 		Theme.reducedMotion = state.settings.reducedMotion == true
-		AudioController.setVolumes(state.settings.music, state.settings.sfx)
+		AudioController.setVolumes(state.settings.music, state.settings.sfx, state.settings.ambience)
 	end)
 	Store.onFx(onFx)
 	return root

@@ -9,23 +9,41 @@ local Theme = require(script.Parent.Theme)
 local AudioController = {}
 local musicGroup: SoundGroup
 local sfxGroup: SoundGroup
+local ambienceGroup: SoundGroup
 local sfxCache: { [string]: Sound } = {}
+local lastPlayed: { [string]: number } = {}
+local ambience: { [string]: Sound } = {}
 local rng = Random.new()
+local TweenService = game:GetService("TweenService")
+
+-- Same sound within this window is skipped (no machine-gun spam from fast taps).
+AudioController.MinGap = 0.07
+-- Music crossfade length (seconds).
+local FADE = 2
 
 local function group(name: string): SoundGroup
+	local existing = SoundService:FindFirstChild(name)
+	if existing then
+		existing:Destroy()
+	end
 	local g = Instance.new("SoundGroup")
 	g.Name = name
 	g.Parent = SoundService
 	return g
 end
 
+local function fade(s: Sound, to: number, t: number)
+	TweenService:Create(s, TweenInfo.new(t, Enum.EasingStyle.Sine), { Volume = to }):Play()
+end
+
 function AudioController.init()
 	musicGroup = group("BobaMusic")
 	sfxGroup = group("BobaSfx")
+	ambienceGroup = group("BobaAmbience")
 	Theme.onClick = function()
 		AudioController.play("ui_click")
 	end
-	-- Music: shuffled playlist, next track when one ends.
+	-- Music: shuffled playlist on two Sounds that crossfade, so tracks never cut hard.
 	local tracks = {}
 	for _, def in Audio.Music do
 		if def.id ~= "" then
@@ -33,10 +51,15 @@ function AudioController.init()
 		end
 	end
 	if #tracks > 0 then
-		local music = Instance.new("Sound")
-		music.Name = "Music"
-		music.SoundGroup = musicGroup
-		music.Parent = SoundService
+		local players = {}
+		for k = 1, 2 do
+			local m = Instance.new("Sound")
+			m.Name = "Music" .. k
+			m.SoundGroup = musicGroup
+			m.Parent = SoundService
+			players[k] = m
+		end
+		local active = 1
 		local order: { number } = {}
 		local pos = 0
 		local function nextTrack()
@@ -58,31 +81,79 @@ function AudioController.init()
 				pos = 1
 			end
 			local def = tracks[order[pos]]
-			music.SoundId = def.id
-			music.Volume = def.volume
-			music:Play()
+			local old = players[active]
+			active = 3 - active
+			local m = players[active]
+			m.SoundId = def.id
+			m.Volume = 0
+			m.TimePosition = 0
+			m:Play()
+			fade(m, def.volume, FADE)
+			if old.IsPlaying then
+				fade(old, 0, FADE)
+				task.delay(FADE + 0.1, function()
+					if old.Volume < 0.01 then
+						old:Stop()
+					end
+				end)
+			end
 		end
-		music.Ended:Connect(nextTrack)
+		AudioController._nextTrack = nextTrack
+		-- Start the next track FADE seconds before this one ends.
+		task.spawn(function()
+			while true do
+				task.wait(0.5)
+				local m = players[active]
+				local len = m.TimeLength
+				if (len > 0 and m.TimePosition >= len - FADE) or (not m.IsPlaying and m.TimePosition == 0 and len > 0) then
+					nextTrack()
+				end
+			end
+		end)
+		for _, m in players do
+			m.Ended:Connect(function()
+				if m == players[active] then
+					nextTrack()
+				end
+			end)
+		end
 		nextTrack()
 	end
-	local amb = Audio.Ambience.birds_wind
-	if amb and amb.id ~= "" then
-		local s = Instance.new("Sound")
-		s.Name = "Ambience"
-		s.SoundId = amb.id
-		s.Volume = amb.volume
-		s.Looped = true
-		s.SoundGroup = musicGroup
-		s.Parent = SoundService
-		s:Play()
+	-- Ambience beds: created now, faded in/out by setAmbience.
+	for key, def in Audio.Ambience do
+		if def.id ~= "" then
+			local s = Instance.new("Sound")
+			s.Name = "Ambience_" .. key
+			s.SoundId = def.id
+			s.Volume = 0
+			s.Looped = true
+			s.SoundGroup = ambienceGroup
+			s.Parent = SoundService
+			s:Play()
+			ambience[key] = s
+		end
+	end
+	AudioController.setAmbience({ birds_wind = true })
+end
+
+-- Which ambience beds should be audible. Missing keys fade out.
+function AudioController.setAmbience(on: { [string]: boolean })
+	for key, s in ambience do
+		local def = Audio.Ambience[key]
+		fade(s, if on[key] then def.volume else 0, 2.5)
 	end
 end
 
-function AudioController.play(name: string)
+function AudioController.play(name: string, pitch: number?)
 	local def = Audio.Sfx[name]
 	if not def or def.id == "" then
 		return
 	end
+	local now = os.clock()
+	if lastPlayed[name] and now - lastPlayed[name] < AudioController.MinGap then
+		return
+	end
+	lastPlayed[name] = now
 	local s = sfxCache[name]
 	if not s then
 		s = Instance.new("Sound")
@@ -99,15 +170,21 @@ function AudioController.play(name: string)
 		sfxCache[name] = s
 	end
 	local snd = s :: Sound
-	snd.PlaybackSpeed = 1 + (if def.pitchJitter then rng:NextNumber(-def.pitchJitter, def.pitchJitter) else 0)
+	snd.PlaybackSpeed = (pitch or 1) + (if def.pitchJitter then rng:NextNumber(-def.pitchJitter, def.pitchJitter) else 0)
 	snd.TimePosition = def.start or 0
 	snd:Play()
 end
 
-function AudioController.setVolumes(music: number, sfx: number)
+-- Sound for adding an ingredient, by its visual style (milk pours, syrup drips, pearls rattle...).
+function AudioController.ingredient(ing: any)
+	AudioController.play(Audio.StyleSfx[ing.style or ""] or "pour")
+end
+
+function AudioController.setVolumes(music: number, sfx: number, amb: number?)
 	if musicGroup then
 		musicGroup.Volume = music
 		sfxGroup.Volume = sfx
+		ambienceGroup.Volume = amb or ambienceGroup.Volume
 	end
 end
 

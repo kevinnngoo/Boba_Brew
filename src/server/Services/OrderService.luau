@@ -352,7 +352,7 @@ local function onSettings(player: Player, settings: any)
 	if not data then
 		return
 	end
-	for _, k in { "music", "sfx" } do
+	for _, k in { "music", "sfx", "ambience" } do
 		local v = settings[k]
 		if typeof(v) == "number" and v == v then
 			data.settings[k] = math.clamp(v, 0, 1)
