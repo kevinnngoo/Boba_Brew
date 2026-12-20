@@ -67,8 +67,8 @@ forever, so nobody can get stuck.
 | Milestone | Scope | Why this order |
 |---|---|---|
 | 0.5.0 |  Spec catalog (22 + 6 recipes, spec ingredients), recipe mastery, collections, daily special, perfect streak, personal bests, version in Settings, manifest, spec docs | Pillars A/D. Gives players goals at 5 / 15 / 30 min without new systems. |
-| **0.6.0** (this) | Drink-prep feel, full audio (3 groups, ambience, moods), day/night + rain, café decorating + naming, Recipe Lab | Owner's v0.6.0 brief, in its priority order. |
-| 0.7.0 | Employees (Cashier, Junior Barista, Server), Tier 3, customer journal, regulars, rush hour; 8 plots + plaza buildings | Owner roadmap: employees / customers / management. |
+| 0.6.0 | Drink-prep feel, full audio (3 groups, ambience, moods), day/night + rain, café decorating + naming, Recipe Lab | Owner's v0.6.0 brief, in its priority order. |
+| **0.7.0** (in progress) | ✅ Employees (Cashier, Junior Barista, Server) + Tier 3 "Boba Café" (code + tests, not playtested). ⏳ customer journal, regulars, rush hour; 8 plots + plaza buildings | Owner roadmap: employees / customers / management. |
 | 0.8.0 | Multiplayer: visits, sitting and ordering at friends' cafés, showcases, leaderboards, catering (anti-alt-farming, no stealing/PvP) | Owner roadmap. |
 | 0.9.0 | Friends playtest (PLAYTEST_GUIDE) and fixes | Owner roadmap. |
 | 1.0.0 | Launch (only with the owner's approval to publish) | Owner roadmap. |

@@ -32,7 +32,13 @@ Daily special is simulated as in the live game. Profiles are still assumptions.
 | First upgrade (5–8 min) | 6.3 ✅ | 4.2 (slightly early) | 2.7 (early) |
 | First new recipe (≤ 5 min) | 7.1 (late) | 4.6 ✅ | 2.8 ✅ |
 | Shop expansion (30–60 min, "goal" policy) | 46.0 ✅ | 29.8 ✅ | 17.2 (early) |
-| First employee (20–35 min) | n/a (employees not built) | | |
+| First employee (20–35 min, 0.7.0 "goal" policy) | 58 (late) | 35.3 ✅ (edge) | 20.5 ✅ |
+| Tier 3 café (0.7.0, no spec target) | never in 120 min | 92.7 | 52.1 |
+
+**0.7.0 staff:** one-time hires, no wages (nothing drains). The goal policy now saves for the cheapest available
+staff member before the next tier. The Cashier went from 250 to 180 🪙 so an average player hires in the 20–35 min
+window. Junior Barista: starter drinks only, 2-star coins × 45 % (6–7 🪙 per drink, about one per 40 s while the
+owner is active), no XP. The simulator assumes it never runs out of second guests, so that's an upper bound.
 
 Change that moved first-recipe from 9.3 → 4.6 min (average): new starter **Jasmine Milk Tea** at Lv 2 for 45 coins.
 Full output: [economy_sim_output.txt](economy_sim_output.txt).

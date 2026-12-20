@@ -14,6 +14,8 @@ Observe silently for the first 10 minutes. Note where people hesitate or ask for
 4. Ask them to visit a friend's shop.
 5. (0.6.0) After 20 min: "Make your café look like *yours*." Watch Decorate → placing → naming. Don't help.
 6. (0.6.0) Mention once that the shaker bench has a 🧪 Recipe Lab. Do they go hunting for secrets?
+7. (0.7.0) Use Studio test tools → "Tier 3 + all staff" on one tester. Ask: "What do Mika, Theo and Bao do?"
+   Can they tell without help? Does Bao feel helpful, or like it takes away their customers?
 
 ## Questionnaire (1–5 scale + one line why)
 1. First impression of the village and your shop?

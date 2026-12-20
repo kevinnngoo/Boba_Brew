@@ -9,7 +9,11 @@ local Recipes = require("src/shared/Config/Recipes")
 local Economy = require("src/shared/Config/Economy")
 local Ingredients = require("src/shared/Config/Ingredients")
 local Themes = require("src/shared/Config/Themes")
-local deps = { Recipes = Recipes, Economy = Economy, Ingredients = Ingredients, Themes = Themes }
+local Employees = require("src/shared/Config/Employees")
+local deps = { Recipes = Recipes, Economy = Economy, Ingredients = Ingredients, Themes = Themes, Employees = Employees }
+-- 0.7 staff assumptions: every accepted guest finds a seat (Server tip), and the Junior Barista
+-- finishes one drink per HELPER_CYCLE seconds while the player keeps playing (sim never goes AFK).
+local HELPER_CYCLE = Employees.Helper.workSeconds + Employees.Helper.restSeconds + 6
 local WALK_IN = 5 -- seconds for a new customer to walk to the counter (tier 1)
 
 local profiles = {
@@ -51,11 +55,26 @@ end
 
 -- Shopping policies:
 --  "cheapest": buys the cheapest affordable recipe/upgrade/theme as soon as possible.
---  "goal":     same, but once the shop expansion is unlocked by level, saves for it first.
+--  "goal":     same, but saves for the next staff hire first, then for the shop expansion once unlocked.
 local function shop(s, t, log, policy)
 	local bought = true
 	while bought do
 		bought = false
+		-- Staff are a goal of their own: hire the cheapest available one before saving for the next tier.
+		local hireNext = nil
+		for _, e in Employees.List do
+			if not s.data.employees[e.id] and s.data.shopTier >= e.tier and s:level() >= e.unlockLevel and (hireNext == nil or e.cost < hireNext.cost) then
+				hireNext = e
+			end
+		end
+		if hireNext and policy == "goal" then
+			if s.data.coins >= hireNext.cost and s:hire(hireNext.id) then
+				table.insert(log, { t = t, kind = "hire", id = hireNext.id, cost = hireNext.cost })
+				bought = true
+				continue
+			end
+			return
+		end
 		local nextTier = Economy.ShopTiers[s.data.shopTier + 1]
 		if nextTier and s:level() >= nextTier.unlockLevel and (policy == "goal" or s.data.coins >= nextTier.cost) then
 			if s.data.coins >= nextTier.cost and s:expand() then
@@ -82,9 +101,12 @@ local function shop(s, t, log, policy)
 		for _, th in Themes.List do
 			if th.cost > 0 and not s.data.cosmetics.owned[th.id] then consider(th.id, th.cost, th.unlockLevel, "theme") end
 		end
+		for _, e in Employees.List do
+			if not s.data.employees[e.id] and s.data.shopTier >= e.tier then consider(e.id, e.cost, e.unlockLevel, "hire") end
+		end
 		if best then
 			local ok
-			if kind == "recipe" then ok = s:learnRecipe(best) elseif kind == "upgrade" then ok = s:buyUpgrade(best) else ok = s:theme(best) end
+			if kind == "recipe" then ok = s:learnRecipe(best) elseif kind == "upgrade" then ok = s:buyUpgrade(best) elseif kind == "hire" then ok = s:hire(best) else ok = s:theme(best) end
 			if ok then
 				bought = true
 				table.insert(log, { t = t, kind = kind, id = best, cost = bestCost })
@@ -98,7 +120,8 @@ local function simulate(p, seed, policy)
 	local data = DataSchema.migrate(nil)
 	local s = ShopSession.new(deps, data)
 	local t, log = 0, {}
-	local m = { firstDrink = nil, firstPurchase = nil, firstRecipe = nil, bigUpgrade = nil, expand = nil }
+	local m = { firstDrink = nil, firstPurchase = nil, firstRecipe = nil, bigUpgrade = nil, expand = nil, firstHire = nil, tier3 = nil }
+	local helperClock = nil
 	local levelAt = {}
 	local earned = 0
 	local snapshots = {}
@@ -116,6 +139,7 @@ local function simulate(p, seed, policy)
 			local r = s:serve(t, special)
 			accepted = r.accepted
 			if accepted then
+				s:seatTip()
 				earned += data.coins - before
 				m.firstDrink = m.firstDrink or t
 				if r.leveledUp then levelAt[r.level] = t end
@@ -126,6 +150,13 @@ local function simulate(p, seed, policy)
 		else
 			t += WALK_IN + Economy.CustomerSpawnDelay[1] + rand() * (Economy.CustomerSpawnDelay[2] - Economy.CustomerSpawnDelay[1])
 		end
+		if s:isWorking("junior_barista") then
+			helperClock = helperClock or t
+			while t - helperClock >= HELPER_CYCLE do
+				helperClock += HELPER_CYCLE
+				earned += s:helperServe(s:helperOrder(rand))
+			end
+		end
 		local n = #log
 		shop(s, t, log, policy)
 		for i = n + 1, #log do
@@ -133,7 +164,9 @@ local function simulate(p, seed, policy)
 			m.firstPurchase = m.firstPurchase or e.t
 			if e.kind == "recipe" then m.firstRecipe = m.firstRecipe or e.t end
 			if e.cost >= 350 then m.bigUpgrade = m.bigUpgrade or e.t end
-			if e.kind == "expand" then m.expand = m.expand or e.t end
+			if e.kind == "expand" and e.id == "tier2" then m.expand = m.expand or e.t end
+			if e.kind == "expand" and e.id == "tier3" then m.tier3 = m.tier3 or e.t end
+			if e.kind == "hire" then m.firstHire = m.firstHire or e.t end
 		end
 		for _, mark in { 30, 60, 120 } do
 			if not snapshots[mark] and t >= mark * 60 then
@@ -150,9 +183,9 @@ end
 
 print(string.format("Boba Brew economy simulation: %d runs x %d min per profile x 2 shopping policies\n", RUNS, SESSION_MIN))
 for _, policy in { "cheapest", "goal" } do
-print("######## policy: " .. policy .. (if policy == "goal" then " (saves for the shop expansion once unlocked)" else " (buys the cheapest thing it can)"))
+print("######## policy: " .. policy .. (if policy == "goal" then " (saves for the next staff hire, then the shop expansion)" else " (buys the cheapest thing it can)"))
 for _, p in profiles do
-	local keys = { "firstDrink", "firstPurchase", "firstRecipe", "bigUpgrade", "expand" }
+	local keys = { "firstDrink", "firstPurchase", "firstRecipe", "bigUpgrade", "expand", "firstHire", "tier3" }
 	local agg, cnt = {}, {}
 	for _, k in keys do agg[k] = 0; cnt[k] = 0 end
 	local lv = {}
@@ -172,7 +205,7 @@ for _, p in profiles do
 		end
 	end
 	print("== " .. p.name .. string.format(" (%ds/drink, quality %.2f)", p.drinkSec, p.quality))
-	local labels = { bigUpgrade = "350+ purchase", expand = "tier 2 shop" }
+	local labels = { bigUpgrade = "350+ purchase", expand = "tier 2 shop", firstHire = "first staff hire", tier3 = "tier 3 café" }
 	for _, k in keys do
 		print(string.format("  %-14s %s  (%d/%d runs)", labels[k] or k, fmtMin(cnt[k] > 0 and agg[k] / cnt[k] or nil), cnt[k], RUNS))
 	end

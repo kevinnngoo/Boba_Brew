@@ -5,7 +5,7 @@ local Net = require(ReplicatedStorage:WaitForChild("Shared").Net)
 Net.setupServer()
 
 local Services = script.Services
-local order = { "PlayerDataService", "WorldService", "AtmosphereService", "BobaAnalytics", "CustomerService", "OrderService", "FurnitureService", "PurchaseService", "DevService" }
+local order = { "PlayerDataService", "WorldService", "AtmosphereService", "BobaAnalytics", "CustomerService", "OrderService", "FurnitureService", "EmployeeService", "PurchaseService", "DevService" }
 local loaded = {}
 for _, name in order do
 	loaded[name] = require(Services[name]) :: any

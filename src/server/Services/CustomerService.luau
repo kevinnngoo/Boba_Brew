@@ -16,6 +16,9 @@ local Util = require(Shared.Util)
 local C = Util.color
 
 local CustomerService = {}
+-- Staff (EmployeeService) listens here. ordered(player, npc): a guest at the counter just ordered.
+-- sipDone(player, seatCF): a seated guest finished their drink and is about to leave.
+CustomerService.listeners = { ordered = {}, sipDone = {} } :: { ordered: { (Player, any) -> () }, sipDone: { (Player, CFrame) -> () } }
 
 local FACES = {
 	idle = "• ᴗ •",
@@ -453,6 +456,9 @@ local function runCustomer(ctx: ShopCtx)
 		if not walkTo(npc, slotCF(ctx, idx)) then
 			return
 		end
+		if not table.find(ctx.line, npc) then
+			return -- a Junior Barista took this guest to the pickup window mid-step
+		end
 		face(npc, ctx.plot.queueCF)
 		if idx == 1 then
 			break
@@ -478,6 +484,9 @@ local function runCustomer(ctx: ShopCtx)
 	fillBubble(npc, order)
 	say(npc, pick(def.greetings), 3)
 	hop(npc)
+	for _, fn in CustomerService.listeners.ordered do
+		task.spawn(fn, ctx.player, npc)
+	end
 
 	-- Gentle patience: leave politely, no penalty. Infinite during the tutorial.
 	local patience = if order.tutorial then Economy.TutorialPatience else Economy.CustomerPatience + (ctx.patienceBonus or 0)
@@ -580,37 +589,22 @@ function CustomerService.lineLength(player: Player): number
 	return ctx and #ctx.line or 0
 end
 
--- React to a serve result from OrderService.
-function CustomerService.react(player: Player, result: any, snapshot: any)
-	local ctx = shops[player]
-	local npc = front(player)
-	if not ctx or not npc then
-		return
-	end
-	if not result.accepted then
-		npc.face.Text = FACES.thinking
-		say(npc, pick(npc.def.remake), 5)
-		task.delay(2.5, function()
-			if npc.state == "ordering" then
-				npc.face.Text = FACES.waiting
-			end
-		end)
-		return
-	end
+-- Served guest (by the player or a Junior Barista): carry the cup, find a seat, sip, leave.
+local function enjoy(ctx: ShopCtx, npc: Npc, snapshot: any, recipeId: string?, stars: number, perfect: boolean)
 	npc.state = "served"
 	removeFromLine(ctx, npc) -- the next customer can step up
 	npc.bubble.Enabled = false
 	npc.bubble:SetAttribute("Wanted", false)
-	npc.face.Text = if result.evaluation.perfect then FACES.starry else FACES.happy
+	npc.face.Text = if perfect then FACES.starry else FACES.happy
 	local line = pick(npc.def.happy)
-	if result.evaluation.stars == 1 then
+	if stars == 1 then
 		line = "Thank you! " .. line
 	end
 	say(npc, line, 4)
 	hop(npc)
-	hearts(npc, if result.evaluation.perfect then 5 elseif result.evaluation.stars >= 2 then 3 else 1)
+	hearts(npc, if perfect then 5 elseif stars >= 2 then 3 else 1)
 	-- Carry the actual drink the player made.
-	local cup = CupBuilder.build(snapshot, { recipeId = result.recipeId, anchored = false })
+	local cup = CupBuilder.build(snapshot, { recipeId = recipeId, anchored = false })
 	cup:ScaleTo(0.32)
 	cup:PivotTo(npc.rightArm.CFrame * CFrame.new(0, -1.1, -0.45))
 	local w = Instance.new("WeldConstraint")
@@ -647,7 +641,6 @@ function CustomerService.react(player: Player, result: any, snapshot: any)
 		TweenService:Create(npc.root, TweenInfo.new(0.3), { CFrame = seat * CFrame.new(0, HIP - 0.2, 0) }):Play()
 		npc.face.Text = FACES.happy
 		-- Enjoy the drink: a few sips (eyes close, tiny hop); a perfect cup earns a heart per sip.
-		local perfect = result.evaluation.perfect
 		for _ = 1, rng:NextInteger(2, 3) do
 			task.wait(rng:NextNumber(1.6, 2.6))
 			if not ctx.all[npc] then
@@ -662,12 +655,91 @@ function CustomerService.react(player: Player, result: any, snapshot: any)
 			npc.face.Text = if perfect then FACES.starry else FACES.happy
 		end
 		task.wait(rng:NextNumber(0.5, 1.5))
+		if ctx.all[npc] then
+			for _, fn in CustomerService.listeners.sipDone do
+				task.spawn(fn, ctx.player, seat)
+			end
+		end
 		ctx.seats[seatIndex] = nil
 		if ctx.all[npc] then
 			leave(ctx, npc)
 		end
 	end)
 end
+
+
+-- React to a serve result from OrderService.
+function CustomerService.react(player: Player, result: any, snapshot: any)
+	local ctx = shops[player]
+	local npc = front(player)
+	if not ctx or not npc then
+		return
+	end
+	if not result.accepted then
+		npc.face.Text = FACES.thinking
+		say(npc, pick(npc.def.remake), 5)
+		task.delay(2.5, function()
+			if npc.state == "ordering" then
+				npc.face.Text = FACES.waiting
+			end
+		end)
+		return
+	end
+	enjoy(ctx, npc, snapshot, result.recipeId, result.evaluation.stars, result.evaluation.perfect)
+end
+
+-- ------------------------------------------------------------------ Junior Barista (0.7.0)
+-- The guest second in line, if they are standing still at their spot (never one mid-step).
+function CustomerService.helperCandidate(player: Player): any?
+	local ctx = shops[player]
+	local npc = ctx and ctx.line[2]
+	if not npc or npc.state ~= "queued" then
+		return nil
+	end
+	local spot = slotCF(ctx, 2).Position + Vector3.new(0, HIP, 0)
+	if (npc.root.Position - spot).Magnitude > 0.6 then
+		return nil
+	end
+	return npc
+end
+
+function CustomerService.isAlive(player: Player, npc: any): boolean
+	local ctx = shops[player]
+	return ctx ~= nil and ctx.all[npc] == true
+end
+
+-- Step out of line to the pickup window and show the helper's order. The line closes up behind.
+function CustomerService.toPickup(player: Player, npc: any, order: any): boolean
+	local ctx = shops[player]
+	if not ctx or not ctx.all[npc] or not table.find(ctx.line, npc) or not ctx.plot.pickupCF then
+		return false
+	end
+	npc.state = "pickup"
+	npc.orderId = order.id
+	removeFromLine(ctx, npc)
+	task.spawn(function()
+		walkTo(npc, ctx.plot.pickupCF)
+		if ctx.all[npc] then
+			face(npc, ctx.plot.pickupCF)
+			fillBubble(npc, order)
+			npc.face.Text = FACES.waiting
+		end
+	end)
+	return true
+end
+
+-- The helper's drink is ready: same happy seat flow as a player serve (a fixed 2-star cup).
+function CustomerService.handOff(player: Player, npc: any, snapshot: any, recipeId: string, stars: number): boolean
+	local ctx = shops[player]
+	if not ctx or not ctx.all[npc] or npc.state ~= "pickup" then
+		return false
+	end
+	enjoy(ctx, npc, snapshot, recipeId, stars, false)
+	return true
+end
+
+-- NPC helpers shared with EmployeeService (staff are built and animated like customers).
+CustomerService.npc = { build = buildNpc, say = say, hop = hop, walkTo = walkTo, face = face, hearts = hearts }
 
 -- Exposed for headless smoke tests only.
 CustomerService._buildNpc = buildNpc

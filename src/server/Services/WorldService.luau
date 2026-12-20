@@ -33,6 +33,8 @@ export type Plot = {
 	seatCFs: { CFrame },
 	baseSeatCount: number,
 	tier2Seats: { CFrame },
+	pickupCF: CFrame,
+	staffPosts: { [string]: CFrame },
 	sign: TextLabel,
 	menu: TextLabel,
 	menuList: Frame,
@@ -648,6 +650,27 @@ local function buildShop(root: Instance, id: number, origin: CFrame, accentHex: 
 		surfaceText(star, Enum.NormalId.Back, "★ Tier 2 ★", C(Palette.Ink))
 		decor(star)
 		cosmetics.tier2 = patio
+
+		-- Tier 3 "Boba Café": a pickup window at the right end of the counter (the Junior Barista
+		-- hands drinks over here), a striped awning and a café sign above the tier-2 star.
+		local cafe = Instance.new("Model")
+		cafe.Name = "tier3"
+		local mat = newPart(cafe, Vector3.new(4, 0.12, 3), at(5.5, 0.06, 10.2), C(Palette.CreamLight), Enum.Material.Fabric)
+		decor(mat)
+		local pick = R(newPart(cafe, Vector3.new(4.4, 1.1, 0.25), at(5.5, 8.7, 8.4), accent), "accent")
+		surfaceText(pick, Enum.NormalId.Back, "🧋 Pickup", C(Palette.Ink))
+		decor(pick)
+		for _, x in { 3.4, 7.6 } do
+			vcyl(cafe, 3.6, 0.25, at(x, 6.9, 8.4), woodDark, Enum.Material.Wood)
+		end
+		for i = 0, 5 do
+			local stripe = newPart(cafe, Vector3.new(0.9, 0.2, 2.6), at(3.25 + i * 0.9, 9.7, 9.4) * CFrame.Angles(math.rad(-18), 0, 0), if i % 2 == 0 then accent else cream)
+			decor(stripe)
+		end
+		local cafeSign = R(newPart(cafe, Vector3.new(8, 1.6, 0.3), at(0, 19.4, 10.6), C(Palette.CreamLight)), "trim")
+		surfaceText(cafeSign, Enum.NormalId.Back, "☕ Boba Café ☕", C(Palette.Ink))
+		decor(cafeSign)
+		cosmetics.tier3 = cafe
 	end
 
 	local tier2Seats = {}
@@ -671,6 +694,13 @@ local function buildShop(root: Instance, id: number, origin: CFrame, accentHex: 
 		seatCFs = seatCFs,
 		baseSeatCount = #seatCFs,
 		tier2Seats = tier2Seats,
+		-- 0.7.0 staff: where the helped guest waits (faces -Z, the counter), and each role's post.
+		pickupCF = at(5.5, 0, 10.2),
+		staffPosts = {
+			register = at(-3.4, 1, 4.8) * CFrame.Angles(0, math.pi, 0), -- beside the register (it would hide the cashier's face), facing the street (+Z)
+			pickup = at(5.5, 1, 4.8) * CFrame.Angles(0, math.pi, 0), -- the pickup sign hangs above the barista's hat
+			patio = at(-5, 0.5, 12.8) * CFrame.Angles(0, math.pi, 0), -- on the tier-2 deck
+		},
 		sign = sign,
 		menu = menu,
 		menuList = menuList,
@@ -786,7 +816,7 @@ end
 -- Shows owned cosmetic upgrades, the tier-2 patio, and recolors the shop with its theme.
 function WorldService.applyCosmetics(plot: Plot, upgrades: { [string]: boolean }, tier: number?, themeId: string?, finish: { [string]: string }?)
 	for id, inst in plot.cosmetics do
-		local show = if id == "tier2" then (tier or 1) >= 2 else upgrades[id] == true
+		local show = if id == "tier2" then (tier or 1) >= 2 elseif id == "tier3" then (tier or 1) >= 3 else upgrades[id] == true
 		inst.Parent = if show then plot.model else nil
 	end
 	-- Seats: the patio adds four more.

@@ -40,6 +40,7 @@ export type RewardMods = {
 	masteryTier: number?, -- 0..#Economy.Mastery for this recipe BEFORE this serve
 	streak: number?, -- perfect streak INCLUDING this serve
 	special: boolean?, -- this recipe is today's daily special
+	staffTip: number?, -- extra tip on 2+ star drinks from hired staff
 }
 
 -- Mastery tier index (0 = none) for a recipe served `made` times.
@@ -89,6 +90,9 @@ function EconomyLogic.drinkReward(Economy: any, recipe: any, stars: number, larg
 	local tip = 0
 	if stars >= 2 and upgrades.tip_jar then
 		tip = EconomyLogic.upgradeEffect(Economy, "tip_jar", "tip") or 0
+	end
+	if stars >= 2 then
+		tip += m.staffTip or 0 -- hired staff (Cashier) add to happy-drink tips
 	end
 	local bonus = if isFirstDrink then Economy.FirstDrinkBonus else 0
 	local tierDef = Economy.Mastery and Economy.Mastery[m.masteryTier or 0]

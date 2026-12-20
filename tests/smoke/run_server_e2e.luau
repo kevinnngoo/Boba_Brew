@@ -20,7 +20,7 @@ end
 -- Boot the real server
 local Net = require("src/shared/Net")
 Net.setupServer()
-local names = { "PlayerDataService", "WorldService", "AtmosphereService", "BobaAnalytics", "CustomerService", "OrderService", "FurnitureService", "PurchaseService", "DevService" }
+local names = { "PlayerDataService", "WorldService", "AtmosphereService", "BobaAnalytics", "CustomerService", "OrderService", "FurnitureService", "EmployeeService", "PurchaseService", "DevService" }
 local S = {}
 for _, n in names do S[n] = require("src/server/Services/" .. n) end
 for _, n in names do S[n].Init() end
@@ -324,6 +324,79 @@ check("day/night + rain: lighting, lamp boost and workspace attributes follow th
 	assert(workspace:GetAttribute("Clock") == 7, "schedule resumes: t=0 is 07:00")
 end)
 
+check("staff: hire gates, cashier/server/junior NPCs, tier 3, helper only while you play, seat tips", function()
+	local Economy = require("src/shared/Config/Economy")
+	local Employees = require("src/shared/Config/Employees")
+	local data = S.PlayerDataService.get(ana)
+	local sess = S.OrderService.getSession(ana)
+	data.coins = 6000
+	data.xp = Economy.LevelXp[5] -- level 6
+	data.shopTier = 1
+	S.OrderService.refresh(ana)
+	advance(4)
+	assert(select(2, Shop(ana, "hire", "cashier")) == "tier", "staff need the tier-2 shop")
+	assert(select(2, Shop(ana, "hire", "boss")) == "unknown")
+	assert(Shop(ana, "expand", "next"))
+	assert(Shop(ana, "hire", "cashier"))
+	assert(lastState.employees.cashier == true and lastState.coins == 6000 - Economy.ShopTiers[2].cost - 180, "cashier hired + charged")
+	local staffFolder = plotA.model:FindFirstChild("Staff")
+	assert(staffFolder and staffFolder:FindFirstChild("Staff_cashier"), "cashier NPC at the register")
+	assert(sess:perk("patience") >= 45, "cashier patience perk")
+	advance(4) -- shop rate limiter: 5 calls, then 1.5/s
+	assert(select(2, Shop(ana, "hire", "cashier")) == "owned")
+	assert(select(2, Shop(ana, "hire", "junior_barista")) == "tier", "junior barista needs the café")
+	assert(Shop(ana, "hire", "server"))
+	assert(Shop(ana, "expand", "next"))
+	assert(lastState.shopTier == 3 and plotA.cosmetics.tier3.Parent == plotA.model, "Boba Café built")
+	assert(Shop(ana, "hire", "junior_barista"))
+	assert(staffFolder:FindFirstChild("Staff_server") and staffFolder:FindFirstChild("Staff_junior_barista"), "all three on shift")
+	local apron = staffFolder.Staff_junior_barista:FindFirstChild("Apron")
+	local tag
+	for _, d in apron:GetDescendants() do if d.Name == "NameTag" then tag = d end end
+	assert(tag and tag.Text == "Bao", "name on the apron")
+
+	-- AFK: the line fills, but Bao waits for the owner to start making drinks.
+	advance(60)
+	assert(S.CustomerService.lineLength(ana) >= 2, "line has a second guest, got " .. S.CustomerService.lineLength(ana))
+	assert((data.stats.helped or 0) == 0, "no helping while the owner is idle")
+	-- Owner gets busy: one cup action counts as activity.
+	at(anaHrp, plotA, "Brewer")
+	Act(ana, "trash")
+	assert(Act(ana, "cup", "cup_regular"))
+	local coins, xp = data.coins, data.xp
+	advance(45)
+	assert(data.stats.helped == 1, "Junior Barista served one guest, got " .. tostring(data.stats.helped))
+	local helped
+	for _, f in fx do if f.kind == "staff" and f.p.kind == "helped" then helped = f.p end end
+	assert(helped and helped.coins >= 1, "helped fx")
+	local recipe = require("src/shared/Config/Recipes").ById[helped.recipeId]
+	assert(recipe.tier == "starter", "starter recipe only")
+	assert(data.xp == xp, "no XP from helper drinks")
+	assert(data.coins >= coins + helped.coins, "helper coins paid")
+	-- The helped guest sits down, sips, and Theo collects the seat tip.
+	advance(30)
+	local tip
+	for _, f in fx do if f.kind == "staff" and f.p.kind == "seatTip" then tip = f.p end end
+	assert(tip and tip.coins == 2, "server seat tip")
+	assert(data.stats.seatTips >= 2)
+	-- Past the activity window (90s) plus a drink in progress, Bao stops starting new drinks.
+	advance(70)
+	local n = data.stats.helped
+	advance(90)
+	assert(data.stats.helped == n, "idle owner: no new helper drinks (" .. n .. " -> " .. data.stats.helped .. ")")
+	assert(staffFolder:FindFirstChild("Staff_junior_barista"), "Bao still on shift")
+end)
+
+check("Studio test tool 'staff' makes a full Boba Café for Ben", function()
+	local dev = remotes:FindFirstChild("Dev").OnServerInvoke
+	local ok, msg = dev(ben, "staff")
+	assert(ok, msg)
+	local data = S.PlayerDataService.get(ben)
+	assert(data.shopTier == 3 and data.employees.junior_barista and data.employees.cashier and data.employees.server)
+	local folder = plotB.model:FindFirstChild("Staff")
+	assert(folder and #folder:GetChildren() == 3, "three staff NPCs in Ben's shop")
+end)
+
 check("Studio test tools do not exist outside Studio", function()
 	local RunService = game:GetService("RunService")
 	remotes:FindFirstChild("Dev"):Destroy()
@@ -339,6 +412,7 @@ check("player leaving frees the shop and customer", function()
 	assert(plotA.model:GetAttribute("OwnerUserId") == 0)
 	assert(#plotA.model:FindFirstChild("Furniture"):GetChildren() == 0, "furniture cleared for the next owner")
 	assert(plotA.sign.Text == "Open Boba Shop")
+	assert(plotA.model:FindFirstChild("Staff") == nil, "staff go home with the owner")
 	assert(not S.CustomerService.isWaitingAtCounter(ana))
 end)
 

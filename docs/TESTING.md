@@ -35,6 +35,10 @@ Legend — **Automated** (runs code), **Static** (compile/syntax only), **Simula
 | 0.6.0 layout: decor bar on 9 devices clear of the thumbstick, jump button, chat, stats and menu (found and fixed: first version sat under the thumbstick and over the menu row) | Simulated (estimated sizes) | ✅ 836 checks, 0 problems |
 | Audio manifest: every ID in Config/Audio.luau is listed in AUDIO_ASSETS.md (test.sh step) | Automated | ✅ 41/41 |
 | Preview renders of the decorated yard, window corner and Recipe Lab bench (real WorldService + FurnitureLogic on the mock, three.js) | Simulated (approximate) | ✅ reviewed: [8](preview/8_decorated_yard.jpg), [9](preview/9_window_corner_inside.jpg), [10](preview/10_recipe_lab_bench.jpg); noticed yard pieces past the patio sit on the shared street (KNOWN_ISSUES) |
+| **0.7.0** staff rules: three roles gated by tier + level, hire charges once, junk ids refused, save sanitizer, Cashier patience/tip only while working (stacks with Comfy Stools), Server seat tip, helper orders starter-only with negative ids and never touch the player's order, helper pays a share with no XP/served stats, nothing when not hired or below its tier, anti-AFK window, helper cup matches its recipe; Tier 3 expansion | Automated | ✅ 95/95 unit tests total |
+| 0.7.0 server e2e: hire before Tier 2 → "tier"; Cashier/Server/Junior Barista NPCs spawn with name aprons; Tier 3 café built; idle owner → no helper drinks; one cup action → Bao serves the 2nd guest a starter drink (coins, no XP); the guest sits and Theo's seat tip arrives; idle again → no new helper drinks; Studio "staff" tool; staff removed when the owner leaves | Simulated | ✅ e2e 19/19 |
+| 0.7.0 UI: Staff cards show tier lock / level lock / Hire / On shift; helper toast; seat-tip toast throttle | Simulated | ✅ smoke 26/26 |
+| 0.7.0 preview renders: [Boba Café front](preview/11_boba_cafe_tier3.jpg), [pickup window](preview/12_pickup_window.jpg) | Simulated (approximate) | ✅ reviewed (found and fixed: register hid the cashier's face, pickup sign covered the barista's head, sign poles built as flat discs) |
 | **30-minute fresh-session playtest** (brief, phase 11) | Studio | ❌ **Not run** — no Roblox Studio in this environment. See B52. |
 | Type checking (luau-analyze strict) | Static | ❌ Not run — tool unavailable in this environment |
 
@@ -94,5 +98,11 @@ The owner playtested 0.4.1 and sent screenshots. The fixes are in 0.4.2, but no 
 | B49 | 0.6.0: rejoin after decorating | Every piece, finish and name comes back exactly | ☐ |
 | B50 | 0.6.0: Recipe Lab at the shaker bench | 🧪 button after the tutorial; a classic milk tea says "you already know it"; milk + strawberry + cloud foam at Lv 2 discovers Strawberry Dream once (+60) with confetti; a near miss gives "2 of 3 right" + a nudge | ☐ |
 | B51 | 0.6.0: performance (MicroProfiler, phone emulation) with every café furnished to 40 pieces + rain at night | Stable frame rate; note FPS / memory in PERFORMANCE.md | ☐ |
+| B53 | 0.7.0: Studio test tools → "Tier 3 + all staff" | Mika beside the register, Bao behind the pickup window, Theo on the patio; faces toward the street; name on each apron; nobody floats or sinks into the floor | ☐ |
+| B54 | 0.7.0: let a guest order with Mika hired | Mika says a greeting a moment after the guest's own line; the two speech bubbles don't overlap badly | ☐ |
+| B55 | 0.7.0: keep making drinks with a 3-guest line | Bao walks the **second** guest to the pickup mat, the line closes up, ~30 s later the guest gets a cup, says thanks and sits; "Bao made a …" toast; coins go up a little | ☐ |
+| B56 | 0.7.0: stop playing for 2 minutes (stand still) | Bao finishes any drink in progress, then waits; no new helper drinks while you idle | ☐ |
+| B57 | 0.7.0: a seated guest finishes | Theo walks out around the line to the table, says goodbye, walks back; seat-tip toast no more than every 25 s | ☐ |
+| B58 | 0.7.0: Upgrades → Staff on a phone | Cards readable; lock text fits; Hire works; toast names the new staff member | ☐ |
 | B52 | 0.6.0: **30-minute fresh session** (wipe save, play 30 min, note times) | First drink, first purchase, first furniture placed, first secret found; anything confusing or boring; any errors in Output | ☐ |
 | B25 | Time the first minute with a kid (9–12) who hasn't played | Note the second they first look confused; whether they find Skip; whether they read the coach line | ☐ |

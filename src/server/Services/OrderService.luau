@@ -10,6 +10,7 @@ local Recipes = require(Shared.Config.Recipes)
 local Ingredients = require(Shared.Config.Ingredients)
 local Economy = require(Shared.Config.Economy)
 local Themes = require(Shared.Config.Themes)
+local Employees = require(Shared.Config.Employees)
 local ShopSession = require(Shared.Logic.ShopSession)
 local DrinkLogic = require(Shared.Logic.DrinkLogic)
 local EconomyLogic = require(Shared.Logic.EconomyLogic)
@@ -24,7 +25,8 @@ local BobaAnalytics = require(Services.BobaAnalytics)
 
 local OrderService = {}
 
-local deps = { Ingredients = Ingredients, Recipes = Recipes, Economy = Economy, Themes = Themes }
+local deps = { Ingredients = Ingredients, Recipes = Recipes, Economy = Economy, Themes = Themes, Employees = Employees }
+local lastActive: { [Player]: number } = {} -- os.clock() of the last accepted drink action (staff anti-AFK)
 local sessions: { [Player]: any } = {}
 local rng = Random.new()
 local actLimiter = RateLimiter.new(14, 7)
@@ -99,6 +101,7 @@ local function pushState(player: Player)
 		collections = data.collections,
 		furniture = data.furniture,
 		finish = data.finish,
+		employees = data.employees,
 		plotId = (WorldService.get(player) or {} :: any).id,
 		memoryOnly = PlayerDataService.isMemoryOnly(),
 	})
@@ -144,7 +147,7 @@ local function refreshMenu(player: Player)
 	s.boardSpecial = s:dailySpecial(today())
 	WorldService.setMenu(plot, s:availableRecipes(), s.boardSpecial)
 	WorldService.applyCosmetics(plot, s.data.upgrades, s.data.shopTier, s.data.cosmetics.equipped.theme, s.data.finish)
-	CustomerService.configure(player, EconomyLogic.totalEffect(Economy, s.data.upgrades, "patience"), s:queueSize())
+	CustomerService.configure(player, s:perk("patience"), s:queueSize())
 end
 
 local function spawnAtShop(player: Player, char: Model)
@@ -288,7 +291,11 @@ local function onAct(player: Player, action: any, arg: any): (boolean, string?)
 		return false, "too_far"
 	end
 	if action == "serve" then
-		return handleServe(player)
+		local ok, err = handleServe(player)
+		if ok then
+			lastActive[player] = os.clock()
+		end
+		return ok, err
 	end
 	if action == "lab" then
 		local res = s:labTest()
@@ -313,6 +320,7 @@ local function onAct(player: Player, action: any, arg: any): (boolean, string?)
 	if not ok then
 		return false, err
 	end
+	lastActive[player] = os.clock()
 	if action == "cup" and not hadCup then
 		BobaAnalytics.funnel(player, 3, "FirstCup")
 	elseif action == "seal" then
@@ -348,6 +356,8 @@ local function onShop(player: Player, kind: any, id: any): (boolean, string?)
 		ok, err, how = s:theme(id)
 	elseif kind == "expand" then
 		ok, err = s:expand()
+	elseif kind == "hire" then
+		ok, err = s:hire(id)
 	else
 		return false, "bad_request"
 	end
@@ -357,9 +367,12 @@ local function onShop(player: Player, kind: any, id: any): (boolean, string?)
 		if how ~= "equipped" then
 			BobaAnalytics.funnel(player, 6, "FirstPurchase")
 		end
-		local names = { upgrade = "UpgradeBought", recipe = "RecipeLearned", theme = "ThemeChanged", expand = "ShopExpanded" }
+		local names = { upgrade = "UpgradeBought", recipe = "RecipeLearned", theme = "ThemeChanged", expand = "ShopExpanded", hire = "StaffHired" }
 		BobaAnalytics.event(player, names[kind], if kind == "expand" then data.shopTier else 1, { id = id })
 		refreshMenu(player)
+		for _, hook in OrderService.shopHooks do
+			hook(player, kind, id)
+		end
 		pushState(player)
 	end
 	return ok, err
@@ -427,7 +440,7 @@ local function setupPlayer(player: Player)
 	if player.Character then
 		spawnAtShop(player, player.Character)
 	end
-	CustomerService.startFor(player, plot, EconomyLogic.totalEffect(Economy, data.upgrades, "patience"), sessions[player]:queueSize())
+	CustomerService.startFor(player, plot, sessions[player]:perk("patience"), sessions[player]:queueSize())
 	for _, hook in OrderService.joinHooks do
 		hook(player, plot, data)
 	end
@@ -436,6 +449,8 @@ end
 
 -- Called once a player's save is loaded and their shop is claimed (FurnitureService uses it).
 OrderService.joinHooks = {} :: { (Player, any, any) -> () }
+-- Called after a successful Shop purchase (kind, id), e.g. EmployeeService on "hire" / "expand".
+OrderService.shopHooks = {} :: { (Player, string, string) -> () }
 
 function OrderService.Init()
 	StateEvent = Net.event(Net.Events.State)
@@ -459,6 +474,7 @@ function OrderService.Start()
 		CustomerService.stopFor(player)
 		WorldService.release(player)
 		sessions[player] = nil
+		lastActive[player] = nil
 		actLimiter:forget(player)
 		shopLimiter:forget(player)
 		miscLimiter:forget(player)
@@ -467,6 +483,15 @@ end
 
 function OrderService.getSession(player: Player)
 	return sessions[player]
+end
+
+-- When the owner last did a drink action (nil = not yet this session).
+function OrderService.lastActive(player: Player): number?
+	return lastActive[player]
+end
+
+function OrderService.fx(player: Player, kind: string, payload: any)
+	FxEvent:FireClient(player, kind, payload)
 end
 
 function OrderService.pushState(player: Player)

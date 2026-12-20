@@ -546,6 +546,22 @@ HUD._resetWelcome = function() -- headless tests: replay the brand-new-player ba
 	welcomeDone = false
 end
 
+-- Staff news. Seat tips come often, so they toast at most every 25s (coins still count every time).
+local lastSeatToast = -math.huge
+function HUD.staffMessage(p: any): (string?, string?)
+	if p.kind == "helped" then
+		local r = Recipes.ById[p.recipeId]
+		return string.format("🧋 %s made a %s for a guest! +%d 🪙", p.name or "Your barista", r and r.name or "drink", p.coins or 0), "Taro"
+	elseif p.kind == "seatTip" then
+		if os.clock() - lastSeatToast < 25 then
+			return nil
+		end
+		lastSeatToast = os.clock()
+		return string.format("🍽️ %s got a %d 🪙 tip from a happy guest!", p.name or "Your server", p.coins or 0), "Matcha"
+	end
+	return nil
+end
+
 local function onFx(kind: string, p: any)
 	if kind == "served" then
 		showResult(p)
@@ -600,6 +616,12 @@ local function onFx(kind: string, p: any)
 		HUD.toast("🔍 Secret recipe discovered: " .. r.name .. "! +" .. (p.coins or 0) .. " 🪙\nCustomers may now order it.", "Taro")
 		AudioController.play("recipe_discovered")
 		HUD.confetti(28)
+	elseif kind == "staff" then
+		local msg, color = HUD.staffMessage(p)
+		if msg then
+			HUD.toast(msg, color)
+			AudioController.play("tip_coins")
+		end
 	elseif kind == "lab" then
 		local msg, color, sound = HUD.labMessage(p)
 		if msg then

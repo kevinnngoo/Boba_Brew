@@ -1,5 +1,53 @@
 # Changelog
 
+## 0.7.0 (dev, in progress) — Staff & the Boba Café
+First part of the owner's v0.7 roadmap (employees / customers / management). **Not playtested in Studio:** there is
+no Studio in the build environment. Still to come in 0.7: customer journal, regulars, rush hour, 8 plots and plaza
+buildings.
+- **Staff.** Three employees, each hired once with coins. There are no wages, so a player's savings never drain.
+  Each one stands in the shop wearing a cream apron with their name on it.
+  - **Mika the Cashier** (Tier 2, Lv 3, 180 🪙): greets every guest who orders. +45 s customer patience and
+    +1 tip on 2- and 3-star drinks.
+  - **Theo the Server** (Tier 2, Lv 4, 400 🪙): when a seated guest finishes their drink, Theo walks over, says
+    goodbye and collects a 2 🪙 tip.
+  - **Bao the Junior Barista** (Tier 3, Lv 6, 900 🪙): takes the **second** guest in line to the new pickup window
+    and makes them a starter drink in about 30 s.
+    - Deliberately weaker than playing yourself: starter recipes only, a fixed 2-star cup, 45 % of the coins,
+      and no XP, mastery, streak or "served" stats.
+    - Bao only starts a drink while you did a drink action in the last 90 s, so leaving the game open does not
+      earn coins.
+- **Tier 3 "Boba Café"** (Lv 6, 1500 🪙):
+  - a third guest can queue
+  - a pickup window with a striped mini-awning and a "🧋 Pickup" sign
+  - a "☕ Boba Café ☕" sign above the shop
+- **Upgrades menu:** a new "👩‍🍳 Staff" section. Each card shows one of four states:
+  - why the staff member is locked: it needs a shop tier, or a level
+  - a Hire button (grey while you can't afford it)
+  - "✓ On shift" once hired
+- **Toasts:** "Bao made a Classic Milk Tea for a guest! +6 🪙". Theo's seat-tip toast shows at most every 25 s; the
+  coins count every time.
+- **Studio test tools:** "Tier 3 + all staff" jumps a test account to a full café.
+- **Save data:** new fields `employees` (a set of hired ids), `stats.helped` and `stats.seatTips`. Old saves get
+  them automatically, and the sanitizer drops anything that isn't `true`. DataSchema.Version is unchanged.
+- **Under the hood:**
+  - Rules live in the pure `Logic/EmployeeLogic` and `ShopSession` (hire, perk, helperOrder, helperServe,
+    seatTip). Tuning is in `Config/Employees.luau`.
+  - `EmployeeService` spawns the staff and runs their routines.
+  - CustomerService gained small hooks: `ordered` / `sipDone` listeners, helperCandidate, toPickup and handOff.
+    It now uses one shared "enjoy your drink" flow for player and helper serves.
+  - Upgrade and staff perks are now summed in one place: `ShopSession:perk`.
+- **Economy simulation** now hires staff and expands to Tier 3. Average player: first hire about 35 min, Tier 3
+  about 93 min. Skilled player: about 21 min and about 52 min. The Cashier's price was lowered from 250 to 180 to
+  land the first hire inside the spec's 20–35 min window.
+- **Verification:**
+  - 95 unit tests (13 new for staff and Tier 3).
+  - smoke 26/26 (a new staff menu check).
+  - e2e 19/19 (new: hiring gates, NPCs, Tier 3, helper only while you play, seat tips, the Studio "staff" tool).
+  - layout 836 checks, 0 problems.
+  - Two new preview renders: [11](docs/preview/11_boba_cafe_tier3.jpg) and
+    [12](docs/preview/12_pickup_window.jpg).
+  - **Nothing here has run in Roblox Studio.**
+
 ## 0.6.0 (dev) — Café life, game feel & customization
 Built from the owner's v0.6.0 brief. Their scope fallback was applied: employees, customer journal / regulars /
 rush hour, multiplayer features and the 8-plot town move to 0.7+. **Not playtested in Studio:** there is no Studio

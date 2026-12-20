@@ -33,8 +33,9 @@ src/client/            (StarterPlayerScripts.BobaClient)
 The spec's suggested tree maps onto these modules: RecipeCatalog → Config/Recipes, IngredientCatalog → Config/Ingredients,
 Economy → Config/Economy + Logic/EconomyLogic, DrinkService/OrderService → OrderService + Logic/ShopSession,
 UIController → HUD/Menus/StationPanel, DrinkController → StationPanel + CupPreview, TutorialController → Logic/Guide + HUD coach,
-EffectsController → HUD (flyCoins/confetti) + CustomerService (hearts). Services not built yet (EmployeeService, FurnitureService, QuestService)
-are listed in [SPEC_STATUS.md](SPEC_STATUS.md).
+EffectsController → HUD (flyCoins/confetti) + CustomerService (hearts). FurnitureService (0.6.0) and EmployeeService (0.7.0:
+staff NPCs; rules in Logic/EmployeeLogic + ShopSession, tuning in Config/Employees) are built. Services not built yet
+(QuestService, …) are listed in [SPEC_STATUS.md](SPEC_STATUS.md).
 
 ## Key decisions
 - **Server-authoritative pure core.** The client sends intents (`Act(action, arg)`), the server applies

@@ -63,6 +63,7 @@ manifest = {
         "last_studio_playtest": "0.4.1 by owner (feedback fixed in 0.4.2)",
         "0.5.0": "not playtested",
         "0.6.0": "not playtested (no Roblox Studio in the build environment; see docs/TESTING.md B35-B52)",
+        "0.7.0": "staff + Tier 3 not playtested (no Roblox Studio in the build environment; see docs/TESTING.md B53-B58)",
     }),
     "known_issues": old.get("known_issues", ["See docs/KNOWN_ISSUES.md and docs/SPEC_STATUS.md"]),
     "intended_place_id": old.get("intended_place_id"),

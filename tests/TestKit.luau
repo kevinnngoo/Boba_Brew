@@ -43,6 +43,7 @@ function T.deps()
 		Recipes = require("src/shared/Config/Recipes"),
 		Economy = require("src/shared/Config/Economy"),
 		Themes = require("src/shared/Config/Themes"),
+		Employees = require("src/shared/Config/Employees"),
 	}
 end
 

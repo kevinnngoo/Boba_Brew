@@ -4,6 +4,8 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Ingredients = require(Shared.Config.Ingredients)
 local Recipes = require(Shared.Config.Recipes)
 local Economy = require(Shared.Config.Economy)
+local Employees = require(Shared.Config.Employees)
+local EmployeeLogic = require(Shared.Logic.EmployeeLogic)
 local Themes = require(Shared.Config.Themes)
 
 local Theme = require(script.Parent.Theme)
@@ -26,12 +28,17 @@ local currentMenu: string? = nil
 local toastFn: (string, string?) -> () = function() end
 local render: () -> () -- defined below; tabs re-render the open menu
 
-local SHOP_ERRORS = { coins = "Not enough coins yet. Serve a few more drinks!", level = "Reach a higher shop level first!", owned = "You already have this!", max = "Your shop is fully expanded!" }
+local SHOP_ERRORS = { coins = "Not enough coins yet. Serve a few more drinks!", level = "Reach a higher shop level first!", owned = "You already have this!", max = "Your shop is fully expanded!", tier = "Expand your shop first so they have room to work!" }
 local BUY_TOASTS = {
 	recipe = "📖 New recipe learned! Customers can order it now.",
 	upgrade = "🛠 Upgrade bought!",
 	theme = "🎨 Your shop has a fresh new look!",
 	expand = "🏡 Shop expanded! A second customer can wait in line, and your patio is open.",
+	hire = "👋 Welcome to the team! Your new staff member is on shift.",
+}
+local EXPAND_TOASTS: { [number]: string } = {
+	[2] = BUY_TOASTS.expand,
+	[3] = "☕ Welcome to your Boba Café! A third guest can queue, and the pickup window is open for a Junior Barista.",
 }
 
 local function clear()
@@ -56,10 +63,10 @@ local function ingredientLine(r: any): string
 	return table.concat(parts, " + ")
 end
 
-local function buy(kind: string, id: string)
+local function buy(kind: string, id: string, okToast: string?)
 	local ok, err = Store.shop(kind, id)
 	if ok then
-		toastFn(BUY_TOASTS[kind] or "Done!", "Matcha")
+		toastFn(okToast or BUY_TOASTS[kind] or "Done!", "Matcha")
 		AudioController.play(if kind == "recipe" then "recipe_learned" else "upgrade")
 	else
 		AudioController.play("gentle_oops")
@@ -212,7 +219,7 @@ local function renderUpgrades(state: any)
 		else
 			local can = state.coins >= nextTier.cost
 			local b = Theme.button("Expand · " .. nextTier.cost .. " 🪙", if can then "Matcha" else "Stone", function()
-				buy("expand", "next")
+				buy("expand", "next", EXPAND_TOASTS[nextTier.tier])
 			end, { Size = UDim2.fromOffset(160, 50) })
 			b.TextSize = 17
 			b.Parent = side
@@ -221,8 +228,47 @@ local function renderUpgrades(state: any)
 			end
 		end
 	end
+	-- Staff (0.7.0): hired once, no wages.
+	Theme.label("👩‍🍳 Staff", 22, Theme.Heading, Theme.C("Ink"), { Name = "StaffHeader", LayoutOrder = 1, Size = UDim2.new(1, -16, 0, 30) }).Parent = body
+	for i, e in Employees.List do
+		local c = card(96, 1 + i)
+		c.Name = "Staff_" .. e.id
+		Theme.label(e.icon, 44, Theme.Heading, Theme.C("Ink"), { Size = UDim2.fromOffset(70, 80), Position = UDim2.fromOffset(10, 8), TextXAlignment = Enum.TextXAlignment.Center }).Parent = c
+		local info = Instance.new("Frame")
+		info.BackgroundTransparency = 1
+		info.Position = UDim2.fromOffset(90, 10)
+		info.Size = UDim2.new(1, -280, 1, -20)
+		Theme.list(info, false, 2).VerticalAlignment = Enum.VerticalAlignment.Top
+		info.Parent = c
+		Theme.label(e.npcName .. " · " .. e.name, 22, Theme.Heading, Theme.C("Ink")).Parent = info
+		Theme.label(e.description, 15, Theme.Body, Theme.C("InkSoft"), { Size = UDim2.new(1, 0, 0, 40) }).Parent = info
+		local side = Instance.new("Frame")
+		side.BackgroundTransparency = 1
+		side.AnchorPoint = Vector2.new(1, 0.5)
+		side.Position = UDim2.new(1, -10, 0.5, 0)
+		side.Size = UDim2.fromOffset(170, 80)
+		Theme.list(side, false, 4, Enum.HorizontalAlignment.Center)
+		side.Parent = c
+		local _, why = EmployeeLogic.canHire(Employees, { employees = state.employees or {}, shopTier = state.shopTier or 1, coins = state.coins }, state.level, e.id)
+		if why == "owned" then
+			Theme.label("✓ On shift", 20, Theme.Heading, Theme.C("Good"), { Name = "Hired", TextXAlignment = Enum.TextXAlignment.Center }).Parent = side
+		elseif why == "tier" then
+			local t = Economy.ShopTiers[e.tier]
+			Theme.label("🔒 Needs the " .. t.name, 15, Theme.Heading, Theme.C("InkSoft"), { Size = UDim2.new(1, 0, 0, 44), TextXAlignment = Enum.TextXAlignment.Center }).Parent = side
+		elseif why == "level" then
+			Theme.label("🔒 Reach Lv " .. e.unlockLevel, 17, Theme.Heading, Theme.C("InkSoft"), { TextXAlignment = Enum.TextXAlignment.Center }).Parent = side
+		else
+			local can = why == nil
+			local b = Theme.button("Hire · " .. e.cost .. " 🪙", if can then "Matcha" else "Stone", function()
+				buy("hire", e.id, "👋 " .. e.npcName .. " the " .. e.name .. " joined your shop!")
+			end, { Name = "Hire", Size = UDim2.fromOffset(160, 50) })
+			b.TextSize = 17
+			b.Parent = side
+		end
+	end
+	Theme.label("🛠 Upgrades", 22, Theme.Heading, Theme.C("Ink"), { LayoutOrder = 9, Size = UDim2.new(1, -16, 0, 30) }).Parent = body
 	for i, u in Economy.Upgrades do
-		local c = card(96, i)
+		local c = card(96, 10 + i)
 		Theme.label(u.icon, 44, Theme.Heading, Theme.C("Ink"), { Size = UDim2.fromOffset(70, 80), Position = UDim2.fromOffset(10, 8), TextXAlignment = Enum.TextXAlignment.Center }).Parent = c
 		local info = Instance.new("Frame")
 		info.BackgroundTransparency = 1
@@ -253,7 +299,7 @@ local function renderUpgrades(state: any)
 			b.Parent = side
 		end
 	end
-	local note = Theme.label("Bigger shop expansions arrive in a future update. 🏡", 15, Theme.Body, Theme.C("InkSoft"), { LayoutOrder = 999, TextXAlignment = Enum.TextXAlignment.Center })
+	local note = Theme.label("More staff and bigger shops arrive in future updates. 🏡", 15, Theme.Body, Theme.C("InkSoft"), { LayoutOrder = 999, TextXAlignment = Enum.TextXAlignment.Center })
 	note.Parent = body
 end
 

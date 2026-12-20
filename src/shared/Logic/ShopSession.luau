@@ -6,6 +6,7 @@
 local DrinkLogic = require(script.Parent.DrinkLogic)
 local RecipeLab = require(script.Parent.RecipeLab)
 local EconomyLogic = require(script.Parent.EconomyLogic)
+local EmployeeLogic = require(script.Parent.EmployeeLogic)
 
 local ShopSession = {}
 ShopSession.__index = ShopSession
@@ -206,6 +207,7 @@ function ShopSession.serve(self: any, now: number?, special: string?): ServeResu
 		masteryTier = tierBefore,
 		streak = self.streak,
 		special = isSpecial,
+		staffTip = self:staffPerk("tip"),
 	})
 	local before = self:level()
 	self.data.coins += reward.coins
@@ -363,6 +365,64 @@ function ShopSession.expand(self: any): (boolean, string?)
 	self.data.coins -= nextTier.cost
 	self.data.shopTier = nextTier.tier
 	return true
+end
+
+-- ------------------------------------------------------------------ staff (0.7.0)
+-- A numeric effect from staff who are hired AND working in the current tier.
+function ShopSession.staffPerk(self: any, key: string): number
+	local E = self.deps.Employees
+	if not E then
+		return 0
+	end
+	local working = {}
+	for _, e in E.List do
+		if EmployeeLogic.isWorking(E, self.data, e.id) then
+			working[e.id] = true
+		end
+	end
+	return EmployeeLogic.effect(E, working, key)
+end
+
+-- Upgrades + working staff, e.g. "patience".
+function ShopSession.perk(self: any, key: string): number
+	return EconomyLogic.totalEffect(self.deps.Economy, self.data.upgrades, key) + self:staffPerk(key)
+end
+
+function ShopSession.hire(self: any, id: any): (boolean, string?)
+	return EmployeeLogic.hire(self.deps.Employees, self.data, self:level(), id)
+end
+
+function ShopSession.isWorking(self: any, id: string): boolean
+	return self.deps.Employees ~= nil and EmployeeLogic.isWorking(self.deps.Employees, self.data, id)
+end
+
+-- Junior Barista: an order for the next guest in line. Starter recipes only; separate from the
+-- player's own order (negative ids so they never collide).
+function ShopSession.helperOrder(self: any, rand: () -> number): DrinkLogic.Order
+	self.nextHelperId = (self.nextHelperId or 0) - 1
+	return DrinkLogic.makeOrder(self.deps, self.nextHelperId, rand, EmployeeLogic.helperPool(self.deps.Recipes), {}, self:level())
+end
+
+-- Pay for a helper-made drink: a share of 2-star coins. No XP, mastery, streak or served stats.
+function ShopSession.helperServe(self: any, order: any): number
+	local recipe = self.deps.Recipes.ById[order.recipeId]
+	if not recipe or not self:isWorking("junior_barista") then
+		return 0
+	end
+	local coins = EmployeeLogic.helperCoins(self.deps.Employees.Helper, self.deps.Economy, recipe)
+	self.data.coins += coins
+	self.data.stats.helped = (self.data.stats.helped or 0) + 1
+	return coins
+end
+
+-- A seated guest finished their drink; a working Server collects the tip.
+function ShopSession.seatTip(self: any): number
+	local coins = self:staffPerk("seatTip")
+	if coins > 0 then
+		self.data.coins += coins
+		self.data.stats.seatTips = (self.data.stats.seatTips or 0) + coins
+	end
+	return coins
 end
 
 function ShopSession.queueSize(self: any): number

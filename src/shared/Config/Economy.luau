@@ -72,5 +72,7 @@ return {
 			description = "Your cozy starting stand." },
 		{ tier = 2, name = "Neighborhood Boba Shop", cost = 550, unlockLevel = 3, queue = 2,
 			description = "A second customer waits in line, plus a sunny patio with more seats." },
+		{ tier = 3, name = "Boba Café", cost = 1500, unlockLevel = 6, queue = 3,
+			description = "A third customer can queue, a pickup window opens for a Junior Barista, and your shop gets a café sign." },
 	},
 }

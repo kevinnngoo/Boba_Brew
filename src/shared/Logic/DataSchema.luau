@@ -14,7 +14,7 @@ function DataSchema.defaults(): { [string]: any }
 		upgrades = {}, -- [upgradeId] = true
 		tutorial = { done = false, step = 0 },
 		settings = { music = 0.6, sfx = 0.8, ambience = 0.7, reducedMotion = false },
-		stats = { served = 0, perfect = 0, remakes = 0, playSeconds = 0 },
+		stats = { served = 0, perfect = 0, remakes = 0, playSeconds = 0, helped = 0, seatTips = 0 },
 		receipts = {}, -- [purchaseId] = unix time (idempotent developer-product grants)
 		shopTier = 1,
 		cosmetics = { owned = {}, equipped = { theme = "classic" } },
@@ -25,6 +25,7 @@ function DataSchema.defaults(): { [string]: any }
 		furniture = { owned = { potted_fern = 1, chair_oak = 1 }, placed = {} }, -- placed = { {id,x,z,r} }
 		finish = { floor = "theme", wall = "theme", apron = "none" },
 		cafeName = "", -- raw text; re-filtered by Roblox TextService every time it is shown
+		employees = {}, -- 0.7.0 staff: [employeeId] = true (hired once, no wages)
 	}
 end
 
@@ -81,6 +82,14 @@ function DataSchema.sanitize(data: { [string]: any })
 	data.xp = nonNegInt(data.xp)
 	data.reputation = nonNegInt(data.reputation)
 	data.shopTier = math.max(1, nonNegInt(data.shopTier))
+	if typeof(data.employees) ~= "table" then
+		data.employees = {}
+	end
+	for k, v in data.employees do
+		if typeof(k) ~= "string" or v ~= true then
+			data.employees[k] = nil
+		end
+	end
 	for _, s in { "music", "sfx", "ambience" } do
 		local val = data.settings[s]
 		data.settings[s] = if typeof(val) == "number" and val == val then math.clamp(val, 0, 1) else 0.7

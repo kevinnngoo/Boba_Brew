@@ -7,12 +7,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Economy = require(Shared.Config.Economy)
+local Employees = require(Shared.Config.Employees)
 local DevCommands = require(Shared.Logic.DevCommands)
 local AtmosphereService = require(script.Parent.AtmosphereService)
 
 local Services = script.Parent
 local PlayerDataService = require(Services.PlayerDataService)
 local OrderService = require(Services.OrderService)
+local EmployeeService = require(Services.EmployeeService)
 
 local DevService = {}
 
@@ -39,10 +41,11 @@ function DevService.Start()
 		if not data then
 			return false, "Data not loaded yet"
 		end
-		local ok, msg = DevCommands.apply(Economy, data, cmd)
+		local ok, msg = DevCommands.apply(Economy, data, cmd, Employees)
 		if ok then
 			PlayerDataService.markDirty(player)
 			OrderService.refresh(player)
+			EmployeeService.sync(player)
 		end
 		return ok, msg
 	end

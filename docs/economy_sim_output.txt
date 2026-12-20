@@ -7,6 +7,8 @@ Boba Brew economy simulation: 200 runs x 120 min per profile x 2 shopping polici
   firstRecipe      7.1 min  (200/200 runs)
   350+ purchase     never   (0/200 runs)
   tier 2 shop       never   (0/200 runs)
+  first staff hire    never   (0/200 runs)
+  tier 3 café      never   (0/200 runs)
   levels: L2@6m L3@17m L4@34m L5@57m L6@86m L7@118m
   @ 30 min: unspent   68 coins, earned   455, level 3.1, drinks 21
   @ 60 min: unspent  121 coins, earned   980, level 4.9, drinks 42
@@ -18,6 +20,8 @@ Boba Brew economy simulation: 200 runs x 120 min per profile x 2 shopping polici
   firstRecipe      4.6 min  (200/200 runs)
   350+ purchase     never   (0/200 runs)
   tier 2 shop       never   (0/200 runs)
+  first staff hire    never   (0/200 runs)
+  tier 3 café      never   (0/200 runs)
   levels: L2@4m L3@11m L4@22m L5@36m L6@54m L7@79m L8@111m
   @ 30 min: unspent  104 coins, earned   721, level 4.0, drinks 29
   @ 60 min: unspent  115 coins, earned  1551, level 6.0, drinks 57
@@ -29,22 +33,26 @@ Boba Brew economy simulation: 200 runs x 120 min per profile x 2 shopping polici
   firstRecipe      2.8 min  (200/200 runs)
   350+ purchase   85.0 min  (200/200 runs)
   tier 2 shop    111.0 min  (40/200 runs)
+  first staff hire 111.7 min  (34/200 runs)
+  tier 3 café      never   (0/200 runs)
   levels: L2@3m L3@7m L4@13m L5@22m L6@32m L7@47m L8@65m L9@88m L10@114m
   @ 30 min: unspent  110 coins, earned  1332, level 5.1, drinks 39
   @ 60 min: unspent  152 coins, earned  2778, level 7.0, drinks 79
-  @120 min: unspent  219 coins, earned  5922, level 10.0, drinks 158
+  @120 min: unspent  218 coins, earned  5926, level 10.0, drinks 158
 
-######## policy: goal (saves for the shop expansion once unlocked)
+######## policy: goal (saves for the next staff hire, then the shop expansion)
 == Casual (age ~9, first session) (70s/drink, quality 0.55)
   firstDrink       1.6 min  (200/200 runs)
   firstPurchase    6.3 min  (200/200 runs)
   firstRecipe      7.1 min  (200/200 runs)
   350+ purchase   46.0 min  (200/200 runs)
   tier 2 shop     46.0 min  (200/200 runs)
-  levels: L2@6m L3@17m L4@34m L5@55m L6@80m L7@113m
+  first staff hire  54.9 min  (200/200 runs)
+  tier 3 café      never   (0/200 runs)
+  levels: L2@6m L3@17m L4@34m L5@55m L6@79m L7@111m
   @ 30 min: unspent  325 coins, earned   460, level 3.2, drinks 21
-  @ 60 min: unspent   80 coins, earned   998, level 5.0, drinks 43
-  @120 min: unspent  121 coins, earned  2100, level 6.9, drinks 90
+  @ 60 min: unspent  153 coins, earned  1004, level 5.0, drinks 43
+  @120 min: unspent  896 coins, earned  2160, level 7.0, drinks 91
 
 == Average (50s/drink, quality 0.72)
   firstDrink       1.2 min  (200/200 runs)
@@ -52,10 +60,12 @@ Boba Brew economy simulation: 200 runs x 120 min per profile x 2 shopping polici
   firstRecipe      4.6 min  (200/200 runs)
   350+ purchase   29.8 min  (200/200 runs)
   tier 2 shop     29.8 min  (200/200 runs)
-  levels: L2@4m L3@11m L4@22m L5@35m L6@49m L7@70m L8@96m L9@120m
-  @ 30 min: unspent  150 coins, earned   717, level 4.0, drinks 29
-  @ 60 min: unspent  119 coins, earned  1686, level 6.0, drinks 63
-  @120 min: unspent  162 coins, earned  3544, level 8.0, drinks 131
+  first staff hire  35.3 min  (200/200 runs)
+  tier 3 café    92.7 min  (200/200 runs)
+  levels: L2@4m L3@11m L4@22m L5@35m L6@49m L7@69m L8@93m L9@118m
+  @ 30 min: unspent  155 coins, earned   717, level 4.0, drinks 29
+  @ 60 min: unspent  432 coins, earned  1687, level 6.0, drinks 63
+  @120 min: unspent  132 coins, earned  3839, level 8.3, drinks 132
 
 == Skilled (34s/drink, quality 0.90)
   firstDrink       0.9 min  (200/200 runs)
@@ -63,8 +73,10 @@ Boba Brew economy simulation: 200 runs x 120 min per profile x 2 shopping polici
   firstRecipe      2.8 min  (200/200 runs)
   350+ purchase   17.2 min  (200/200 runs)
   tier 2 shop     17.2 min  (200/200 runs)
-  levels: L2@3m L3@7m L4@13m L5@20m L6@29m L7@40m L8@54m L9@71m L10@91m L11@115m
-  @ 30 min: unspent  104 coins, earned  1498, level 6.0, drinks 44
-  @ 60 min: unspent  146 coins, earned  3285, level 8.0, drinks 95
-  @120 min: unspent  254 coins, earned  7503, level 11.0, drinks 197
+  first staff hire  20.5 min  (200/200 runs)
+  tier 3 café    52.1 min  (200/200 runs)
+  levels: L2@3m L3@7m L4@13m L5@20m L6@28m L7@39m L8@52m L9@69m L10@88m L11@111m
+  @ 30 min: unspent  235 coins, earned  1516, level 5.9, drinks 45
+  @ 60 min: unspent  536 coins, earned  3348, level 8.0, drinks 96
+  @120 min: unspent  182 coins, earned  8031, level 11.0, drinks 198
 

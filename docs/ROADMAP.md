@@ -18,5 +18,6 @@
 1. **Studio playtest of 0.6.0** (owner): TESTING.md B35–B52, especially the 30-minute fresh session (B52).
 2. **Listen** to every sound (B38) and swap any that feel wrong (AUDIO_ASSETS.md has the steps).
 3. Fix what the playtest finds, then do the friends playtest (PLAYTEST_GUIDE.md) from a private test place.
-4. 0.7: employees, Tier 3, customer journal, regulars, rush hour, 8 plots and plaza buildings.
+4. 0.7: ✅ employees + Tier 3 (needs Studio check B53–B58); next: customer journal, regulars, rush hour, 8 plots
+   and plaza buildings.
 5. 0.8: multiplayer (visits, ordering at friends' cafés, showcases, leaderboards, catering).

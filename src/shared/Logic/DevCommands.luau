@@ -15,11 +15,27 @@ DevCommands.List = {
 	-- World-level (handled by DevService → AtmosphereService, not saved).
 	{ id = "rain", label = "Rain on/off" },
 	{ id = "night", label = "Day/night" },
+	-- 0.7.0: jump straight to a Boba Café with every staff member hired.
+	{ id = "staff", label = "Tier 3 + all staff" },
 }
 
 -- Mutates `data` in place (the live session keeps a reference to it). Returns ok, message.
-function DevCommands.apply(Economy: any, data: { [string]: any }, cmd: string): (boolean, string)
-	if cmd == "coins" then
+function DevCommands.apply(Economy: any, data: { [string]: any }, cmd: string, Employees: any?): (boolean, string)
+	if cmd == "staff" then
+		if not Employees then
+			return false, "No staff config"
+		end
+		local need = 1
+		for _, e in Employees.List do
+			need = math.max(need, e.unlockLevel)
+		end
+		data.xp = math.max(data.xp, Economy.LevelXp[need - 1] or 0)
+		data.shopTier = #Economy.ShopTiers
+		for _, e in Employees.List do
+			data.employees[e.id] = true
+		end
+		return true, "Boba Café with all staff"
+	elseif cmd == "coins" then
 		data.coins += 1000
 		return true, "+1,000 coins"
 	elseif cmd == "levelUp" then

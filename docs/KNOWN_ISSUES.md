@@ -23,6 +23,23 @@
 - Casual income (~12 coins/min) rests on assumed drink times; recheck after the first playtest.
 - Shop themes recolour walls/floor/trim/roof/awning; floor/wall finishes override just those two roles.
 
+## 0.7.0 specifics (staff + Tier 3)
+- **Staff walk through things.** Theo walks in straight lines (post → past the end of the queue → beside the
+  seat), like customers do. He can pass through furniture placed in the yard. NPCs don't collide, so nobody gets
+  stuck, but it may look odd.
+- **The helped guest leaves the line mid-queue.** Bao only takes a guest standing still at spot 2. The guest steps
+  sideways to the pickup mat (x = 5.5), passing about 4 studs from the guest at the counter.
+- **Staff idle animation is just a hop** (Bao hops every 3 s while "shaking"). There are no arm animations or cup
+  in hand yet.
+- **Three speech bubbles can be up at once** at the counter (guest greeting, Mika's greeting, Bao). Check that
+  they read well in Studio.
+- **Helper income** is about 6–7 🪙 per ~40 s while you play (starter recipes, 45 % share). The simulator assumes
+  a steady stream. Real numbers depend on how often there is a second guest in line.
+- **Server seat tips need a free seat.** A guest who takes their drink to go (patio full) leaves no tip.
+- Staff are tied to a shop tier. A saved hire never disappears, but staff only work at or above their tier.
+  Tiers can't go down today, so this only matters if a save is edited by hand.
+- Not built yet (rest of 0.7): customer journal, regulars, rush hour, 8 plots, plaza buildings.
+
 ## 0.6.0 specifics (check these first in Studio)
 - **Sounds:** none of the 41 have been listened to (17 are new in 0.6.0). Volumes come from measured loudness.
   The rain bed and café murmur are long loops; check that they loop without an audible seam.

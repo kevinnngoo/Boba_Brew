@@ -718,6 +718,49 @@ check("Recipe Lab: button on the shaker bench (not in the tutorial), every resul
 	Mock.runFor(0.2)
 end)
 
+check("Staff: hire cards show tier lock, level lock, hire button and on-shift; staff toasts", function()
+	local gui = Mock.localPlayer.PlayerGui
+	local function card(id)
+		for _, d in gui:GetDescendants() do if d.Name == "Staff_" .. id then return d end end
+		return nil
+	end
+	local function has(c, name)
+		for _, d in c:GetDescendants() do if d.Name == name then return d end end
+		return nil
+	end
+	local function texts(c)
+		local t = {}
+		for _, d in c:GetDescendants() do if d.ClassName == "TextLabel" or d.ClassName == "TextButton" then table.insert(t, d.Text) end end
+		return table.concat(t, " | ")
+	end
+	local st = fakeState({ addins = {}, toppings = {}, sealed = false }, nil, { done = true, step = 3 })
+	st.level, st.coins, st.shopTier, st.employees = 4, 300, 1, {}
+	Store._apply(st)
+	Menus.open("upgrades")
+	assert(card("cashier") and card("server") and card("junior_barista"), "three staff cards")
+	assert(texts(card("cashier")):find("Needs the Neighborhood Boba Shop", 1, true), "tier lock: " .. texts(card("cashier")))
+	Menus.close()
+	st.shopTier = 2
+	st.level = 3
+	Store._apply(st)
+	Menus.open("upgrades")
+	assert(has(card("cashier"), "Hire"), "cashier hire button at tier 2")
+	assert(texts(card("server")):find("Reach Lv 4", 1, true), "server level lock")
+	assert(texts(card("junior_barista")):find("Boba Café", 1, true), "junior barista needs tier 3")
+	Menus.close()
+	st.employees = { cashier = true }
+	Store._apply(st)
+	Menus.open("upgrades")
+	assert(has(card("cashier"), "Hired"), "on shift")
+	Menus.close()
+	local msg = HUD.staffMessage({ kind = "helped", name = "Bao", recipeId = "classic_milk_tea", coins = 5 })
+	assert(msg and msg:find("Bao made a Classic Milk Tea", 1, true), tostring(msg))
+	assert(HUD.staffMessage({ kind = "seatTip", name = "Theo", coins = 2 }), "first seat tip toasts")
+	assert(HUD.staffMessage({ kind = "seatTip", name = "Theo", coins = 2 }) == nil, "seat tips are throttled")
+	Store._fx("staff", { kind = "helped", name = "Bao", recipeId = "classic_milk_tea", coins = 5 })
+	Mock.runFor(0.2)
+end)
+
 Mock.runFor(30) -- let deferred/delayed UI work (toasts, auto-close loop) run
 for _, e in Mock.errors do failed += 1; print("FAIL (in thread) " .. e) end
 local dep = {}

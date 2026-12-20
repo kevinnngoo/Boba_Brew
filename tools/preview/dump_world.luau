@@ -73,6 +73,20 @@ npc(2, p1.queueCF * CFrame.new(0, 0, 4.5))
 npc(3, p1.seatCFs[1])
 npc(4, p1.seatCFs[2])
 npc(5, plots[2].queueCF, { recipeId = "classic_milk_tea", cup = "cup_regular", ice = "regular", sweet = "half" })
+-- 0.7.0: shop 5 is a tier-3 Boba Café with all three staff on shift and a guest at the pickup window.
+do
+	local p5 = plots[5]
+	WorldService.applyCosmetics(p5, { flower_boxes = true, fairy_lights = true }, 3, "ocean_breeze")
+	local Employees = require("src/shared/Config/Employees")
+	local EmployeeService = require("src/server/Services/EmployeeService")
+	for _, e in Employees.List do
+		EmployeeService._buildStaff(e, p5.staffPosts[e.post], workspace)
+	end
+	npc(6, p5.queueCF, { recipeId = "matcha_latte", cup = "cup_regular", ice = "regular", sweet = "half" })
+	npc(7, p5.queueCF * CFrame.new(0, 0, 4.5))
+	npc(8, p5.queueCF * CFrame.new(0, 0, 9))
+	npc(2, p5.pickupCF, { recipeId = "classic_milk_tea", cup = "cup_regular", ice = "regular", sweet = "regular" })
+end
 -- A finished drink on shop 1's counter.
 local okCup, cup = pcall(CupBuilder.build, { cup = "cup_large", tea = "black_tea", addins = { "strawberry", "milk" }, toppings = { "strawberry_pearls" }, sealed = true })
 if okCup and cup then
