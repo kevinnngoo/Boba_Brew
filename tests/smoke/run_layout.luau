@@ -157,9 +157,13 @@ for _, d in devices do
 	Mock.setInternal(gui, "AbsoluteSize", Vector2.new(vw - 2 * side, vh - TOP_BAR))
 	Mock.setInternal(gui, "AbsolutePosition", Vector2.new(side, TOP_BAR))
 	Mock.setInternal(UIS, "TouchEnabled", touch)
-	for _, scenario in { "hud", "station" } do
-		if scenario == "station" then StationPanel.open("Brewer", brewer) else StationPanel.close() end
-		HUD.setStationOpen(scenario == "station")
+	for _, scenario in { "hud", "station", "mixins" } do
+		-- "station" = the compact Brewer sheet, "mixins" = a full-size station panel.
+		if scenario == "station" then StationPanel.open("Brewer", brewer)
+		elseif scenario == "mixins" then StationPanel.open("Mixins", brewer)
+		else StationPanel.close() end
+		HUD.setStationOpen(scenario ~= "hud")
+		HUD._layout()
 		if pass == 3 then
 			HUD._resetWelcome()
 			Store._apply(fresh)
@@ -193,7 +197,7 @@ for _, d in devices do
 				end
 			end
 			-- Touch controls are hidden while a station panel is open, so zones only matter otherwise.
-			if scenario == "hud" or not touch then
+			if scenario == "hud" or not touch then -- touch controls hide while a panel is open
 				for zname, z in HUD.zones do
 					checks += 1
 					if overlap(a[2], z) then

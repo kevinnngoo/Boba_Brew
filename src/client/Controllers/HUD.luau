@@ -578,10 +578,12 @@ local function layout()
 	-- Station panel: full size at the bottom centre, unless it would sit under the desktop
 	-- chat window; then shrink it to fit below (or beside) the chat.
 	local sp = root:FindFirstChild("StationPanel") :: GuiObject?
+	local panelH = 340
 	if sp then
 		local spScale = sp:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
 		spScale.Parent = sp
-		local pw, ph = 700, 340
+		-- The Brewer uses a smaller bottom sheet; read the real size.
+		local pw, ph = sp.Size.X.Offset, sp.Size.Y.Offset
 		local k, cx = 1, W / 2
 		if zones.chat then
 			local chatBottom, chatRight = zones.chat.y + zones.chat.h, zones.chat.x + zones.chat.w
@@ -598,12 +600,13 @@ local function layout()
 		end
 		spScale.Scale = k
 		sp.Position = UDim2.new(0, cx, 1, -10)
+		panelH = ph * k
 	end
 	-- Short screens: the stat pills would sit under an open station panel.
-	statsFrame.Visible = not (stationOpen and H - 10 - 340 < 64)
+	statsFrame.Visible = not (stationOpen and H - 10 - panelH < 64)
 
 	-- While a station panel is open the coach would sit under it on short screens.
-	coachSuppressed = stationOpen and (H - 350) < 64 + 130
+	coachSuppressed = stationOpen and (H - 10 - panelH) < 64 + 130
 	applyCoachVisible()
 	if lastState then
 		renderOrder(lastState)

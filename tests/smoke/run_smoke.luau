@@ -151,6 +151,11 @@ Store.state = fakeState(empty, order)
 
 local HUD, StationPanel, Menus, WorldInteraction
 check("Client UI initialises (HUD, panel, menus, world interaction)", function()
+	-- A real character for the local player (the guide trail and auto-close read it).
+	local myChar = Instance.new("Model")
+	local myHrp = Instance.new("Part", myChar)
+	myHrp.Name = "HumanoidRootPart"
+	Mock.setInternal(Mock.localPlayer, "Character", myChar)
 	require("src/client/Controllers/AudioController").init()
 	HUD = require("src/client/Controllers/HUD")
 	StationPanel = require("src/client/Controllers/StationPanel")
@@ -279,7 +284,7 @@ check("First minute: welcome banner, progressive reveal, coach chip, step strip,
 	StationPanel.render(true)
 	local wanted, dimmed = nil, 0
 	for _, d in root.StationPanel:GetDescendants() do
-		if d.ClassName == "TextButton" and string.find(d.Text, "Black Tea", 1, true) then wanted = d end
+		if d.ClassName == "TextButton" and string.find(d.Text, "Black", 1, true) then wanted = d end
 		if d.ClassName == "TextButton" and d.BackgroundTransparency > 0.3 then dimmed += 1 end
 	end
 	assert(wanted and wanted:FindFirstChild("Badge") and wanted.Badge.Text == "Wants this!", "wanted tea is badged")
@@ -315,6 +320,73 @@ check("First minute: welcome banner, progressive reveal, coach chip, step strip,
 	Store._apply(fresh)
 	Mock.runFor(0.2)
 	assert(menu.Upgrades.Badge.Visible, "NEW! badge when the first upgrade is affordable")
+end)
+
+check("Compact Brewer sheet (600x224, tiles in one row, HOLD beside the meter); other stations stay full size", function()
+	local root = HUD.root
+	local panel = root.StationPanel
+	local function find(name) for _, d in panel:GetDescendants() do if d.Name == name then return d end end return nil end
+	local st = fakeState({ cup = "cup_regular", addins = {}, toppings = {} }, order)
+	st.level = 6
+	Store.state = st
+	StationPanel.open("Brewer", Instance.new("Part"))
+	StationPanel.render(true)
+	assert(panel.Size.X.Offset == 600 and panel.Size.Y.Offset == 224, "brewer is the compact sheet")
+	local row = find("TileRow")
+	assert(row and row.ScrollingDirection.Name == "X", "teas in one horizontal row")
+	local tiles = 0
+	for _, c in row:GetChildren() do if c.ClassName == "TextButton" then tiles += 1; assert(c.Size.X.Offset == 92, "square tiles") end end
+	assert(tiles == 6, "all six teas, got " .. tiles)
+	-- steep step
+	st.drink = { cup = "cup_regular", brewing = "black_tea", addins = {}, toppings = {} }
+	StationPanel.render(true)
+	local steepRow = find("SteepRow")
+	assert(steepRow and steepRow:FindFirstChild("HoldButton") and steepRow:FindFirstChild("SteepBar"), "HOLD sits beside the meter")
+	assert(steepRow.HoldButton.Size.Y.Offset >= 56, "big thumb target")
+	StationPanel.close()
+	Store.state = fakeState(empty, order)
+	StationPanel.open("Mixins", Instance.new("Part"))
+	StationPanel.render(true)
+	assert(panel.Size.X.Offset == 700 and panel.Size.Y.Offset == 340, "mixins keeps the full panel")
+	StationPanel.close()
+	HUD.setStationOpen(false)
+end)
+
+check("Guide trail: dots run from the player to the next station on the shop floor; ring around the station", function()
+	local GuideTrail = require("src/client/Controllers/GuideTrail")
+	local plot = WorldService.all()[5]
+	local brewer = plot.stations.Brewer
+	local floorTop = GuideTrail._floorY(brewer)
+	local floor = plot.model:FindFirstChild("Floor")
+	assert(math.abs(floorTop - (floor.Position.Y + floor.Size.Y / 2)) < 1e-3, "trail sits on the shop floor")
+	local hrp = Mock.localPlayer.Character.HumanoidRootPart
+	hrp.CFrame = CFrame.new(brewer.Position + Vector3.new(0, 0, 24))
+	GuideTrail.setTarget(brewer, true)
+	local n = GuideTrail.step(0.1)
+	assert(n >= 5, "a trail of dots, got " .. n)
+	local folder = workspace:FindFirstChild("BobaGuide")
+	local lastDist = math.huge
+	for i = 1, n do
+		local d = folder:FindFirstChild("TrailDot" .. i)
+		assert(d.Transparency < 1, "dot visible")
+		assert(not d.CanCollide and not d.CanQuery, "decor never blocks")
+		local dist = (Vector3.new(d.Position.X, 0, d.Position.Z) - Vector3.new(brewer.Position.X, 0, brewer.Position.Z)).Magnitude
+		assert(dist < lastDist, "dots lead toward the station")
+		assert(dist >= 3.4, "trail stops short of the station")
+		lastDist = dist
+	end
+	local ring = folder:FindFirstChild("NextRing")
+	assert(ring.Transparency < 1, "ring shows")
+	-- close to the station: trail hides, ring stays
+	hrp.CFrame = CFrame.new(brewer.Position + Vector3.new(0, 0, 5))
+	assert(GuideTrail.step(0.1) == 0, "no trail when you're already there")
+	-- after the first drink: ring only
+	hrp.CFrame = CFrame.new(brewer.Position + Vector3.new(0, 0, 24))
+	GuideTrail.setTarget(brewer, false)
+	assert(GuideTrail.step(0.1) == 0 and ring.Transparency < 1, "ring without trail after the first drink")
+	GuideTrail.setTarget(nil, false)
+	GuideTrail.step(0.1)
+	assert(ring.Transparency == 1, "nothing when there is no next station")
 end)
 
 Mock.runFor(30) -- let deferred/delayed UI work (toasts, auto-close loop) run

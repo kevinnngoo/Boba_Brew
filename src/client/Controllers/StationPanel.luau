@@ -43,6 +43,8 @@ local ERRORS: { [string]: string } = {
 }
 
 local panel: Frame
+local leftCol: Frame
+local rightCol: Frame
 local content: Frame
 local titleLabel: TextLabel
 local orderLine: TextLabel
@@ -53,6 +55,13 @@ local currentPart: BasePart? = nil
 local busy = false -- a minigame is running; don't rebuild under the player's finger
 local toastFn: (string, string?) -> () = function() end
 local lastSnapshotKey = ""
+
+-- Compact "bottom sheet" stations (Figma P3): smaller so the shop stays visible above it.
+-- Every other station keeps the full 700x340 panel.
+local FULL_SIZE = Vector2.new(700, 340)
+local COMPACT_SIZE: { [string]: Vector2 } = { Brewer = Vector2.new(600, 224) }
+local compact = false
+StationPanel.FULL_SIZE = FULL_SIZE
 
 local function actionError(err: string?)
 	toastFn(ERRORS[err or ""] or "Hmm, that didn't work. Try again!", "Strawberry")
@@ -119,12 +128,39 @@ local function tutorialActive(): boolean
 	return s ~= nil and s.tutorial ~= nil and not s.tutorial.done and ((s.stats and s.stats.served) or 0) == 0
 end
 
+-- One horizontally scrolling row of square tiles (compact panels).
+local function tileRow(order: number, cell: Vector2): ScrollingFrame
+	local sf = Instance.new("ScrollingFrame")
+	sf.Name = "TileRow"
+	sf.BackgroundTransparency = 1
+	sf.BorderSizePixel = 0
+	sf.Size = UDim2.new(1, 0, 0, cell.Y + 14)
+	sf.AutomaticCanvasSize = Enum.AutomaticSize.X
+	sf.CanvasSize = UDim2.new()
+	sf.ScrollingDirection = Enum.ScrollingDirection.X
+	sf.ScrollBarThickness = 4
+	sf.ScrollBarImageColor3 = Theme.C("BrownSugar")
+	sf.LayoutOrder = order
+	local l = Theme.list(sf, true, 8)
+	l.VerticalAlignment = Enum.VerticalAlignment.Top
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, 10) -- room for the "Wants this!" badge
+	pad.PaddingRight = UDim.new(0, 4)
+	pad.Parent = sf
+	sf.Parent = content
+	return sf
+end
+
 -- Ingredient button: icon + name, with Order badge, in-cup state and locks (never color-only).
-local function ingredientButton(parent: Instance, ing: any, inCup: boolean, wanted: boolean, onTap: () -> ()): TextButton
+local function ingredientButton(parent: Instance, ing: any, inCup: boolean, wanted: boolean, onTap: () -> (), tile: boolean?): TextButton
 	local level = state().level
 	local locked = ing.unlockLevel > level
 	local label = ing.icon .. "  " .. ing.name
-	if locked then
+	if tile then
+		-- Small square tile: big icon over a short name (drops the word "Tea").
+		local short = string.gsub(ing.name, " Tea$", "")
+		label = if locked then "🔒\nLv " .. ing.unlockLevel else ing.icon .. "\n" .. short
+	elseif locked then
 		label = "🔒 " .. ing.name .. "\nLv " .. ing.unlockLevel
 	elseif inCup then
 		label = "✓ " .. ing.name .. "\n(tap to remove)"
@@ -151,7 +187,7 @@ end
 -- ------------------------------------------------------------------ stations
 local function buildCups(order: number)
 	section("Grab a cup", order)
-	local g = grid(order + 1, Vector2.new(170, 64), 1)
+	local g = grid(order + 1, if compact then Vector2.new(170, 58) else Vector2.new(170, 64), 1)
 	local s = state()
 	for _, id in { "cup_regular", "cup_large" } do
 		local ing = Ingredients.ById[id]
@@ -168,14 +204,30 @@ local function steepMinigame(order: number)
 	busy = true
 	local s = state()
 	local teaName = Ingredients.ById[s.drink.brewing].name
-	section("Steep the " .. teaName .. "! Hold, then let go in the green zone.", order)
+	section(if compact then "HOLD, then let go in the green!" else "Steep the " .. teaName .. "! Hold, then let go in the green zone.", order)
+	-- Compact: meter and HOLD button side by side (one thumb, one glance).
+	local holder: Instance = content
+	if compact then
+		local row = Instance.new("Frame")
+		row.Name = "SteepRow"
+		row.BackgroundTransparency = 1
+		row.Size = UDim2.new(1, -10, 0, 64)
+		row.LayoutOrder = order + 1
+		row.Parent = content
+		holder = row
+	end
 	local bar = Instance.new("Frame")
-	bar.Size = UDim2.new(1, -10, 0, 38)
+	bar.Name = "SteepBar"
+	bar.Size = if compact then UDim2.new(1, -186, 0, 38) else UDim2.new(1, -10, 0, 38)
+	if compact then
+		bar.AnchorPoint = Vector2.new(0, 0.5)
+		bar.Position = UDim2.fromScale(0, 0.5)
+	end
 	bar.BackgroundColor3 = Theme.C("Cream")
 	bar.LayoutOrder = order + 1
 	Theme.corner(bar, 12)
 	Theme.stroke(bar)
-	bar.Parent = content
+	bar.Parent = holder
 	local bonus = EconomyLogic.totalEffect(Economy, s.upgrades or {}, "brewZone")
 	local zoneW = 0.16 + bonus
 	local zoneStart = 0.52 + math.random() * (0.3 - zoneW)
@@ -235,15 +287,22 @@ local function steepMinigame(order: number)
 		StationPanel.render(true)
 	end
 
-	btn = Theme.button("Hold to steep 🫖", "Strawberry", nil, { Size = UDim2.new(1, -10, 0, 60), LayoutOrder = order + 2 })
-	btn.Parent = content
+	if compact then
+		btn = Theme.button("HOLD 🫖", "Strawberry", nil, { Name = "HoldButton", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(1, 0.5), Size = UDim2.fromOffset(176, 64) })
+		btn.TextSize = 26
+		btn.TextWrapped = true
+		btn.Parent = holder
+	else
+		btn = Theme.button("Hold to steep 🫖", "Strawberry", nil, { Name = "HoldButton", Size = UDim2.new(1, -10, 0, 60), LayoutOrder = order + 2 })
+		btn.Parent = content
+	end
 	btn.MouseButton1Down:Connect(function()
 		if done or holding then
 			return
 		end
 		holding = true
 		AudioController.play("kettle_bubble")
-		btn.Text = "Steeping... let go in the green!"
+		btn.Text = if compact then "Let go in green!" else "Steeping... let go in the green!"
 		conn = RunService.RenderStepped:Connect(function(dt)
 			if not holding then
 				return
@@ -288,12 +347,13 @@ local function buildBrewer()
 		return
 	end
 	if recipe and not recipe.tea then
-		local l = Theme.label("This order has no tea! Head to the Mix-in Fridge. (You can still brew to experiment.)", 16, Theme.Body, Theme.C("BrownSugar"))
+		local l = Theme.label(if compact then "No tea in this order! Go to the Mix-in Fridge." else "This order has no tea! Head to the Mix-in Fridge. (You can still brew to experiment.)", 16, Theme.Body, Theme.C("BrownSugar"))
+		l.Name = "NoTea"
 		l.LayoutOrder = 0
 		l.Parent = content
 	end
 	section("Choose a tea", 1)
-	local g = grid(2, Vector2.new(150, 60), 2)
+	local g: Instance = if compact then tileRow(2, Vector2.new(92, 74)) else grid(2, Vector2.new(150, 60), 2)
 	for i, ing in Ingredients.List do
 		if ing.category == "tea" then
 			local wanted = recipe ~= nil and recipe.tea == ing.id
@@ -301,7 +361,11 @@ local function buildBrewer()
 				if act("brewStart", ing.id) then
 					AudioController.play("pour")
 				end
-			end)
+			end, compact)
+			if compact then
+				b.Size = UDim2.fromOffset(92, 74)
+				b.TextSize = 15
+			end
 			b.LayoutOrder = (if wanted then 0 elseif ing.unlockLevel > s.level then 200 else 100) + i
 		end
 	end
@@ -492,13 +556,34 @@ end
 local function updateHeader()
 	local s = state()
 	local r = orderRecipe()
-	if s and s.order and r then
+	if s and s.order and r and compact then
+		orderLine.Text = string.format("For %s: %s · %s", s.order.customer or "your customer", r.name, if s.order.cup == "cup_large" then "LARGE cup" else "Regular cup")
+	elseif s and s.order and r then
 		orderLine.Text = string.format("For %s: %s · %s · %s · %s", s.order.customer or "your customer", r.name,
 			if s.order.cup == "cup_large" then "LARGE cup" else "Regular cup", Ingredients.IceNames[s.order.ice], Ingredients.SweetNames[s.order.sweet])
 	else
 		orderLine.Text = "No order right now: experiment freely! Secret recipes are out there... 🔍"
 	end
-	trashBtn.Visible = s ~= nil and s.drink.cup ~= nil
+	trashBtn.Visible = s ~= nil and s.drink.cup ~= nil and not compact
+end
+
+-- Resize the panel and its columns for the station being opened.
+local function applySize(station: string)
+	compact = COMPACT_SIZE[station] ~= nil
+	local size = COMPACT_SIZE[station] or FULL_SIZE
+	panel.Size = UDim2.fromOffset(size.X, size.Y)
+	local leftW = if compact then 104 else 210
+	leftCol.Size = UDim2.new(0, leftW, 1, 0)
+	preview.frame.Size = if compact then UDim2.fromScale(1, 1) else UDim2.new(1, 0, 1, -62)
+	rightCol.Position = UDim2.fromOffset(leftW + 12, 0)
+	rightCol.Size = UDim2.new(1, -(leftW + 12), 1, 0)
+	titleLabel.TextSize = if compact then 22 else 26
+	orderLine.Position = UDim2.fromOffset(0, if compact then 28 else 34)
+	orderLine.Size = UDim2.new(1, if compact then -56 else 0, 0, if compact then 18 else 34)
+	orderLine.TextTruncate = if compact then Enum.TextTruncate.AtEnd else Enum.TextTruncate.None
+	local top = if compact then 50 else 72
+	content.Position = UDim2.fromOffset(0, top)
+	content.Size = UDim2.new(1, 0, 1, -top)
 end
 
 function StationPanel.render(force: boolean?)
@@ -530,7 +615,9 @@ function StationPanel.render(force: boolean?)
 		buildShakeSeal()
 	end
 	local nextSt = Guide.nextStation(orderRecipe(), s.order, s.drink)
-	if nextSt and nextSt ~= current and not busy then
+	-- The compact sheet has no room for both hints; "No tea" already says where to go.
+	local saidNext = compact and content:FindFirstChild("NoTea") ~= nil
+	if nextSt and nextSt ~= current and not busy and not saidNext then
 		local names = { Brewer = "Tea Brewer", Mixins = "Mix-in Fridge", Toppings = "Topping Bar", IceSugar = "Ice & Sugar", ShakeSeal = "Shaker & Sealer", Counter = "Counter" }
 		local n = Theme.label("Next stop: " .. names[nextSt] .. " →", 16, Theme.Heading, Theme.C("BrownSugar"))
 		n.LayoutOrder = 50
@@ -545,6 +632,7 @@ function StationPanel.open(station: string, part: BasePart)
 	current = station
 	currentPart = part
 	busy = false
+	applySize(station)
 	titleLabel.Text = TITLES[station]
 	panel.Visible = true
 	Theme.pop(panel)
@@ -575,6 +663,8 @@ function StationPanel.init(root: Instance, toast: (string, string?) -> ())
 	})
 	Theme.pad(panel, 12)
 	local left = Instance.new("Frame")
+	left.Name = "Left"
+	leftCol = left
 	left.BackgroundTransparency = 1
 	left.Size = UDim2.new(0, 210, 1, 0)
 	left.Parent = panel
@@ -603,6 +693,8 @@ function StationPanel.init(root: Instance, toast: (string, string?) -> ())
 	trashBtn.Parent = left
 
 	local right = Instance.new("Frame")
+	right.Name = "Right"
+	rightCol = right
 	right.BackgroundTransparency = 1
 	right.Position = UDim2.fromOffset(222, 0)
 	right.Size = UDim2.new(1, -222, 1, 0)
@@ -621,6 +713,7 @@ function StationPanel.init(root: Instance, toast: (string, string?) -> ())
 	layout.VerticalAlignment = Enum.VerticalAlignment.Top
 	content.Parent = right
 	panel.Parent = root
+	applySize("Mixins")
 
 	Store.onChange(function()
 		StationPanel.render()

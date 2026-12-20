@@ -1,6 +1,10 @@
 # Studio quickstart (first playtest)
 
-## 1. Get the game into Studio (≈10 min, once)
+## 1. Get the game into Studio
+**Fastest:** open the `BobaBrew.rbxl` file Claude sent you in chat (built with Rojo 7.4.4 from `main`).
+Double-click it, or in Studio use File → Open from File.
+
+**From the repo (≈10 min, once; use this to get newer changes):**
 1. Install **Rokit**: https://github.com/rojo-rbx/rokit (one installer).
 2. In a terminal, in this repo folder: `rokit install` (installs the pinned Rojo 7.4.4).
 3. Build the place: `rojo build -o BobaBrew.rbxl`, then double-click `BobaBrew.rbxl` to open it in Studio.

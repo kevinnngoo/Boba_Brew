@@ -13,6 +13,7 @@ local Store = require(script.Parent.Store)
 local AudioController = require(script.Parent.AudioController)
 local StationPanel = require(script.Parent.StationPanel)
 local HUD = require(script.Parent.HUD)
+local GuideTrail = require(script.Parent.GuideTrail)
 
 local WorldInteraction = {}
 local marker: BillboardGui
@@ -52,6 +53,9 @@ local function updateMarker(state: any)
 	local part = nextSt and stationPart(nextSt)
 	marker.Adornee = part
 	marker.Enabled = part ~= nil
+	-- Floor trail only for the very first drink; the ring stays as a gentle cue afterwards.
+	local firstDrink = not state.tutorial.done and ((state.stats and state.stats.served) or 0) == 0
+	GuideTrail.setTarget(part, firstDrink)
 	if nextSt then
 		markerLabel.Text = HUD.stationName(nextSt)
 	end
@@ -79,6 +83,7 @@ local function serve()
 end
 
 function WorldInteraction.init(_root: Instance)
+	GuideTrail.init()
 	marker = Instance.new("BillboardGui")
 	marker.Name = "NextMarker"
 	marker.Size = UDim2.fromOffset(190, 84)

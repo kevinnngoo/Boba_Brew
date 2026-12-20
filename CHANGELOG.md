@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.1 — Trail, ring and the compact Brewer
+- **Guide trail:** during the first drink, a wave of glowing dots on the shop floor leads from you to the
+  next station (stops 3.5 studs short; hides once you're within 7 studs). Client-only parts that never
+  collide, block clicks or catch raycasts.
+- **Station ring:** a soft breathing gold halo around the next station, shown with the ▼ marker.
+- **Compact Brewer sheet (Figma P3):** 600×224 instead of 700×340 so the shop stays visible. Teas are
+  square tiles in one row (wanted tea first, gold, "Wants this!"), the steep meter sits beside a big
+  HOLD button, and the order line is one short line. Other stations keep the full panel.
+- HUD layout reads the panel's real size (stats/coach hiding, chat avoidance); it re-runs when the
+  panel switches between compact and full.
+- First real Rojo 7.4.4 build of the project: builds cleanly; every script lands in the expected service.
+- Tests: compact Brewer sizes/tiles/HOLD placement; trail geometry (on the floor, toward the station,
+  stops short, hides when close, ring only after the first drink); layout test adds a full-size panel
+  pass (722 checks).
+
 ## 0.4.0 — The first minute (designed in Figma)
 Design file: https://www.figma.com/design/0sindhJyxZGN6L9DJGLYhp (row ① = the old HUD, row ② = this).
 - **Welcome banner** for a brand-new player: "WELCOME TO <name>'s Boba ☕", fades after 3 s.

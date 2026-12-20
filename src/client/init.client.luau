@@ -41,6 +41,10 @@ HUD.addMenuButton("⚙", "Settings", "Taro", function()
 end)
 
 local panel = root:WaitForChild("StationPanel") :: Frame
+-- Switching between the compact Brewer sheet and a full panel changes its size.
+panel:GetPropertyChangedSignal("Size"):Connect(function()
+	HUD._layout()
+end)
 panel:GetPropertyChangedSignal("Visible"):Connect(function()
 	HUD.setStationOpen(panel.Visible)
 	if panel.Visible then
