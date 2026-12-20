@@ -599,7 +599,36 @@ local function onFx(kind: string, p: any)
 		local r = Recipes.ById[p.recipeId]
 		HUD.toast("🔍 Secret recipe discovered: " .. r.name .. "! +" .. (p.coins or 0) .. " 🪙\nCustomers may now order it.", "Taro")
 		AudioController.play("recipe_discovered")
+		HUD.confetti(28)
+	elseif kind == "lab" then
+		local msg, color, sound = HUD.labMessage(p)
+		if msg then
+			HUD.toast(msg, color)
+			AudioController.play(sound)
+		end
 	end
+end
+
+-- Recipe Lab result → toast text, colour, sound (nil text for a secret: "discovered" toasts it).
+function HUD.labMessage(p: any): (string?, string, string)
+	local r = p.recipeId and Recipes.ById[p.recipeId]
+	if p.kind == "secret" then
+		return nil, "Taro", "ui_click"
+	elseif p.kind == "known" and r then
+		return "🧪 That's " .. r.name .. " — you already know it!", "Cream", "happy_customer"
+	elseif p.kind == "learnable" and r then
+		return "🧪 That's " .. r.name .. "! Learn it in the 📖 Recipe Book to sell it.", "Cream", "happy_customer"
+	elseif p.kind == "too_early" then
+		if r then
+			return "🧪 That's " .. r.name .. " — it unlocks at level " .. p.level .. ".", "Cream", "ui_click"
+		end
+		return "🧪 Something special is hiding in this cup... come back at level " .. p.level .. "!", "Taro", "book_open"
+	elseif p.kind == "close" then
+		return string.format("🧪 You're on the trail of a secret! %d of %d right.\n%s\nHint: %s", p.matched, p.total, p.nudge, p.hint), "Taro", "book_open"
+	elseif p.kind == "empty" then
+		return "🧪 Add a tea or a mix-in first.", "Cream", "gentle_oops"
+	end
+	return "🧪 Not a recipe yet — keep experimenting! Secret hints are in the 📖 Recipe Book.", "Cream", "ui_click"
 end
 
 -- ------------------------------------------------------------------ layout

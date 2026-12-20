@@ -42,6 +42,7 @@ local STATION_FOR: { [string]: string } = {
 	shakeStart = "ShakeSeal",
 	shakeFinish = "ShakeSeal",
 	seal = "ShakeSeal",
+	lab = "ShakeSeal", -- Recipe Lab notebook sits on the shaker bench
 	serve = "Counter",
 	remove = "", -- allowed anywhere in your shop (undo)
 	trash = "",
@@ -288,6 +289,24 @@ local function onAct(player: Player, action: any, arg: any): (boolean, string?)
 	end
 	if action == "serve" then
 		return handleServe(player)
+	end
+	if action == "lab" then
+		local res = s:labTest()
+		BobaAnalytics.event(player, "LabTest", 1, { result = res.kind })
+		if res.discovered then
+			PlayerDataService.markDirty(player)
+			BobaAnalytics.event(player, "RecipeDiscovered", 1, { recipe = res.recipeId, via = "lab" })
+			FxEvent:FireClient(player, "discovered", { recipeId = res.recipeId, coins = res.coins })
+			refreshMenu(player)
+			pushState(player)
+		end
+		-- Hidden recipes above your level stay unnamed.
+		local r = res.recipeId and Recipes.ById[res.recipeId]
+		if res.kind == "too_early" and r and r.hidden then
+			res.recipeId = nil
+		end
+		FxEvent:FireClient(player, "lab", res)
+		return true
 	end
 	local hadCup = s.drink.cup ~= nil
 	local ok, err, discovered = s:act(action, arg, os.clock())

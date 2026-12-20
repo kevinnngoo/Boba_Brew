@@ -679,6 +679,45 @@ check("Decorate: tabs, furniture grid by category, place flow with green/red gho
 	Menus.close()
 end)
 
+check("Recipe Lab: button on the shaker bench (not in the tutorial), every result has a message", function()
+	local st = fakeState({ cup = "cup_regular", tea = "black_tea", addins = { "milk" }, toppings = {} }, nil)
+	st.tutorial = { done = true, step = 3 }
+	st.stats = { served = 5 }
+	Store._apply(st)
+	Mock.runFor(0.1)
+	local part = Instance.new("Part")
+	StationPanel.open("ShakeSeal", part)
+	StationPanel.render(true)
+	local lab
+	for _, d in HUD.root.StationPanel:GetDescendants() do if d.Name == "LabButton" then lab = d end end
+	assert(lab, "lab button on the shaker panel")
+	StationPanel.close()
+	st.tutorial = { done = false, step = 1 }
+	st.stats = { served = 0 }
+	Store._apply(st)
+	Mock.runFor(0.1)
+	StationPanel.open("ShakeSeal", part)
+	StationPanel.render(true)
+	lab = nil
+	for _, d in HUD.root.StationPanel:GetDescendants() do if d.Name == "LabButton" then lab = d end end
+	assert(lab == nil, "no lab button during the tutorial")
+	StationPanel.close()
+	for _, p in {
+		{ kind = "known", recipeId = "classic_milk_tea" }, { kind = "learnable", recipeId = "taro_milk_tea" },
+		{ kind = "too_early", level = 6 }, { kind = "too_early", recipeId = "taro_milk_tea", level = 3 },
+		{ kind = "close", matched = 2, total = 3, nudge = "Try a different topping.", hint = "Something cloudy." },
+		{ kind = "nothing" }, { kind = "empty" },
+	} do
+		local msg = HUD.labMessage(p)
+		assert(type(msg) == "string" and #msg > 10, "message for " .. p.kind)
+	end
+	assert(HUD.labMessage({ kind = "secret", recipeId = "strawberry_cloud" }) == nil, "secret is announced by the discovery toast")
+	assert(not string.find(HUD.labMessage({ kind = "too_early", level = 6 }), "Golden", 1, true), "hidden recipe stays unnamed")
+	Store._fx("lab", { kind = "nothing" })
+	Store._fx("discovered", { recipeId = "strawberry_cloud", coins = 60 })
+	Mock.runFor(0.2)
+end)
+
 Mock.runFor(30) -- let deferred/delayed UI work (toasts, auto-close loop) run
 for _, e in Mock.errors do failed += 1; print("FAIL (in thread) " .. e) end
 local dep = {}

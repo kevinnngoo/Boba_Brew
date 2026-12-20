@@ -4,6 +4,7 @@
 -- The Roblox-facing OrderService is a thin wrapper that adds remotes, ownership and distance checks.
 
 local DrinkLogic = require(script.Parent.DrinkLogic)
+local RecipeLab = require(script.Parent.RecipeLab)
 local EconomyLogic = require(script.Parent.EconomyLogic)
 
 local ShopSession = {}
@@ -138,17 +139,37 @@ function ShopSession.act(self: any, action: string, arg: any, now: number): (boo
 	end
 	if action == "seal" then
 		local match = DrinkLogic.matchRecipe(self.deps, self.drink)
-		if match and match.hidden and match.unlockLevel <= self:level() then
-			local e = self:_recipeEntry(match.id)
-			if not e.discovered then
-				e.discovered = true
-				local reward = match.discoveryReward or 0
-				self.data.coins += reward
-				return true, nil, match.id
-			end
+		if match and self:_discover(match) then
+			return true, nil, match.id
 		end
 	end
 	return true
+end
+
+-- Mark a secret recipe discovered and pay its reward. Only ever once per recipe.
+function ShopSession._discover(self: any, r: any): boolean
+	if not r.hidden or r.unlockLevel > self:level() then
+		return false
+	end
+	local e = self:_recipeEntry(r.id)
+	if e.discovered then
+		return false
+	end
+	e.discovered = true
+	self.data.coins += r.discoveryReward or 0
+	return true
+end
+
+-- Recipe Lab: what is the drink in your hands? Never changes the drink. A secret match is
+-- discovered right here (same once-only reward as sealing it). Returns the RecipeLab result.
+function ShopSession.labTest(self: any): { [string]: any }
+	local res = RecipeLab.test(self.deps, self.drink, self:level(), self.data.recipes)
+	if res.kind == "secret" then
+		local r = self.deps.Recipes.ById[res.recipeId]
+		res.discovered = self:_discover(r)
+		res.coins = if res.discovered then r.discoveryReward or 0 else 0
+	end
+	return res
 end
 
 -- Serve the sealed drink to the active order. The drink is ALWAYS consumed (so it can never be

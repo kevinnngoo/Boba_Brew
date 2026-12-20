@@ -527,6 +527,17 @@ local function buildShop(root: Instance, id: number, origin: CFrame, accentHex: 
 		local shaker = vcyl(model, 2.4, 1.3, top * CFrame.new(1.6, 1.2, 0), Color3.fromRGB(225, 225, 232), Enum.Material.Metal)
 		ball(model, 1.3, top * CFrame.new(1.6, 2.4, 0), accent)
 		local _ = shaker
+		-- Recipe Lab corner (0.6.0): notebook + beaker + a label on the bench front (+Z faces the room).
+		local book = newPart(model, Vector3.new(1.6, 0.18, 1.2), top * CFrame.new(0, 0.1, 2.5) * CFrame.Angles(0, 0.2, 0), C(Palette.Taro))
+		decor(book)
+		local pages = newPart(model, Vector3.new(1.45, 0.1, 1.05), top * CFrame.new(0, 0.22, 2.5) * CFrame.Angles(0, 0.2, 0), C(Palette.CreamLight))
+		decor(pages)
+		local beaker = vcyl(model, 0.9, 0.6, top * CFrame.new(1.2, 0.45, 2.7), Color3.fromRGB(190, 230, 214), Enum.Material.Glass)
+		beaker.Transparency = 0.35
+		decor(beaker)
+		local labSign = newPart(model, Vector3.new(3.6, 0.9, 0.1), top * CFrame.new(0, -1.2, 3.58), C(Palette.CreamLight))
+		decor(labSign)
+		surfaceText(labSign, Enum.NormalId.Back, "🧪 Recipe Lab", C(Palette.Ink))
 		local hit = newPart(model, Vector3.new(7, 4, 4), top * CFrame.new(0, 2, 0), Color3.new(1, 1, 1))
 		hit.Transparency = 1
 		decor(hit)

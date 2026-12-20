@@ -200,6 +200,31 @@ check("Studio test tools: coins, level up, wipe save (keeps the session lock)", 
 	assert(select(1, Dev(ben, "explode")) == false and select(1, Dev(ben, 42)) == false)
 end)
 
+check("Recipe Lab: tests the drink in hand at the shaker bench, discovers a secret once, keeps the drink", function()
+	local sess = S.OrderService.getSession(ana)
+	local data = S.PlayerDataService.get(ana)
+	advance(2)
+	at(anaHrp, plotA, "Brewer")
+	assert(select(2, Act(ana, "lab")) == "too_far", "lab is on the shaker bench")
+	at(anaHrp, plotA, "ShakeSeal")
+	data.xp = math.max(data.xp, require("src/shared/Config/Economy").LevelXp[1])
+	sess.drink = { cup = "cup_regular", addins = { "milk", "strawberry" }, toppings = { "cream_foam" }, shaken = false, sealed = false }
+	data.recipes.strawberry_cloud = nil
+	local coins = data.coins
+	fx = {}
+	assert(Act(ana, "lab"))
+	local labFx, disc
+	for _, f in fx do if f.kind == "lab" then labFx = f.p elseif f.kind == "discovered" then disc = f.p end end
+	assert(labFx and labFx.kind == "secret" and disc and disc.recipeId == "strawberry_cloud", "secret discovered via the lab")
+	assert(data.coins == coins + 60 and data.recipes.strawberry_cloud.discovered)
+	assert(#sess.drink.addins == 2 and sess.drink.toppings[1] == "cream_foam", "drink untouched")
+	fx = {}
+	assert(Act(ana, "lab"))
+	assert(data.coins == coins + 60, "no second reward")
+	for _, f in fx do assert(f.kind ~= "discovered", "no second discovery") end
+	sess.drink = { cup = "cup_regular", addins = {}, toppings = {}, shaken = false, sealed = false }
+end)
+
 check("café decorating: buy, place, move, store, finishes, filtered name — only in your own shop", function()
 	local Decor = remotes:FindFirstChild("Decor").OnServerInvoke
 	local data = S.PlayerDataService.get(ana)

@@ -521,6 +521,21 @@ local function shakeMinigame(order: number)
 	end)
 end
 
+-- Recipe Lab: ask what this drink is (never uses it up). Hidden during the tutorial.
+local function labButton(order: number)
+	local d = state().drink
+	if tutorialActive() or not (d.tea or #d.addins > 0) then
+		return
+	end
+	local b = Theme.button("🧪 Test in Recipe Lab", "Taro", function()
+		if not busy then
+			act("lab")
+		end
+	end, { Name = "LabButton", Size = UDim2.new(1, -10, 0, 46), LayoutOrder = order })
+	b.TextSize = 17
+	b.Parent = content
+end
+
 local function buildShakeSeal()
 	local d = state().drink
 	if d.sealed then
@@ -528,6 +543,7 @@ local function buildShakeSeal()
 		local l = Theme.label("Bring it to the counter and serve your customer. 🛎️", 16, Theme.Body, Theme.C("InkSoft"))
 		l.LayoutOrder = 2
 		l.Parent = content
+		labButton(3)
 		return
 	end
 	if not d.shaken then
@@ -550,6 +566,7 @@ local function buildShakeSeal()
 		end
 	end, { Size = UDim2.new(1, -10, 0, 54), LayoutOrder = 10 })
 	seal.Parent = content
+	labButton(11)
 end
 
 -- ------------------------------------------------------------------ render & lifecycle
