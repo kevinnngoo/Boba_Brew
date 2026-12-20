@@ -199,7 +199,7 @@ local function isGui(c) return ISA[c] and table.find(ISA[c], "GuiObject") end
 function Inst.new(className, parent)
 	M.created += 1
 	M.byClass[className] = (M.byClass[className] or 0) + 1
-	local self = { __t = "Instance", ClassName = className, Name = className, _children = {}, _attrs = {}, _signals = {}, _props = {} }
+	local self = { __t = "Instance", ClassName = className, Name = className, _children = {}, _attrs = {}, _attrSignals = {}, _signals = {}, _props = {} }
 	for k, v in DEFAULTS do self._props[k] = v end
 	if className == "Part" or className == "SpawnLocation" then
 		self._props.Size = V3.new(4, 1, 2); self._props.CFrame = CF.new()
@@ -299,7 +299,17 @@ function Inst:WaitForChild(n)
 end
 function Inst:Destroy() self.Parent = nil; rawset(self, "_destroyed", true) end
 function Inst:ClearAllChildren() for _, c in self:GetChildren() do c:Destroy() end end
-function Inst:SetAttribute(k, v) self._attrs[k] = v end
+function Inst:SetAttribute(k, v)
+	local old = self._attrs[k]
+	self._attrs[k] = v
+	local sig = self._attrSignals and self._attrSignals[k]
+	if sig and old ~= v then sig:Fire() end
+end
+function Inst:GetAttributeChangedSignal(k)
+	self._attrSignals = self._attrSignals or {}
+	self._attrSignals[k] = self._attrSignals[k] or Signal.new()
+	return self._attrSignals[k]
+end
 function Inst:GetAttribute(k) return self._attrs[k] end
 function Inst:GetPropertyChangedSignal(p) check(self, p, false); return Signal.new() end
 function Inst:GetPivot() return self.PrimaryPart and self.PrimaryPart.CFrame or CF.new() end
@@ -394,6 +404,14 @@ function M.install(sharedPathProxy)
 			return { Min = a, Max = b }
 		end,
 	}
+	_G.NumberSequence = { new = function(a, b)
+		assert(type(a) == "number" or type(a) == "table", "NumberSequence.new: number or keypoints")
+		return { Keypoints = if type(a) == "table" then a else { { Time = 0, Value = a }, { Time = 1, Value = b or a } } }
+	end }
+	_G.ColorSequence = { new = function(a, b)
+		assert(type(a) == "table", "ColorSequence.new: Color3 or keypoints")
+		return { Keypoints = { { Time = 0, Value = a }, { Time = 1, Value = b or a } } }
+	end }
 	_G.Enum = EnumRoot
 	_G.TweenInfo = { new = function(...) return { ... } end }
 	_G.Random = { new = function() return { NextNumber = function(_, a, b) return (a or 0) + ((b or 1) - (a or 0)) * 0.5 end, NextInteger = function(_, a, b) return a end } end }

@@ -1,0 +1,75 @@
+--!strict
+-- Day/night + gentle rain for Boba Bay. Rules live in Logic/Weather (pure, unit-tested); this
+-- service only applies them: Lighting, lamp brightness, and workspace attributes the client
+-- reads for rain particles, ambience and music mood ("Clock", "Night", "Rain").
+local Lighting = game:GetService("Lighting")
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Atmosphere = require(Shared.Config.Atmosphere)
+local Weather = require(Shared.Logic.Weather)
+
+local AtmosphereService = {}
+-- Studio test overrides (DevService): nil = follow the schedule.
+AtmosphereService.forceRain = nil :: number?
+AtmosphereService.forceClock = nil :: number?
+
+local lamps: { { light: PointLight, base: number } } = {}
+
+local function now(): number
+	local ok, t = pcall(function()
+		return workspace:GetServerTimeNow()
+	end)
+	return if ok and typeof(t) == "number" then t else os.time()
+end
+
+local function lerp(a: number, b: number, t: number): number
+	return a + (b - a) * t
+end
+
+function AtmosphereService.step(t: number)
+	local w = Weather.at(t, Atmosphere)
+	if AtmosphereService.forceClock then
+		w.clock = AtmosphereService.forceClock :: number
+		w.night = Weather.isNight(w.clock, Atmosphere)
+		w.nightAmount = Weather.nightAmount(w.clock, Atmosphere)
+	end
+	if AtmosphereService.forceRain then
+		w.rain = AtmosphereService.forceRain :: number
+	end
+	Lighting.ClockTime = w.clock
+	local D, R, N = Atmosphere.Day, Atmosphere.Rain, Atmosphere.Night
+	local bright = lerp(D.Brightness, R.Brightness, w.rain)
+	Lighting.Brightness = lerp(bright, N.Brightness, w.nightAmount)
+	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+	if atmo then
+		atmo.Density = lerp(D.AtmosphereDensity, R.AtmosphereDensity, w.rain)
+		atmo.Haze = lerp(D.Haze, R.Haze, w.rain)
+	end
+	local boost = lerp(1, N.LampBoost, w.nightAmount)
+	for _, l in lamps do
+		l.light.Brightness = l.base * boost
+	end
+	workspace:SetAttribute("Clock", math.floor(w.clock * 100 + 0.5) / 100)
+	workspace:SetAttribute("Night", w.night)
+	workspace:SetAttribute("Rain", math.floor(w.rain * 100 + 0.5) / 100)
+	return w
+end
+
+function AtmosphereService.Init() end
+
+function AtmosphereService.Start()
+	-- WorldService has built the town by now; every lamp's PointLight carries its day brightness.
+	for _, d in workspace:GetDescendants() do
+		if d:IsA("PointLight") and d:GetAttribute("Lamp") then
+			table.insert(lamps, { light = d :: PointLight, base = d:GetAttribute("Lamp") :: number })
+		end
+	end
+	AtmosphereService.step(now())
+	task.spawn(function()
+		while true do
+			task.wait(0.5)
+			AtmosphereService.step(now())
+		end
+	end)
+end
+
+return AtmosphereService

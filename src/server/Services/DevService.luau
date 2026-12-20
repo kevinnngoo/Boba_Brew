@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Economy = require(Shared.Config.Economy)
 local DevCommands = require(Shared.Logic.DevCommands)
+local AtmosphereService = require(script.Parent.AtmosphereService)
 
 local Services = script.Parent
 local PlayerDataService = require(Services.PlayerDataService)
@@ -26,6 +27,13 @@ function DevService.Start()
 	remote.OnServerInvoke = function(player: Player, cmd: any): (boolean, string)
 		if not RunService:IsStudio() or typeof(cmd) ~= "string" then
 			return false, "bad_request"
+		end
+		if cmd == "rain" then
+			AtmosphereService.forceRain = if (workspace:GetAttribute("Rain") or 0) > 0 then 0 else 1
+			return true, if AtmosphereService.forceRain == 1 then "Rain on" else "Rain off"
+		elseif cmd == "night" then
+			AtmosphereService.forceClock = if workspace:GetAttribute("Night") then 13 else 21
+			return true, if AtmosphereService.forceClock == 21 then "Night" else "Day"
 		end
 		local data = PlayerDataService.get(player)
 		if not data then

@@ -23,3 +23,9 @@ tail -n 30 docs/economy_sim_output.txt
 echo "== Recipe catalog doc (regenerated from config)"
 "$RUNNER" tools/gen_recipe_catalog.luau > docs/RECIPE_CATALOG.md
 echo "docs/RECIPE_CATALOG.md: $(grep -c '^| \*\*' docs/RECIPE_CATALOG.md) recipes"
+echo "== Audio manifest covers every ID in Config/Audio.luau"
+missing=0
+for id in $(grep -o 'a([0-9]*)' src/shared/Config/Audio.luau | tr -dc '0-9\n'); do
+  grep -q "asset/$id)" docs/AUDIO_ASSETS.md || { echo "  missing from docs/AUDIO_ASSETS.md: $id"; missing=1; }
+done
+[ "$missing" = 0 ] && echo "ok: $(grep -c 'a([0-9]*)' src/shared/Config/Audio.luau) IDs documented" || exit 1

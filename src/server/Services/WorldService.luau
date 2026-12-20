@@ -150,6 +150,7 @@ local function light(p: BasePart, range: number, brightness: number, color: Colo
 	l.Brightness = brightness
 	l.Color = color or Color3.fromRGB(255, 214, 170)
 	l.Shadows = false
+	l:SetAttribute("Lamp", brightness) -- AtmosphereService brightens lamps at night
 	l.Parent = p
 end
 

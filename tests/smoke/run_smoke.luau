@@ -562,6 +562,38 @@ check("0.6 drink feel: fruit chunks, served cup on the result card, ambience sli
 	assert(amb, "ambience volume row in Settings")
 end)
 
+check("Atmosphere: rain particles, ambience beds, music mood, door chime on a new customer", function()
+	local Atmosphere = require("src/client/Controllers/Atmosphere")
+	local AudioController = require("src/client/Controllers/AudioController")
+	local b = Atmosphere.beds(0, false, false)
+	assert(b.birds_wind and not b.rain_window and not b.cafe_murmur, "sunny day: birds")
+	b = Atmosphere.beds(1, false, true)
+	assert(b.rain_window and b.cafe_murmur and not b.birds_wind, "rain + customer")
+	assert(Atmosphere.beds(0, true, false).birds_wind == nil, "no birds at night")
+	assert(Atmosphere.mood(1, false) == "rain" and Atmosphere.mood(0, true) == "night" and Atmosphere.mood(0, false) == nil)
+	Atmosphere.init()
+	local rain = workspace:FindFirstChild("BobaRain")
+	assert(rain and rain.Drops.Enabled == false, "no rain particles in dry weather")
+	workspace:SetAttribute("Rain", 1)
+	Atmosphere.refresh()
+	assert(rain.Drops.Enabled and rain.Drops.Rate > 0 and AudioController.mood == "rain")
+	workspace:SetAttribute("Rain", 0)
+	Atmosphere.refresh()
+	assert(not rain.Drops.Enabled and AudioController.mood == nil)
+	-- door chime when a new order id arrives (not on the first state)
+	local played = {}
+	local orig = AudioController.play
+	AudioController.play = function(name) table.insert(played, name) end
+	local st = fakeState(empty, nil)
+	Store._apply(st)
+	Mock.runFor(0.1)
+	st = fakeState(empty, { id = 77, recipeId = "classic_milk_tea", cup = "cup_regular", ice = "regular", sweet = "half", customer = "Mo" })
+	Store._apply(st)
+	Mock.runFor(0.1)
+	AudioController.play = orig
+	assert(table.find(played, "door_chime"), "door chime for the new customer")
+end)
+
 Mock.runFor(30) -- let deferred/delayed UI work (toasts, auto-close loop) run
 for _, e in Mock.errors do failed += 1; print("FAIL (in thread) " .. e) end
 local dep = {}

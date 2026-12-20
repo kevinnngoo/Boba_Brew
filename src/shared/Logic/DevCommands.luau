@@ -12,6 +12,9 @@ DevCommands.List = {
 	{ id = "skipTutorial", label = "Skip tutorial" },
 	{ id = "replayTutorial", label = "Replay tutorial" },
 	{ id = "reset", label = "Wipe my save" },
+	-- World-level (handled by DevService → AtmosphereService, not saved).
+	{ id = "rain", label = "Rain on/off" },
+	{ id = "night", label = "Day/night" },
 }
 
 -- Mutates `data` in place (the live session keeps a reference to it). Returns ok, message.

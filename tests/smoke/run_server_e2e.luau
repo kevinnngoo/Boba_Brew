@@ -20,7 +20,7 @@ end
 -- Boot the real server
 local Net = require("src/shared/Net")
 Net.setupServer()
-local names = { "PlayerDataService", "WorldService", "BobaAnalytics", "CustomerService", "OrderService", "PurchaseService", "DevService" }
+local names = { "PlayerDataService", "WorldService", "AtmosphereService", "BobaAnalytics", "CustomerService", "OrderService", "PurchaseService", "DevService" }
 local S = {}
 for _, n in names do S[n] = require("src/server/Services/" .. n) end
 for _, n in names do S[n].Init() end
@@ -198,6 +198,38 @@ check("Studio test tools: coins, level up, wipe save (keeps the session lock)", 
 	assert(data.__lock and data.__lock.jobId == "job", "lock kept so saving still works")
 	assert(S.OrderService.getSession(ben).data == data, "session still points at the same data")
 	assert(select(1, Dev(ben, "explode")) == false and select(1, Dev(ben, 42)) == false)
+end)
+
+check("day/night + rain: lighting, lamp boost and workspace attributes follow the schedule", function()
+	local A = S.AtmosphereService
+	local Atm = require("src/shared/Config/Atmosphere")
+	local Lighting = game:GetService("Lighting")
+	local lamp
+	for _, d in workspace:GetDescendants() do
+		if d.ClassName == "PointLight" and d:GetAttribute("Lamp") then lamp = d break end
+	end
+	assert(lamp, "lamps are tagged with their day brightness")
+	local base = lamp:GetAttribute("Lamp")
+	A.forceRain = 0
+	A.forceClock = 13
+	A.step(0)
+	assert(Lighting.ClockTime == 13 and workspace:GetAttribute("Night") == false and workspace:GetAttribute("Rain") == 0)
+	assert(math.abs(lamp.Brightness - base) < 1e-6, "daytime lamps at their normal brightness")
+	A.forceClock = 22
+	A.forceRain = 1
+	A.step(0)
+	assert(workspace:GetAttribute("Night") == true and workspace:GetAttribute("Rain") == 1)
+	assert(math.abs(lamp.Brightness - base * Atm.Night.LampBoost) < 1e-6, "lamps glow brighter at night")
+	assert(Lighting.Brightness < Atm.Day.Brightness, "night/rain is dimmer")
+	-- Studio toggles go through the Dev remote
+	local dev = remotes:FindFirstChild("Dev").OnServerInvoke
+	local ok, msg = dev(ana, "rain")
+	assert(ok and msg == "Rain off" and A.forceRain == 0, msg)
+	ok, msg = dev(ana, "night")
+	assert(ok and msg == "Day" and A.forceClock == 13, msg)
+	A.forceRain, A.forceClock = nil, nil
+	A.step(0)
+	assert(workspace:GetAttribute("Clock") == 7, "schedule resumes: t=0 is 07:00")
 end)
 
 check("Studio test tools do not exist outside Studio", function()

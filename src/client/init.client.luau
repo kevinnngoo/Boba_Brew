@@ -10,6 +10,7 @@ local HUD = require(Controllers.HUD)
 local StationPanel = require(Controllers.StationPanel)
 local Menus = require(Controllers.Menus)
 local WorldInteraction = require(Controllers.WorldInteraction)
+local Atmosphere = require(Controllers.Atmosphere)
 
 -- The backpack is unused; hiding it frees the bottom of the screen on mobile.
 pcall(function()
@@ -23,6 +24,7 @@ local root = HUD.init()
 StationPanel.init(root, HUD.toast)
 Menus.init(root, HUD.toast)
 WorldInteraction.init(root)
+Atmosphere.init()
 
 HUD.addMenuButton("📖", "Recipes", "Cream", function()
 	StationPanel.close()

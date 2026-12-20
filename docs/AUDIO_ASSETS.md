@@ -3,7 +3,7 @@
 All visuals are procedural Roblox parts + built-in fonts/materials. **No free models, no external meshes,
 no decals, no third-party scripts.** Emoji glyphs are rendered by Roblox's text system.
 
-## Audio — 24 sounds from Roblox's licensed library (picked 2026-12-04)
+## Audio — 41 sounds from Roblox's licensed library (24 picked 2026-12-04, 17 added 2026-12-20 for 0.6.0)
 All IDs are in `src/shared/Config/Audio.luau`. **Source rule:** only Roblox's official licensed partner
 accounts, which Roblox provides free for use in experiences:
 **ProSoundEffects** (user 7462895450) for effects and ambience, **APMOfficial** (user 7462718749) for music.
@@ -36,8 +36,19 @@ Music tags were machine-screened for vocals; none were flagged, but confirm by e
 | Sfx.upgrade | purchase / level up | [9114058586](https://create.roblox.com/store/asset/9114058586) Desk Bell Counter Service 7 | 0.15–1.95 s | 0.84 |
 | Sfx.perfect | 3★ / perfect timing | [9125635426](https://create.roblox.com/store/asset/9125635426) Magical Exit Sparkling Pass Bys Clinking Chimes | 0.05–2.25 s | 0.37 |
 | Sfx.gentle_oops | mistakes | [9120222027](https://create.roblox.com/store/asset/9120222027) Toy Squeak 1 | whole | 0.24 |
+| Sfx.milk_pour | milk / creamer mix-ins | [9117865022](https://create.roblox.com/store/asset/9117865022) Pour Milk Various Pours 1 | 0.2–1.5 s | 1.6 |
+| Sfx.syrup_drip | syrups & sauces (streak style) | [9120510291](https://create.roblox.com/store/asset/9120510291) Water Drip Cu Single Drips 11 | whole | 2.5 |
+| Sfx.plop | fruit layers, jellies | [9120544295](https://create.roblox.com/store/asset/9120544295) Water Drips Water Plops Into Plastic Tray 1 | whole | 2.2 |
+| Sfx.foam | cheese foam / cream | [9120667917](https://create.roblox.com/store/asset/9120667917) Whip Cream 3 | 0.2–1.4 s | 0.22 |
+| Sfx.door_chime | a new customer walks in | [9119081659](https://create.roblox.com/store/asset/9119081659) Shop Door Bell Small Ceramic Teapot 1 | 0.1–2.7 s | 0.45 |
+| Sfx.tip_coins | a tip on top of the price | [9113726620](https://create.roblox.com/store/asset/9113726620) Cash Drop 7 | whole | 0.2 |
+| Sfx.book_open | recipe book opens | [9118835414](https://create.roblox.com/store/asset/9118835414) Scrapbook Open And Turn Pages 2 | from 0.25 s | 0.6 |
+| Sfx.furniture_place | (reserved for furniture placement) | [9119912427](https://create.roblox.com/store/asset/9119912427) Table Impact Drop Leg On Wood Table 1 | whole | 0.25 |
+| Sfx.mastery | mastery tier / collection complete | [1841499238](https://create.roblox.com/store/asset/1841499238) Shimmer Sting (APMOfficial) | 0–4 s | 0.3 |
+| Sfx.recipe_learned | buy a recipe | [9045488605](https://create.roblox.com/store/asset/9045488605) Lullaby (sting c) (APMOfficial) | 0–3 s | 0.5 |
 
-### Music (shop playlist, shuffled, no immediate repeats) — APMOfficial
+### Music (shop playlist, shuffled, no immediate repeats, 2 s crossfade) — APMOfficial
+When it rains, 60% of picks swap to a `rain`-mood track; at night, to a `night`-mood track.
 | Asset | Title | Album | Volume |
 |---|---|---|---|
 | [9046598930](https://create.roblox.com/store/asset/9046598930) | Watching the Garden Grow (a) | Warm and Whimsical | 0.37 |
@@ -46,11 +57,23 @@ Music tags were machine-screened for vocals; none were flagged, but confirm by e
 | [9046864489](https://create.roblox.com/store/asset/9046864489) | Violet Clouds | LoFi Chill | 0.26 |
 | [9046598523](https://create.roblox.com/store/asset/9046598523) | Playful Pirouettes (a) | Warm and Whimsical | 0.49 |
 | [9047105702](https://create.roblox.com/store/asset/9047105702) | Light Dreamer | LOFI HIP HOP | 0.22 |
+| [9046862941](https://create.roblox.com/store/asset/9046862941) | Sunset Chill (Bed Version) | LoFi Chill | 0.25 |
+| [9046863235](https://create.roblox.com/store/asset/9046863235) | Mellow Mind (Bed Version) | LoFi Chill | 0.26 |
+| [9046865270](https://create.roblox.com/store/asset/9046865270) | Glowing Light (Bed Version) | LoFi Chill | 0.23 |
+| [9046884738](https://create.roblox.com/store/asset/9046884738) | Gentle Kindness - Piano Only (mood: piano) | — | 0.34 |
+| [9046644321](https://create.roblox.com/store/asset/9046644321) | Solo Piano - Gentle Rain - Remastered (mood: rain) | — | 0.9 |
+| [1843270336](https://create.roblox.com/store/asset/1843270336) | Jazz cafe (mood: night) | — | 0.36 |
 
 ### Ambience — ProSoundEffects
 | Key | Asset | Volume | Status |
 |---|---|---|---|
-| birds_wind | [9116971178](https://create.roblox.com/store/asset/9116971178) Morning Forest Birds 3 | 0.19 | loops everywhere |
-| cafe_murmur | [9112862817](https://create.roblox.com/store/asset/9112862817) Restaurant Ambience 4 | 0.25 | reserved, not played yet |
+| birds_wind | [9116971178](https://create.roblox.com/store/asset/9116971178) Morning Forest Birds 3 | 0.19 | dry daytime only |
+| cafe_murmur | [9112754728](https://create.roblox.com/store/asset/9112754728) Cafe Crowd 1 | 0.16 | while a customer is in your café (replaces 9112862817, which was a louder restaurant bed) |
+| rain_window | [9112856394](https://create.roblox.com/store/asset/9112856394) Rain On Window 1 | 0.55 | while it rains (replaces birds) |
 
-Status: 24 / 24 slots filled · 0 verified by ear.
+Beds loop on the **Ambience** SoundGroup (its own Settings slider) and fade over 2.5 s (client `Atmosphere`).
+
+Status: 41 / 41 slots filled · every file downloaded and measured as non-silent · creator verified
+(ProSoundEffects 7462895450 / APMOfficial 7462718749) · **0 verified by ear** · in-game playback
+**not tested** (no Roblox Studio in the build environment). Licence: Roblox licensed partner library,
+free for use in Roblox experiences; nothing purchased.

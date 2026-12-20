@@ -18,6 +18,8 @@ local TweenService = game:GetService("TweenService")
 
 -- Same sound within this window is skipped (no machine-gun spam from fast taps).
 AudioController.MinGap = 0.07
+-- Set by Atmosphere ("rain" / "night" / nil); biases the next track pick.
+AudioController.mood = nil :: string?
 -- Music crossfade length (seconds).
 local FADE = 2
 
@@ -81,6 +83,15 @@ function AudioController.init()
 				pos = 1
 			end
 			local def = tracks[order[pos]]
+			-- Rainy/night mood: usually swap in a matching track (piano in the rain, jazz at night).
+			local mood = AudioController.mood
+			if mood and def.mood ~= mood and rng:NextNumber() < 0.6 then
+				local fits = {}
+				for _, t in tracks do
+					if t.mood == mood and t ~= def then table.insert(fits, t) end
+				end
+				if #fits > 0 then def = fits[rng:NextInteger(1, #fits)] end
+			end
 			local old = players[active]
 			active = 3 - active
 			local m = players[active]
