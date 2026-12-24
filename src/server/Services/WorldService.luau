@@ -988,6 +988,18 @@ function WorldService.nearStation(player: Player, station: string, maxDist: numb
 	return Vector3.new(offset.X, 0, offset.Z).Magnitude <= maxDist
 end
 
+-- Is the player standing in (or right in front of) their own café? Plot-local box, generous margins.
+function WorldService.inOwnShop(player: Player): boolean
+	local plot = byPlayer[player]
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not plot or not hrp then
+		return false
+	end
+	local p = plot.origin:PointToObjectSpace(hrp.Position)
+	return p.X >= -32 and p.X <= 32 and p.Z >= -18 and p.Z <= 34
+end
+
 function WorldService.all(): { Plot }
 	return plots
 end

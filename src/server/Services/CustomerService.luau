@@ -130,7 +130,8 @@ local function buildNpc(def: any, cf: CFrame): Npc
 	local skin = C(def.skin)
 	local leftArm = weldPart(model, root, torso, Vector3.new(0.7, 1.8, 0.7), CFrame.new(-1.45, -0.05, 0), skin)
 	local rightArm = weldPart(model, root, torso, Vector3.new(0.7, 1.8, 0.7), CFrame.new(1.45, -0.05, 0), skin)
-	local _ = leftArm
+	leftArm.Name = "LeftArm"
+	rightArm.Name = "RightArm"
 	local head = weldPart(model, root, torso, Vector3.new(2.1, 2, 2), CFrame.new(0, 2.05, 0), skin)
 	head.Name = "Head"
 	local hair = C(def.hair)
@@ -151,6 +152,16 @@ local function buildNpc(def: any, cf: CFrame): Npc
 	elseif def.accessory == "bow" then
 		weldPart(model, root, head, Vector3.new(0.5, 0.5, 0.3), CFrame.new(0.7, 1.35, 0), C(Palette.Strawberry), Enum.PartType.Ball)
 		weldPart(model, root, head, Vector3.new(0.5, 0.5, 0.3), CFrame.new(1.2, 1.35, 0), C(Palette.Strawberry), Enum.PartType.Ball)
+	elseif def.accessory == "cap" then
+		-- Barista cap: a crown in the shirt colour with a short brim pointing forward (-Z is the face).
+		weldPart(model, root, head, Vector3.new(2.3, 0.7, 2.3), CFrame.new(0, 1.3, 0), C(def.shirt))
+		weldPart(model, root, head, Vector3.new(2.1, 0.15, 1.1), CFrame.new(0, 1.0, -1.5), C(def.shirt))
+	elseif def.accessory == "crown" then
+		-- VIP: a little gold crown.
+		weldPart(model, root, head, Vector3.new(1.8, 0.5, 1.8), CFrame.new(0, 1.55, 0), C(Palette.Gold))
+		for _, x in { -0.65, 0, 0.65 } do
+			weldPart(model, root, head, Vector3.new(0.35, 0.35, 0.35), CFrame.new(x, 1.95, -0.6), C(Palette.Gold), Enum.PartType.Ball)
+		end
 	elseif def.accessory == "headphones" then
 		weldPart(model, root, head, Vector3.new(2.5, 0.25, 0.4), CFrame.new(0, 1.15, 0), C(Palette.Taro))
 		for _, x in { -1.15, 1.15 } do

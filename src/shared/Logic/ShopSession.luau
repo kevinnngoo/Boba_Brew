@@ -415,6 +415,16 @@ function ShopSession.helperServe(self: any, order: any): number
 	return coins
 end
 
+-- Count a staff member's work (for the staff card and future mastery). Only while they're working.
+function ShopSession.staffWorked(self: any, id: string): number
+	if not self:isWorking(id) then
+		return 0
+	end
+	self.data.staffWork = self.data.staffWork or {}
+	self.data.staffWork[id] = (self.data.staffWork[id] or 0) + 1
+	return self.data.staffWork[id]
+end
+
 -- A seated guest finished their drink; a working Server collects the tip.
 function ShopSession.seatTip(self: any): number
 	local coins = self:staffPerk("seatTip")

@@ -165,3 +165,40 @@ T.describe("Staff perks", function()
 		end
 	end)
 end)
+
+T.describe("Staff routes (rc1)", function()
+	local L = require("src/shared/Config/CafeLayout")
+	local R = require("src/shared/Logic/StaffRoute")
+	local seats = { { -14.4, 17 }, { -9.6, 17 }, { 9.6, 17 }, { 14.4, 17 }, { -18, 18.8 }, { -18, 23.2 }, { 18, 18.8 }, { 18, 23.2 } }
+	T.it("every leg of the Server's route to every seat stays on a furniture-free path", function()
+		for _, seat in seats do
+			local route = R.toSeat(L, seat)
+			for i = 1, #route - 1 do
+				T.truthy(R.legOnPaths(L, route[i], route[i + 1]), string.format("seat %g,%g leg %d", seat[1], seat[2], i))
+			end
+			local back = R.reverse(route)
+			T.eq(back[#back], L.StaffLane.post)
+		end
+	end)
+	T.it("furniture can't be placed on the staff lane", function()
+		local FL = require("src/shared/Logic/FurnitureLogic")
+		local F = require("src/shared/Config/Furniture")
+		local ok, why = FL.canPlace(F, L, {}, { id = "potted_fern", x = -5, z = 19, r = 0 })
+		T.eq(ok, false); T.eq(why, "path")
+	end)
+	T.it("stand-beside point is short of the seat, toward the hub", function()
+		local p = R.besideSeat(L, { -14.4, 17 })
+		T.truthy(p[1] > -14.4 and p[2] > 17, "moved toward (0,24)")
+		T.near(math.sqrt((p[1] + 14.4) ^ 2 + (p[2] - 17) ^ 2), 2.4, 0.01)
+	end)
+	T.it("staff work counters only count while working; sanitizer cleans them", function()
+		local data = levelData(4)
+		local s = ShopSession.new(deps, data)
+		T.eq(s:staffWorked("server"), 0)
+		data.shopTier = 2
+		data.employees.server = true
+		T.eq(s:staffWorked("server"), 1)
+		local d = DataSchema.migrate({ version = 1, staffWork = { server = 3.7, cashier = -2, [5] = 1 } })
+		T.eq(d.staffWork.server, 3); T.eq(d.staffWork.cashier, 0); T.eq(d.staffWork[5], nil)
+	end)
+end)

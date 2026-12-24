@@ -28,7 +28,12 @@ return {
 		{ 14, 40, 0, 24 },
 		{ 0, 24, -14.4, 17 }, { 0, 24, -9.6, 17 }, { 0, 24, 9.6, 17 }, { 0, 24, 14.4, 17 }, -- to seats
 		{ 0, 24, -18, 18.8 }, { 0, 24, -18, 23.2 }, { 0, 24, 18, 18.8 }, { 0, 24, 18, 23.2 },
+		-- 0.7.0 staff lane: the Server's post → behind the queue → the approach point. Kept clear like
+		-- customer paths, so Theo's route (lane + the seat paths above) can never be blocked by furniture.
+		{ -5, 12.8, -5, 26 }, { -5, 26, 0, 24 },
 	},
+	-- Waypoints (plot-local x, z) the Server walks through, all on Paths. See Logic/StaffRoute.
+	StaffLane = { post = { -5, 12.8 }, corner = { -5, 26 }, hub = { 0, 24 } },
 	PathRadius = 2,
 	-- Tier-2 patio deck raises the yard floor inside this rect.
 	Patio = { x0 = -22, z0 = 12, x1 = 22, z1 = 24, y = 0.5 },

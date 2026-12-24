@@ -252,6 +252,8 @@ local function renderUpgrades(state: any)
 		local _, why = EmployeeLogic.canHire(Employees, { employees = state.employees or {}, shopTier = state.shopTier or 1, coins = state.coins }, state.level, e.id)
 		if why == "owned" then
 			Theme.label("✓ On shift", 20, Theme.Heading, Theme.C("Good"), { Name = "Hired", TextXAlignment = Enum.TextXAlignment.Center }).Parent = side
+			local work = (state.staffWork or {})[e.id] or 0
+			Theme.label(e.workLabel .. ": " .. work, 14, Theme.Bold, Theme.C("InkSoft"), { Name = "Work", TextXAlignment = Enum.TextXAlignment.Center }).Parent = side
 		elseif why == "tier" then
 			local t = Economy.ShopTiers[e.tier]
 			Theme.label("🔒 Needs the " .. t.name, 15, Theme.Heading, Theme.C("InkSoft"), { Size = UDim2.new(1, 0, 0, 44), TextXAlignment = Enum.TextXAlignment.Center }).Parent = side

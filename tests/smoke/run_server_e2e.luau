@@ -355,9 +355,15 @@ check("staff: hire gates, cashier/server/junior NPCs, tier 3, helper only while 
 	for _, d in apron:GetDescendants() do if d.Name == "NameTag" then tag = d end end
 	assert(tag and tag.Text == "Bao", "name on the apron")
 
-	-- AFK: the line fills, but Bao waits for the owner to start making drinks.
-	advance(60)
+	-- Hiring counts as activity, but Bao only helps while the owner is IN their café.
+	anaHrp.CFrame = CFrame.new(0, 3, 0) -- out on the plaza
+	advance(130)
 	assert(S.CustomerService.lineLength(ana) >= 2, "line has a second guest, got " .. S.CustomerService.lineLength(ana))
+	assert((data.stats.helped or 0) == 0, "no helping while the owner is away from the café")
+	assert(not S.EmployeeService.ownerWorking(ana))
+	-- Back in the café but idle past the 120 s window: still no help.
+	at(anaHrp, plotA, "Counter")
+	advance(30)
 	assert((data.stats.helped or 0) == 0, "no helping while the owner is idle")
 	-- Owner gets busy: one cup action counts as activity.
 	at(anaHrp, plotA, "Brewer")
@@ -373,18 +379,43 @@ check("staff: hire gates, cashier/server/junior NPCs, tier 3, helper only while 
 	assert(recipe.tier == "starter", "starter recipe only")
 	assert(data.xp == xp, "no XP from helper drinks")
 	assert(data.coins >= coins + helped.coins, "helper coins paid")
-	-- The helped guest sits down, sips, and Theo collects the seat tip.
-	advance(30)
+	-- The helped guest sits down, sips, and Theo collects the seat tip, walking only on the staff lane
+	-- and seat paths (which furniture can never cover), then returns to his post.
+	local L = require("src/shared/Config/CafeLayout")
+	local R = require("src/shared/Logic/StaffRoute")
+	local theo = staffFolder:FindFirstChild("Staff_server")
+	local worst, farthest = 0, 0
+	for _ = 1, 60 do
+		advance(0.5)
+		local root = theo:FindFirstChild("Root")
+		local p = plotA.origin:PointToObjectSpace(root.Position)
+		local best = math.huge
+		for _, seg in L.Paths do
+			best = math.min(best, R.distToSegment({ p.X, p.Z }, { seg[1], seg[2] }, { seg[3], seg[4] }))
+		end
+		worst = math.max(worst, best)
+		farthest = math.max(farthest, math.sqrt((p.X + 5) ^ 2 + (p.Z - 12.8) ^ 2))
+	end
+	assert(farthest > 5, "Theo actually walked out to a table (" .. farthest .. ")")
+	assert(worst <= 1.0, "Theo left the furniture-free lanes by " .. worst .. " studs")
 	local tip
 	for _, f in fx do if f.kind == "staff" and f.p.kind == "seatTip" then tip = f.p end end
 	assert(tip and tip.coins == 2, "server seat tip")
 	assert(data.stats.seatTips >= 2)
-	-- Past the activity window (90s) plus a drink in progress, Bao stops starting new drinks.
-	advance(70)
+	-- Past the activity window (120 s) plus a drink in progress, Bao stops starting new drinks.
+	advance(110)
 	local n = data.stats.helped
 	advance(90)
 	assert(data.stats.helped == n, "idle owner: no new helper drinks (" .. n .. " -> " .. data.stats.helped .. ")")
 	assert(staffFolder:FindFirstChild("Staff_junior_barista"), "Bao still on shift")
+	local postP = plotA.origin:PointToObjectSpace(theo.Root.Position)
+	assert(math.abs(postP.X + 5) < 1 and math.abs(postP.Z - 12.8) < 1, "Theo back at his post")
+	assert((data.staffWork.server or 0) >= 1 and (data.staffWork.junior_barista or 0) >= 1, "staff work counted")
+	-- Watchdog: drag Theo away mid-shift; he's back at his post within a few seconds.
+	theo.Root.CFrame = plotA.origin * CFrame.new(30, 3, 60)
+	advance(3)
+	local back = plotA.origin:PointToObjectSpace(theo.Root.Position)
+	assert(math.abs(back.X + 5) < 1 and math.abs(back.Z - 12.8) < 1, "stray staff returns to post")
 end)
 
 check("Studio test tool 'staff' makes a full Boba Café for Ben", function()

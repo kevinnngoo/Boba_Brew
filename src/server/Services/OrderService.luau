@@ -102,6 +102,7 @@ local function pushState(player: Player)
 		furniture = data.furniture,
 		finish = data.finish,
 		employees = data.employees,
+		staffWork = data.staffWork,
 		plotId = (WorldService.get(player) or {} :: any).id,
 		memoryOnly = PlayerDataService.isMemoryOnly(),
 	})
@@ -298,6 +299,7 @@ local function onAct(player: Player, action: any, arg: any): (boolean, string?)
 		return ok, err
 	end
 	if action == "lab" then
+		lastActive[player] = os.clock()
 		local res = s:labTest()
 		BobaAnalytics.event(player, "LabTest", 1, { result = res.kind })
 		if res.discovered then
@@ -362,6 +364,7 @@ local function onShop(player: Player, kind: any, id: any): (boolean, string?)
 		return false, "bad_request"
 	end
 	if ok then
+		lastActive[player] = os.clock()
 		PlayerDataService.markDirty(player)
 		local data = PlayerDataService.get(player) :: any
 		if how ~= "equipped" then
@@ -485,7 +488,29 @@ function OrderService.getSession(player: Player)
 	return sessions[player]
 end
 
--- When the owner last did a drink action (nil = not yet this session).
+-- Something meaningful happened (decorating, buying, hiring, Recipe Lab...): refreshes the staff
+-- activity window. Drink actions and serving refresh it automatically.
+function OrderService.touch(player: Player)
+	if sessions[player] then
+		lastActive[player] = os.clock()
+	end
+end
+
+-- Event modifiers for this player's café (EventService sets OrderService.modsFor). {} when none.
+OrderService.modsFor = nil :: ((Player) -> { [string]: any })?
+function OrderService.mods(player: Player): { [string]: any }
+	return if OrderService.modsFor then OrderService.modsFor(player) else {}
+end
+
+-- A guest got their drink (by the player or Bao): journal / familiarity hook (JournalService).
+OrderService.guestHooks = {} :: { (Player, any, boolean) -> () }
+function OrderService.guestServed(player: Player, def: any, byPlayer: boolean)
+	for _, hook in OrderService.guestHooks do
+		hook(player, def, byPlayer)
+	end
+end
+
+-- When the owner last did something meaningful (nil = not yet this session).
 function OrderService.lastActive(player: Player): number?
 	return lastActive[player]
 end

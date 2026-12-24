@@ -117,7 +117,7 @@ local function num(v: any): boolean
 end
 
 -- Remote handler. Every action is checked against the caller's own save and own shop.
-function FurnitureService.handle(player: Player, action: any, a: any, b: any, c: any, d: any): (boolean, string?)
+local function handle(player: Player, action: any, a: any, b: any, c: any, d: any): (boolean, string?)
 	if typeof(action) ~= "string" then
 		return false, "bad_request"
 	end
@@ -223,6 +223,15 @@ function FurnitureService.handle(player: Player, action: any, a: any, b: any, c:
 	PlayerDataService.markDirty(player)
 	OrderService.pushState(player)
 	return true, nil
+end
+
+-- Decorating counts as café activity for the staff anti-AFK window.
+function FurnitureService.handle(player: Player, action: any, a: any, b: any, c: any, d: any): (boolean, string?)
+	local ok, err = handle(player, action, a, b, c, d)
+	if ok then
+		OrderService.touch(player)
+	end
+	return ok, err
 end
 
 function FurnitureService.Init() end

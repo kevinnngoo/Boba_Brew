@@ -26,6 +26,7 @@ function DataSchema.defaults(): { [string]: any }
 		finish = { floor = "theme", wall = "theme", apron = "none" },
 		cafeName = "", -- raw text; re-filtered by Roblox TextService every time it is shown
 		employees = {}, -- 0.7.0 staff: [employeeId] = true (hired once, no wages)
+		staffWork = {}, -- 0.7.0 [employeeId] = work done (greetings / table visits / drinks); feeds future mastery
 	}
 end
 
@@ -88,6 +89,16 @@ function DataSchema.sanitize(data: { [string]: any })
 	for k, v in data.employees do
 		if typeof(k) ~= "string" or v ~= true then
 			data.employees[k] = nil
+		end
+	end
+	if typeof(data.staffWork) ~= "table" then
+		data.staffWork = {}
+	end
+	for k, v in data.staffWork do
+		if typeof(k) ~= "string" then
+			data.staffWork[k] = nil
+		else
+			data.staffWork[k] = nonNegInt(v)
 		end
 	end
 	for _, s in { "music", "sfx", "ambience" } do
