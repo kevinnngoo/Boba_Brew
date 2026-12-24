@@ -117,6 +117,13 @@ check("full drink at each station, held cup appears, serve pays + XP", function(
 	assert(lastState.coins == served.p.coins and lastState.coins > 0, "coins credited")
 	assert(lastState.xp == 20, "xp credited")
 	assert(lastState.tutorial.step == 2, "tutorial advanced to the menu intro")
+	-- Journal: the first guest was met (portrait toast) and now has one successful order.
+	local met, servedN = 0, 0
+	for _, e in lastState.journal do met += e.met; servedN += e.served end
+	assert(met == 1 and servedN == 1, "journal met/served " .. met .. "/" .. servedN)
+	local newFace = false
+	for _, f in fx do if f.kind == "journal" and f.p.level == 1 then newFace = true end end
+	assert(newFace, "new-guest journal toast")
 	assert(not ana.Character:FindFirstChild("HeldCup"), "cup handed over")
 	assert(not S.CustomerService.isWaitingAtCounter(ana), "served customer stepped away")
 	advance(40) -- customer sits, sips, leaves; next customer arrives
@@ -378,6 +385,9 @@ check("staff: hire gates, cashier/server/junior NPCs, tier 3, helper only while 
 	local recipe = require("src/shared/Config/Recipes").ById[helped.recipeId]
 	assert(recipe.tier == "starter", "starter recipe only")
 	assert(data.xp == xp, "no XP from helper drinks")
+	local jServed = 0
+	for _, e in data.journal do jServed += e.served end
+	assert(jServed == data.stats.served + data.stats.helped, "Bao's guests count in the journal: " .. jServed)
 	assert(data.coins >= coins + helped.coins, "helper coins paid")
 	-- The helped guest sits down, sips, and Theo collects the seat tip, walking only on the staff lane
 	-- and seat paths (which furniture can never cover), then returns to his post.
@@ -416,6 +426,55 @@ check("staff: hire gates, cashier/server/junior NPCs, tier 3, helper only while 
 	advance(3)
 	local back = plotA.origin:PointToObjectSpace(theo.Root.Position)
 	assert(math.abs(back.X + 5) < 1 and math.abs(back.Z - 12.8) < 1, "stray staff returns to post")
+end)
+
+check("journal: Regulars greet with their lines and pay a loyalty tip; rewards are granted once and saved", function()
+	local data = S.PlayerDataService.get(ana)
+	-- Make every guest a Regular one serve away from Best Friends.
+	local Customers = require("src/shared/Config/Customers")
+	for _, c in Customers do
+		data.journal[c.id] = { met = 9, served = 9, level = 3 }
+	end
+	local coins0 = data.coins
+	local defs = 0
+	-- Serve the next guest by hand.
+	advance(40)
+	local def = S.CustomerService.frontDef(ana)
+	assert(def, "a guest is at the counter")
+	defs += 1
+	at(anaHrp, plotA, "Brewer"); Act(ana, "trash")
+	local order = S.OrderService.getSession(ana).order
+	local r = require("src/shared/Config/Recipes").ById[order.recipeId]
+	local s = S.OrderService.getSession(ana)
+	local t = Mock.clock()
+	assert(s:act("cup", order.cup or "cup_regular", t))
+	if r.tea then assert(s:act("brewStart", r.tea, t)); assert(s:act("brewFinish", 0.95, t + 3)) end
+	for _, a in r.addins do assert(s:act("addin", a, t + 3)) end
+	for _, tp in r.toppings do assert(s:act("topping", tp, t + 3)) end
+	s:act("ice", order.ice, t + 3); s:act("sweet", order.sweet, t + 3)
+	assert(s:act("shakeStart", nil, t + 4)); assert(s:act("shakeFinish", 0.9, t + 6)); assert(s:act("seal", nil, t + 7))
+	advance(8)
+	at(anaHrp, plotA, "Counter")
+	local before = #fx
+	local ok, err = Act(ana, "serve")
+	assert(ok, "serve: " .. tostring(err))
+	local served, up
+	for i = before + 1, #fx do
+		if fx[i].kind == "served" then served = fx[i].p end
+		if fx[i].kind == "journal" then up = fx[i].p end
+	end
+	assert(served and served.accepted, "accepted")
+	assert(up and up.level == 4 and up.title == def.title and up.customerId == def.id, "Best Friends reward")
+	assert(data.titles[def.title] and data.photos[def.id], "title + photo saved")
+	assert(data.journal[def.id].level == 4 and data.journal[def.id].served == 10, "journal saved")
+	assert(lastState.journal[def.id].level == 4, "pushed to the client")
+	if served.stars >= 2 then assert(served.tip >= 2, "loyalty tip") end
+	assert(data.coins >= coins0 + 100, "best friends coins")
+	-- Duplicate protection: re-serving pays nothing and grants nothing.
+	local c1 = data.coins
+	for _ = 1, 3 do Act(ana, "serve") end
+	assert(data.coins == c1, "no duplicate rewards")
+	assert(defs == 1)
 end)
 
 check("Studio test tool 'staff' makes a full Boba Café for Ben", function()

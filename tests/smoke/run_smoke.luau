@@ -234,7 +234,7 @@ for _, station in { "Brewer", "Mixins", "Toppings", "IceSugar", "ShakeSeal" } do
 end
 
 check("Menus render: recipe book, upgrades, settings", function()
-	for _, m in { "recipes", "upgrades", "themes", "settings" } do
+	for _, m in { "recipes", "upgrades", "themes", "journal", "settings" } do
 		Menus.open(m)
 		Menus.close()
 	end
@@ -759,6 +759,49 @@ check("Staff: hire cards show tier lock, level lock, hire button and on-shift; s
 	assert(HUD.staffMessage({ kind = "seatTip", name = "Theo", coins = 2 }) == nil, "seat tips are throttled")
 	Store._fx("staff", { kind = "helped", name = "Bao", recipeId = "classic_milk_tea", coins = 5 })
 	Mock.runFor(0.2)
+end)
+
+check("Journal: every guest has a card; unmet are silhouettes; regular frame, hearts, next reward; tips and toasts", function()
+	local gui = Mock.localPlayer.PlayerGui
+	local function find(root, name)
+		for _, d in root:GetDescendants() do if d.Name == name then return d end end
+		return nil
+	end
+	local function texts(c)
+		local t = {}
+		for _, d in c:GetDescendants() do if d.ClassName == "TextLabel" or d.ClassName == "TextButton" then table.insert(t, d.Text) end end
+		return table.concat(t, " | ")
+	end
+	local st = fakeState({ addins = {}, toppings = {}, sealed = false }, nil, { done = true, step = 3 })
+	st.journal = { grandma = { met = 6, served = 5, level = 3 }, neighbor = { met = 1, served = 0, level = 1 } }
+	st.hints = { strawberry_cloud = true, golden_mango = true }
+	st.titles, st.photos = {}, {}
+	Store._apply(st)
+	Menus.open("journal")
+	local Customers = require("src/shared/Config/Customers")
+	for _, c in Customers do
+		assert(find(gui, "Guest_" .. c.id), "journal card for " .. c.id)
+	end
+	local g = find(gui, "Guest_grandma")
+	assert(texts(g):find("Grandma", 1, true) and texts(g):find("Regular", 1, true), texts(g))
+	assert(texts(g):find("Served 5", 1, true), "counts: " .. texts(g))
+	assert(texts(g):find("Best friends", 1, true), "next reward: " .. texts(g))
+	local unmet = find(gui, "Guest_duchess_dot")
+	assert(texts(unmet):find("rare visitor", 1, true), "VIP silhouette: " .. texts(unmet))
+	assert(not texts(unmet):find("Duchess", 1, true), "unmet VIP name hidden")
+	Menus.close()
+	-- A Regular's tip shows the exact recipe for an undiscovered secret.
+	Menus.open("recipes")
+	local tip = find(find(gui, "Recipe_golden_mango"), "RegularTip")
+	assert(tip and tip.Text:find("Oolong", 1, true), "regular tip lists the recipe")
+	assert(find(find(gui, "Recipe_midnight_taro"), "RegularTip") == nil, "no tip without the gift")
+	Menus.close()
+	local m1 = HUD.journalMessage({ level = 1, name = "Coach Riley" })
+	assert(m1 and m1:find("Coach Riley", 1, true), tostring(m1))
+	local m3 = HUD.journalMessage({ level = 3, levelName = "Regular", name = "Grandma Lin", furniture = "paper_lantern", coins = 0 })
+	assert(m3:find("Regular", 1, true) and m3:find("Lantern", 1, true), m3)
+	Store._fx("journal", { level = 2, levelName = "Friendly", name = "Sam", coins = 30 })
+	Mock.runFor(3)
 end)
 
 Mock.runFor(30) -- let deferred/delayed UI work (toasts, auto-close loop) run

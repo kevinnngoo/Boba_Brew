@@ -29,6 +29,8 @@ export type ServeResult = {
 	masteryCoins: number?, -- bonus coins from the recipe's mastery tier
 	streakCoins: number?,
 	specialCoins: number?,
+	eventCoins: number?, -- rush hour bonus
+	guestCoins: number?, -- VIP bonus
 	masteryUp: number?, -- new mastery tier index reached by this serve
 	masteryReward: number?,
 	collection: string?, -- recipe tier completed by this serve
@@ -176,7 +178,8 @@ end
 -- Serve the sealed drink to the active order. The drink is ALWAYS consumed (so it can never be
 -- served twice); the order is consumed only when accepted. Rewards are computed here, never by clients.
 -- now (optional) = clock for service time; special (optional) = today's special recipe id.
-function ShopSession.serve(self: any, now: number?, special: string?): ServeResult
+-- extra (optional, 0.7.0) = { eventBonus?, guestBonus?, guestTip? } from rush hour / the guest.
+function ShopSession.serve(self: any, now: number?, special: string?, extra: { [string]: number }?): ServeResult
 	local order = self.order
 	if order == nil then
 		return { ok = false, err = "no_order" }
@@ -208,6 +211,9 @@ function ShopSession.serve(self: any, now: number?, special: string?): ServeResu
 		streak = self.streak,
 		special = isSpecial,
 		staffTip = self:staffPerk("tip"),
+		eventBonus = extra and extra.eventBonus,
+		guestBonus = extra and extra.guestBonus,
+		guestTip = extra and extra.guestTip,
 	})
 	local before = self:level()
 	self.data.coins += reward.coins
@@ -281,6 +287,8 @@ function ShopSession.serve(self: any, now: number?, special: string?): ServeResu
 		masteryCoins = reward.mastery,
 		streakCoins = reward.streak,
 		specialCoins = reward.special,
+		eventCoins = reward.event,
+		guestCoins = reward.guest,
 		masteryUp = masteryUp,
 		masteryReward = masteryReward,
 		collection = collection,

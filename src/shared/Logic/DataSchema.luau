@@ -26,6 +26,10 @@ function DataSchema.defaults(): { [string]: any }
 		finish = { floor = "theme", wall = "theme", apron = "none" },
 		cafeName = "", -- raw text; re-filtered by Roblox TextService every time it is shown
 		employees = {}, -- 0.7.0 staff: [employeeId] = true (hired once, no wages)
+		journal = {}, -- 0.7.0 [customerId] = { met, served, level } (Logic/Journal)
+		hints = {}, -- [secretRecipeId] = true: hint gifted by a Regular
+		titles = {}, -- [title] = true (journal Best Friends titles)
+		photos = {}, -- [customerId] = true (journal photo)
 		staffWork = {}, -- 0.7.0 [employeeId] = work done (greetings / table visits / drinks); feeds future mastery
 	}
 end
@@ -100,6 +104,27 @@ function DataSchema.sanitize(data: { [string]: any })
 		else
 			data.staffWork[k] = nonNegInt(v)
 		end
+	end
+	-- 0.7.0 journal: { met, served, level } per customer; level is capped by Logic/Journal (4 levels).
+	local journal = {}
+	if typeof(data.journal) == "table" then
+		for id, e in data.journal do
+			if typeof(id) == "string" and typeof(e) == "table" then
+				journal[id] = { met = nonNegInt(e.met), served = nonNegInt(e.served), level = math.min(nonNegInt(e.level), 4) }
+			end
+		end
+	end
+	data.journal = journal
+	for _, key in { "hints", "titles", "photos" } do
+		local clean = {}
+		if typeof(data[key]) == "table" then
+			for k, v in data[key] do
+				if typeof(k) == "string" and v == true then
+					clean[k] = true
+				end
+			end
+		end
+		data[key] = clean
 	end
 	for _, s in { "music", "sfx", "ambience" } do
 		local val = data.settings[s]

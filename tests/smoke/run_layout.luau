@@ -33,7 +33,7 @@ Store.state = state(bigOrder, halfDrink, { done = false, step = 1 })
 local root = HUD.init()
 StationPanel.init(root, HUD.toast)
 require("src/client/Controllers/DecorMode").init(root, HUD.toast)
-for _, m in { { "📖", "Recipes" }, { "🛠", "Upgrades" }, { "🎨", "Decorate" }, { "⚙", "Settings" } } do
+for _, m in { { "📖", "Recipes" }, { "🛠", "Upgrades" }, { "🎨", "Decorate" }, { "📔", "Journal" }, { "⚙", "Settings" } } do
 	HUD.addMenuButton(m[1], m[2], "Cream", function() end)
 end
 Mock.runFor(1)

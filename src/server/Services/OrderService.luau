@@ -11,6 +11,10 @@ local Ingredients = require(Shared.Config.Ingredients)
 local Economy = require(Shared.Config.Economy)
 local Themes = require(Shared.Config.Themes)
 local Employees = require(Shared.Config.Employees)
+local Customers = require(Shared.Config.Customers)
+local Furniture = require(Shared.Config.Furniture)
+local JournalConfig = require(Shared.Config.Journal)
+local Journal = require(Shared.Logic.Journal)
 local ShopSession = require(Shared.Logic.ShopSession)
 local DrinkLogic = require(Shared.Logic.DrinkLogic)
 local EconomyLogic = require(Shared.Logic.EconomyLogic)
@@ -103,6 +107,10 @@ local function pushState(player: Player)
 		finish = data.finish,
 		employees = data.employees,
 		staffWork = data.staffWork,
+		journal = data.journal,
+		hints = data.hints,
+		titles = data.titles,
+		photos = data.photos,
 		plotId = (WorldService.get(player) or {} :: any).id,
 		memoryOnly = PlayerDataService.isMemoryOnly(),
 	})
@@ -165,6 +173,28 @@ local function spawnAtShop(player: Player, char: Model)
 	end)
 end
 
+-- ------------------------------------------------------------------ customer journal
+local journalDeps = { Furniture = Furniture, Recipes = Recipes }
+
+-- Tell the client about familiarity level-ups (and their rewards). Rewards were already granted.
+local function journalFx(player: Player, ups: { any })
+	if #ups == 0 then
+		return
+	end
+	PlayerDataService.markDirty(player)
+	for _, up in ups do
+		FxEvent:FireClient(player, "journal", up)
+		BobaAnalytics.event(player, "JournalLevel", up.level, { customer = up.customerId })
+	end
+end
+
+local function journalServe(player: Player, def: any)
+	local data = PlayerDataService.get(player)
+	if data and def then
+		journalFx(player, Journal.serve(Customers, JournalConfig, journalDeps, data, def.id))
+	end
+end
+
 -- ------------------------------------------------------------------ customer hooks
 local function onCustomerArrive(player: Player, def: any)
 	local s = sessions[player]
@@ -183,13 +213,26 @@ local function onCustomerArrive(player: Player, def: any)
 	end
 	local order = s:newOrder(function()
 		return rng:NextNumber()
-	end, def.favorites, if tutorial then Recipes.TutorialRecipeId else nil, os.clock(), specialFor(player))
+	end, Journal.favorites(JournalConfig, data, def), if tutorial then Recipes.TutorialRecipeId else nil, os.clock(), specialFor(player))
+	local regular = Journal.isRegular(JournalConfig, data, def.id)
+	journalFx(player, Journal.meet(Customers, JournalConfig, journalDeps, data, def.id))
 	if tutorial and data.tutorial.step < 1 then
 		data.tutorial.step = 1
 		BobaAnalytics.funnel(player, 2, "FirstOrder")
 	end
 	pushState(player)
-	return { id = order.id, recipeId = order.recipeId, cup = order.cup, ice = order.ice, sweet = order.sweet, tutorial = tutorial }
+	-- Regulars greet you like an old friend (Config/Customers `usual` lines).
+	local greet = if regular and def.usual and #def.usual > 0 then def.usual[rng:NextInteger(1, #def.usual)] else nil
+	return {
+		id = order.id,
+		recipeId = order.recipeId,
+		cup = order.cup,
+		ice = order.ice,
+		sweet = order.sweet,
+		tutorial = tutorial,
+		greet = greet,
+		vip = def.rarity == "rare",
+	}
 end
 
 local function onCustomerLeave(player: Player)
@@ -208,7 +251,14 @@ local function handleServe(player: Player): (boolean, string?)
 		return false, "no_customer"
 	end
 	local snapshot = DrinkLogic.snapshot(s.drink)
-	local result = s:serve(os.clock(), specialFor(player))
+	local guest = CustomerService.frontDef(player)
+	local gm = Journal.mods(JournalConfig, data, guest)
+	local em = OrderService.mods(player)
+	local result = s:serve(os.clock(), specialFor(player), {
+		eventBonus = em.coinBonus or 0,
+		guestBonus = gm.guestBonus,
+		guestTip = gm.guestTip,
+	})
 	if not result.ok then
 		return false, result.err
 	end
@@ -233,6 +283,9 @@ local function handleServe(player: Player): (boolean, string?)
 		if result.collection then
 			BobaAnalytics.event(player, "CollectionComplete", 1, { tier = result.collection })
 		end
+		if guest then
+			OrderService.guestServed(player, guest, true)
+		end
 	else
 		BobaAnalytics.event(player, "DrinkRemake", 1, { recipe = result.recipeId })
 	end
@@ -256,6 +309,9 @@ local function handleServe(player: Player): (boolean, string?)
 		masteryCoins = result.masteryCoins,
 		streakCoins = result.streakCoins,
 		specialCoins = result.specialCoins,
+		eventCoins = result.eventCoins,
+		guestCoins = result.guestCoins,
+		vip = guest ~= nil and guest.rarity == "rare" or nil,
 		masteryUp = result.masteryUp,
 		masteryReward = result.masteryReward,
 		collection = result.collection,
@@ -462,6 +518,13 @@ end
 
 function OrderService.Start()
 	CustomerService.setHooks(onCustomerArrive, onCustomerLeave)
+	CustomerService.levelFor = function(player: Player): number
+		local data = PlayerDataService.get(player)
+		return data and EconomyLogic.levelForXp(Economy, data.xp) or 1
+	end
+	table.insert(OrderService.guestHooks, function(player: Player, def: any, _byPlayer: boolean)
+		journalServe(player, def)
+	end)
 	Net.func(Net.Functions.Act).OnServerInvoke = onAct
 	Net.func(Net.Functions.Shop).OnServerInvoke = onShop
 	Net.event(Net.Events.Settings).OnServerEvent:Connect(onSettings)

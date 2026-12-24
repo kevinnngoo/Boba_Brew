@@ -41,6 +41,9 @@ export type RewardMods = {
 	streak: number?, -- perfect streak INCLUDING this serve
 	special: boolean?, -- this recipe is today's daily special
 	staffTip: number?, -- extra tip on 2+ star drinks from hired staff
+	eventBonus: number?, -- extra share of base coins during an event (rush hour)
+	guestBonus: number?, -- extra share of base coins for this guest (VIP)
+	guestTip: number?, -- loyalty tip from a Regular on 2+ star drinks
 }
 
 -- Mastery tier index (0 = none) for a recipe served `made` times.
@@ -79,7 +82,7 @@ end
 -- stars 1..3; upgrades = set of owned upgrade ids; isFirstDrink adds a one-time bonus.
 function EconomyLogic.drinkReward(Economy: any, recipe: any, stars: number, largeCupOrder: boolean, upgrades: { [string]: boolean }, isFirstDrink: boolean, mods: RewardMods?): Reward
 	if stars <= 0 then
-		return { coins = 0, xp = 0, tip = 0, bonus = 0, mastery = 0, streak = 0, special = 0 }
+		return { coins = 0, xp = 0, tip = 0, bonus = 0, mastery = 0, streak = 0, special = 0, event = 0, guest = 0 }
 	end
 	local m: RewardMods = mods or {}
 	local mult = Economy.StarMultiplier[stars] or 1
@@ -92,19 +95,21 @@ function EconomyLogic.drinkReward(Economy: any, recipe: any, stars: number, larg
 		tip = EconomyLogic.upgradeEffect(Economy, "tip_jar", "tip") or 0
 	end
 	if stars >= 2 then
-		tip += m.staffTip or 0 -- hired staff (Cashier) add to happy-drink tips
+		tip += (m.staffTip or 0) + (m.guestTip or 0) -- Cashier + a Regular's loyalty tip
 	end
+	local event = math.floor(base * (m.eventBonus or 0) + 0.5)
+	local guest = math.floor(base * (m.guestBonus or 0) + 0.5)
 	local bonus = if isFirstDrink then Economy.FirstDrinkBonus else 0
 	local tierDef = Economy.Mastery and Economy.Mastery[m.masteryTier or 0]
 	local mastery = if tierDef then math.floor(base * tierDef.bonus + 0.5) else 0
 	local streak = math.floor(base * EconomyLogic.streakBonus(Economy, m.streak or 0) + 0.5)
 	local special = if m.special and Economy.DailySpecial then math.floor(base * Economy.DailySpecial.coinBonus + 0.5) else 0
-	local coins = math.floor(base + 0.5) + tip + bonus + mastery + streak + special
+	local coins = math.floor(base + 0.5) + tip + bonus + mastery + streak + special + event + guest
 	local xp = Economy.XpPerDrinkBase + Economy.XpPerExtraStar * (stars - 1)
 	if m.special and Economy.DailySpecial then
 		xp = math.floor(xp * (1 + Economy.DailySpecial.xpBonus) + 0.5)
 	end
-	return { coins = coins, xp = xp, tip = tip, bonus = bonus, mastery = mastery, streak = streak, special = special }
+	return { coins = coins, xp = xp, tip = tip, bonus = bonus, mastery = mastery, streak = streak, special = special, event = event, guest = guest }
 end
 
 function EconomyLogic.findUpgrade(Economy: any, id: string): any?

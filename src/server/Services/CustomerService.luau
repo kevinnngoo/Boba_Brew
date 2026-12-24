@@ -7,6 +7,8 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Customers = require(Shared.Config.Customers)
+local JournalConfig = require(Shared.Config.Journal)
+local Journal = require(Shared.Logic.Journal)
 local Recipes = require(Shared.Config.Recipes)
 local Ingredients = require(Shared.Config.Ingredients)
 local Economy = require(Shared.Config.Economy)
@@ -253,8 +255,8 @@ local function fillBubble(npc: Npc, order: any)
 	frame.BackgroundColor3 = C(Palette.CreamLight)
 	Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 18)
 	local stroke = Instance.new("UIStroke", frame)
-	stroke.Color = C(Palette.BrownSugar)
-	stroke.Thickness = 2
+	stroke.Color = if order.vip then Color3.fromRGB(242, 193, 78) else C(Palette.BrownSugar)
+	stroke.Thickness = if order.vip then 4 else 2
 	-- Drink "icon": a round badge in the recipe's lid colour.
 	local badge = Instance.new("TextLabel")
 	badge.Name = "Cup"
@@ -436,18 +438,18 @@ local function leave(ctx: ShopCtx, npc: Npc)
 	end
 end
 
+-- Player level for guest picking (the rare VIP needs Lv4). OrderService sets this; 1 by default.
+CustomerService.levelFor = nil :: ((Player) -> number)?
+
 local function pickDef(ctx: ShopCtx): any
 	local present = {}
 	for npc in ctx.all do
 		present[npc.def.id] = true
 	end
-	local options = {}
-	for _, def in Customers do
-		if not present[def.id] then
-			table.insert(options, def)
-		end
-	end
-	return if #options > 0 then pick(options) else pick(Customers)
+	local level = if CustomerService.levelFor then CustomerService.levelFor(ctx.player) else 1
+	return Journal.pick(Customers, JournalConfig, present, level, function()
+		return math.random()
+	end)
 end
 
 local function runCustomer(ctx: ShopCtx)
@@ -493,7 +495,7 @@ local function runCustomer(ctx: ShopCtx)
 	end
 	npc.orderId = order.id
 	fillBubble(npc, order)
-	say(npc, pick(def.greetings), 3)
+	say(npc, order.greet or pick(def.greetings), 3)
 	hop(npc)
 	for _, fn in CustomerService.listeners.ordered do
 		task.spawn(fn, ctx.player, npc)
@@ -584,6 +586,12 @@ local function front(player: Player): Npc?
 	local ctx = shops[player]
 	local npc = ctx and ctx.line[1]
 	return if npc and npc.state == "ordering" then npc else nil
+end
+
+-- The customer definition of the guest ordering at the counter (journal / VIP bonus).
+function CustomerService.frontDef(player: Player): any?
+	local npc = front(player)
+	return npc and npc.def
 end
 
 function CustomerService.isWaitingAtCounter(player: Player): boolean

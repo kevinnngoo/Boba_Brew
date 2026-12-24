@@ -1,5 +1,5 @@
 --!strict
--- Modal menus: Recipe Book (collection), Upgrades, Settings. One open at a time.
+-- Modal menus: Recipe Book (collection), Upgrades, Decorate, Journal, Settings. One open at a time.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Ingredients = require(Shared.Config.Ingredients)
 local Recipes = require(Shared.Config.Recipes)
@@ -18,6 +18,9 @@ local Version = require(Shared.Config.Version)
 local Furniture = require(Shared.Config.Furniture)
 local FurnitureLogic = require(Shared.Logic.FurnitureLogic)
 local DecorMode = require(script.Parent.DecorMode)
+local Customers = require(Shared.Config.Customers)
+local JournalConfig = require(Shared.Config.Journal)
+local Journal = require(Shared.Logic.Journal)
 
 local Menus = {}
 local root: Frame
@@ -135,7 +138,11 @@ local function renderRecipes(state: any)
 			info.Parent = c
 			local special = state.special == r.id and isKnown
 			Theme.label((if special then "⭐ " else "") .. (if secretHidden then "??? Secret Recipe" else r.name), 22, Theme.Heading, Theme.C("Ink"), { TextTruncate = Enum.TextTruncate.AtEnd }).Parent = info
-			if secretHidden then
+			if secretHidden and state.hints and state.hints[r.id] then
+				-- A Regular's gift: the exact recipe, still to be made at your stations.
+				Theme.label("💌 A regular's tip: " .. ingredientLine(r), 15, Theme.Bold, Theme.C("Taro"), { Name = "RegularTip", Size = UDim2.new(1, 0, 0, 40) }).Parent = info
+				Theme.label("Make it at your stations and seal it to discover it!", 13, Theme.Body, Theme.C("InkSoft"), { Size = UDim2.new(1, 0, 0, 34) }).Parent = info
+			elseif secretHidden then
 				Theme.label("Hint: " .. r.hint, 15, Theme.Body, Theme.C("BrownSugar"), { Size = UDim2.new(1, 0, 0, 40) }).Parent = info
 				Theme.label("Experiment at your stations" .. (if r.unlockLevel > state.level then " (from Lv " .. r.unlockLevel .. ")" else "") .. ". Seal the right combo to discover it!", 13, Theme.Body, Theme.C("InkSoft"), { Size = UDim2.new(1, 0, 0, 34) }).Parent = info
 			else
@@ -180,6 +187,120 @@ local function renderRecipes(state: any)
 		end
 	end
 	titleLabel.Text = string.format("📖 Recipe Book  (%d/%d)", known, total)
+end
+
+local ARCHETYPES = {
+	student = "🎒 Student", office = "💼 Office worker", tourist = "🧳 Tourist", tea_lover = "🍵 Tea enthusiast",
+	regular = "🏡 Neighbour", foodie = "🍰 Foodie", vip = "👑 VIP",
+}
+
+-- A simple drawn portrait (skin, hair, eyes, smile) or a grey silhouette for guests not met yet.
+local function portrait(parent: Instance, c: any, met: boolean, framed: string?): Frame
+	local f = Instance.new("Frame")
+	f.Name = "Portrait"
+	f.Size = UDim2.fromOffset(96, 96)
+	f.Position = UDim2.fromOffset(10, 10)
+	f.BackgroundColor3 = Theme.C(if met then "CreamLight" else "Stone")
+	Theme.corner(f, 48)
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = if framed then 4 else 2
+	stroke.Color = if framed == "best" then Theme.C("Strawberry") elseif framed == "regular" then Theme.C("Gold") else Theme.C("BrownSugar")
+	stroke.Parent = f
+	local function blob(name: string, color: Color3, pos: UDim2, size: UDim2, r: number)
+		local b = Instance.new("Frame")
+		b.Name = name
+		b.BorderSizePixel = 0
+		b.BackgroundColor3 = color
+		b.AnchorPoint = Vector2.new(0.5, 0.5)
+		b.Position = pos
+		b.Size = size
+		Theme.corner(b, r)
+		b.Parent = f
+		return b
+	end
+	local hex = function(h: string): Color3
+		return Color3.fromHex(h)
+	end
+	local grey = Color3.fromRGB(150, 140, 135)
+	blob("Shirt", if met then hex(c.shirt) else grey, UDim2.fromScale(0.5, 0.95), UDim2.fromOffset(70, 30), 14)
+	local head = blob("Head", if met then hex(c.skin) else grey, UDim2.fromScale(0.5, 0.48), UDim2.fromOffset(56, 56), 28)
+	blob("Hair", if met then hex(c.hair) else grey:Lerp(Color3.new(0, 0, 0), 0.2), UDim2.fromScale(0.5, 0.27), UDim2.fromOffset(60, 24), 12)
+	if met then
+		Theme.label("• ‿ •", 18, Theme.Heading, Theme.C("Ink"), { Name = "Face", TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.55), Size = UDim2.fromOffset(56, 22) }).Parent = f
+		local acc = ({ glasses = "👓", beret = "🎨", hat = "👒", bow = "🎀", cap = "🧢", crown = "👑", headphones = "🎧" } :: any)[c.accessory or ""]
+		if acc then
+			Theme.label(acc, 22, Theme.Body, Theme.C("Ink"), { Name = "Accessory", TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(62, -4), Size = UDim2.fromOffset(32, 32) }).Parent = f
+		end
+	else
+		Theme.label("?", 30, Theme.Heading, Theme.C("CreamLight"), { Name = "Face", TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(56, 40) }).Parent = head
+	end
+	f.Parent = parent
+	return f
+end
+
+local function renderJournal(state: any)
+	local metCount = 0
+	local order = 0
+	local journal = state.journal or {}
+	for _, c in Customers do
+		order += 1
+		local e = journal[c.id] or { met = 0, served = 0, level = 0 }
+		local met = (e.met or 0) > 0
+		if met then
+			metCount += 1
+		end
+		local lvl = e.level or 0
+		local L = JournalConfig.Levels[lvl]
+		local card0 = card(124, order)
+		card0.Name = "Guest_" .. c.id
+		portrait(card0, c, met, if lvl >= 4 then "best" elseif lvl >= JournalConfig.Regular.level then "regular" else nil)
+		local info = Instance.new("Frame")
+		info.BackgroundTransparency = 1
+		info.Position = UDim2.fromOffset(120, 8)
+		info.Size = UDim2.new(1, -310, 1, -16)
+		Theme.list(info, false, 2).VerticalAlignment = Enum.VerticalAlignment.Top
+		info.Parent = card0
+		local vip = c.rarity == "rare"
+		Theme.label(if met then c.name else "??? " .. (if vip then "A rare visitor" else "Not met yet"), 21, Theme.Heading, Theme.C(if vip and met then "BrownSugar" else "Ink"),
+			{ Name = "Name", TextTruncate = Enum.TextTruncate.AtEnd }).Parent = info
+		Theme.label(ARCHETYPES[c.archetype] or "", 14, Theme.Bold, Theme.C("InkSoft"), { Name = "Kind" }).Parent = info
+		if met then
+			local fav = Recipes.ById[c.favorites[1]]
+			local favKnown = fav and (not fav.hidden or (state.recipes[fav.id] and state.recipes[fav.id].discovered))
+			Theme.label("Favourite: " .. (if favKnown then fav.name else "a secret recipe…"), 15, Theme.Bold, Theme.C("BrownSugar"), { Name = "Favorite", TextTruncate = Enum.TextTruncate.AtEnd }).Parent = info
+			Theme.label(c.bio or "", 13, Theme.Body, Theme.C("InkSoft"), { Name = "Bio", Size = UDim2.new(1, 0, 0, 34) }).Parent = info
+		else
+			Theme.label(if vip then "Rumour says someone fancy visits shops from Lv " .. (c.minLevel or 1) .. "." else "Keep serving: they'll visit someday!",
+				14, Theme.Body, Theme.C("InkSoft"), { Name = "Bio", Size = UDim2.new(1, 0, 0, 40) }).Parent = info
+		end
+		local side = Instance.new("Frame")
+		side.BackgroundTransparency = 1
+		side.AnchorPoint = Vector2.new(1, 0.5)
+		side.Position = UDim2.new(1, -10, 0.5, 0)
+		side.Size = UDim2.fromOffset(180, 108)
+		Theme.list(side, false, 2, Enum.HorizontalAlignment.Center)
+		side.Parent = card0
+		local function sideLabel(text: string, size: number, font: Enum.Font, color: string, name: string, h: number?)
+			Theme.label(text, size, font, Theme.C(color), { Name = name, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, h or 20),
+				TextTruncate = if h then nil else Enum.TextTruncate.AtEnd }).Parent = side
+		end
+		local hearts = string.rep("♥", math.max(lvl - 1, 0)) .. string.rep("♡", #JournalConfig.Levels - 1 - math.max(lvl - 1, 0))
+		sideLabel(if L then L.icon .. " " .. L.name else "—", 16, Theme.Heading, if lvl >= 3 then "BrownSugar" else "Ink", "Level")
+		sideLabel(hearts, 20, Theme.Heading, "Strawberry", "Hearts")
+		sideLabel("Met " .. (e.met or 0) .. "×  ·  Served " .. (e.served or 0), 13, Theme.Bold, "InkSoft", "Counts")
+		local nxt = Journal.nextReward(JournalConfig, { Furniture = Furniture, Recipes = Recipes }, c, lvl)
+		local got = {}
+		if state.titles and c.title and state.titles[c.title] then
+			table.insert(got, "🏷 " .. c.title)
+		end
+		if state.photos and state.photos[c.id] then
+			table.insert(got, "📸")
+		end
+		sideLabel(if nxt then "Next: " .. nxt else table.concat(got, "  "), 12, Theme.Body, "InkSoft", "Next", 36)
+	end
+	titleLabel.Text = string.format("📔 Customer Journal  (%d/%d met)", metCount, #Customers)
 end
 
 local function renderUpgrades(state: any)
@@ -711,6 +832,8 @@ function render()
 		renderUpgrades(Store.state)
 	elseif currentMenu == "themes" then
 		renderDecorate(Store.state)
+	elseif currentMenu == "journal" then
+		renderJournal(Store.state)
 	elseif currentMenu == "settings" then
 		renderSettings(Store.state)
 	end
@@ -729,7 +852,7 @@ function Menus.open(name: string)
 	modal.Visible = true
 	body.CanvasPosition = Vector2.zero
 	Theme.pop(modal)
-	AudioController.play(if name == "recipes" then "book_open" else "ui_open")
+	AudioController.play(if name == "recipes" or name == "journal" then "book_open" else "ui_open")
 	render()
 end
 

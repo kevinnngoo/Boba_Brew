@@ -11,6 +11,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Ingredients = require(Shared.Config.Ingredients)
 local Recipes = require(Shared.Config.Recipes)
+local Furniture = require(Shared.Config.Furniture)
 local Economy = require(Shared.Config.Economy)
 local Guide = require(Shared.Logic.Guide)
 
@@ -435,6 +436,12 @@ local function showResult(r: any)
 		if (r.masteryCoins or 0) > 0 then
 			table.insert(extras, "🏅 Mastery +" .. r.masteryCoins)
 		end
+		if (r.eventCoins or 0) > 0 then
+			table.insert(extras, "⚡ Rush +" .. r.eventCoins)
+		end
+		if (r.guestCoins or 0) > 0 then
+			table.insert(extras, "👑 VIP +" .. r.guestCoins)
+		end
 		if #extras > 0 then
 			line(table.concat(extras, "   "), 16, Theme.Bold, "Matcha", 4).Name = "Bonuses"
 		end
@@ -562,6 +569,28 @@ function HUD.staffMessage(p: any): (string?, string?)
 	return nil
 end
 
+-- Journal familiarity level-up → toast text and colour (nil for nothing to say).
+function HUD.journalMessage(p: any): (string?, string?)
+	if p.level == 1 then
+		return "📔 New guest in your journal: " .. (p.name or "someone new") .. "!", "Cream"
+	end
+	local bits = {}
+	if (p.coins or 0) > 0 then
+		table.insert(bits, "+" .. p.coins .. " 🪙")
+	end
+	if p.furniture then
+		local f = Furniture.ById[p.furniture]
+		table.insert(bits, "gift: " .. (if f then f.name else "furniture") .. " (in Decorate storage)")
+	end
+	if p.hint then
+		table.insert(bits, "a secret recipe tip (📖 Recipe Book)")
+	end
+	if p.title then
+		table.insert(bits, "title \"" .. p.title .. "\"")
+	end
+	return string.format("💖 %s is now %s! %s", p.name or "A guest", p.levelName or "a friend", table.concat(bits, ", ")), if p.level >= 4 then "Strawberry" else "Gold"
+end
+
 local function onFx(kind: string, p: any)
 	if kind == "served" then
 		showResult(p)
@@ -616,6 +645,15 @@ local function onFx(kind: string, p: any)
 		HUD.toast("🔍 Secret recipe discovered: " .. r.name .. "! +" .. (p.coins or 0) .. " 🪙\nCustomers may now order it.", "Taro")
 		AudioController.play("recipe_discovered")
 		HUD.confetti(28)
+	elseif kind == "journal" then
+		local msg, color = HUD.journalMessage(p)
+		if msg then
+			-- After the result card / other milestones so toasts don't stack.
+			task.delay(if p.level == 1 then 0 else 2.4, function()
+				HUD.toast(msg, color)
+				AudioController.play(if p.level >= 3 then "mastery" else "tip_coins")
+			end)
+		end
 	elseif kind == "staff" then
 		local msg, color = HUD.staffMessage(p)
 		if msg then
@@ -678,7 +716,7 @@ local function computeZones(vp: Vector2, pos: Vector2, s: number, touch: boolean
 	return z
 end
 
-local MENU_W, MENU_H = 4 * 84 + 3 * 10, 70
+local MENU_W, MENU_H = 5 * 84 + 4 * 10, 70 -- Recipes, Upgrades, Decorate, Journal, Settings
 
 local function layout()
 	local vp = workspace.CurrentCamera.ViewportSize
