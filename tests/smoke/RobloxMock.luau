@@ -341,7 +341,13 @@ function Inst:InvokeServer() return true end
 function Inst:Kick(msg) error("KICKED: " .. tostring(msg)) end
 function Inst:Play() end
 function Inst:Cancel() end
-function Inst:GetPlayers() return {} end
+function Inst:GetPlayers()
+	local out = {}
+	for _, c in self:GetChildren() do
+		if c.ClassName == "Player" then table.insert(out, c) end
+	end
+	return out
+end
 function Inst:GetTagged() return {} end
 function Inst:AddTag() end
 M.Instance = Inst

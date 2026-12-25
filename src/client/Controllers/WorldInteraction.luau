@@ -14,6 +14,7 @@ local AudioController = require(script.Parent.AudioController)
 local StationPanel = require(script.Parent.StationPanel)
 local HUD = require(script.Parent.HUD)
 local GuideTrail = require(script.Parent.GuideTrail)
+local Menus = require(script.Parent.Menus)
 
 local WorldInteraction = {}
 local marker: BillboardGui
@@ -119,8 +120,18 @@ function WorldInteraction.init(_root: Instance)
 	Store.onChange(function(state)
 		refreshPrompts()
 		updateMarker(state)
+		WorldInteraction.updateSpecials(state)
 	end)
 	ProximityPromptService.PromptTriggered:Connect(function(prompt)
+		if prompt.Name == "PlazaPrompt" then
+			-- Plaza buildings open the matching menu (market, library, showroom, equipment).
+			local menu = (prompt.Parent :: Instance):GetAttribute("Menu")
+			if typeof(menu) == "string" then
+				StationPanel.close()
+				Menus.open(menu)
+			end
+			return
+		end
 		if prompt.Name ~= "StationPrompt" then
 			return
 		end
@@ -135,6 +146,18 @@ function WorldInteraction.init(_root: Instance)
 			StationPanel.open(station, part)
 		end
 	end)
+end
+
+-- The plaza chalkboard shows YOUR café's daily special (each player sees their own).
+function WorldInteraction.updateSpecials(state: any)
+	local r = state.special and Recipes.ById[state.special]
+	for _, slate in CollectionService:GetTagged("BobaSpecialsBoard") do
+		local gui = slate:FindFirstChild("Specials")
+		local body = gui and gui:FindFirstChild("Body") :: TextLabel?
+		if body then
+			body.Text = "⭐ Today's Special\n" .. (if r then r.name .. "\n+coins & XP at your café today!" else "Check your café's menu board!")
+		end
+	end
 end
 
 return WorldInteraction

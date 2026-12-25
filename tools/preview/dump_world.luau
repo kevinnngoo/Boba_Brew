@@ -46,7 +46,7 @@ do
 		{ "rug_taro_cloud", -14, 27, 0 }, { "table_low_taro", -14, 28, 0 }, { "cushion_sakura", -17, 27, 0 }, { "cushion_sakura", -11, 27, 0 },
 		{ "paper_lantern", -19, 27, 0 }, { "sakura_sapling", -19, 29, 0 },
 		{ "rug_matcha", 15, 28, 0 }, { "picnic_table", 15, 28, 0 }, { "potted_fern", 19, 29, 0 }, { "garden_lantern", 11, 29, 0 },
-		{ "sign_chalk", 5, 13, 0 }, { "flower_planter", -6, 13, 0 }, { "fruit_crate", 7, 13, 0 },
+		{ "sign_chalk", 5, 13, 0 }, { "fruit_crate", 7, 13, 0 },
 		{ "bookshelf_taro", -14, -2, 1 }, { "chair_strawberry", -11, -1, 0 }, { "floor_lamp_taro", -11, -3, 0 }, { "cat_bed", -13, 1, 0 },
 	}
 	local placed = {}
@@ -73,9 +73,9 @@ npc(2, p1.queueCF * CFrame.new(0, 0, 4.5))
 npc(3, p1.seatCFs[1])
 npc(4, p1.seatCFs[2])
 npc(5, plots[2].queueCF, { recipeId = "classic_milk_tea", cup = "cup_regular", ice = "regular", sweet = "half" })
--- 0.7.0: shop 5 is a tier-3 Boba Café with all three staff on shift and a guest at the pickup window.
+-- 0.7.0: shop 7 is a tier-3 Boba Café with all three staff on shift and a guest at the pickup window.
 do
-	local p5 = plots[5]
+	local p5 = plots[7]
 	WorldService.applyCosmetics(p5, { flower_boxes = true, fairy_lights = true }, 3, "ocean_breeze")
 	local Employees = require("src/shared/Config/Employees")
 	local EmployeeService = require("src/server/Services/EmployeeService")
@@ -84,8 +84,21 @@ do
 	end
 	npc(6, p5.queueCF, { recipeId = "matcha_latte", cup = "cup_regular", ice = "regular", sweet = "half" })
 	npc(7, p5.queueCF * CFrame.new(0, 0, 4.5))
-	npc(8, p5.queueCF * CFrame.new(0, 0, 9))
+	npc(12, p5.queueCF * CFrame.new(0, 0, 9)) -- the rare VIP, Duchess Dot
+	npc(10, p5.seatCFs[1])
+	npc(11, p5.seatCFs[2])
 	npc(2, p5.pickupCF, { recipeId = "classic_milk_tea", cup = "cup_regular", ice = "regular", sweet = "regular" })
+end
+-- 0.7.0 plaza boards with sample text (in game: PlazaService / each player's client fill them in).
+do
+	local PlazaService = require("src/server/Services/PlazaService")
+	WorldService.leaderboardRows.Text = PlazaService.rows({ { name = "Mochi", served = 142 }, { name = "Kiwi", served = 97 }, { name = "Bun", served = 63 }, { name = "Pip", served = 21 } })
+	for _, d in workspace:GetDescendants() do
+		if d.Name == "Body" and d.Parent and d.Parent.Name == "Specials" then
+			d.Text = "⭐ Today's Special\nMatcha Latte\n+coins & XP at your café today!"
+		end
+	end
+	npc(9, CFrame.new(-56, 0, 29) * CFrame.Angles(0, math.pi, 0)) -- relaxing by an outdoor table
 end
 -- A finished drink on shop 1's counter.
 local okCup, cup = pcall(CupBuilder.build, { cup = "cup_large", tea = "black_tea", addins = { "strawberry", "milk" }, toppings = { "strawberry_pearls" }, sealed = true })

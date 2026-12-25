@@ -44,11 +44,13 @@ export type Plot = {
 
 local plots: { Plot } = {}
 local byPlayer: { [Player]: Plot } = {}
-local ACCENTS = { Palette.Strawberry, Palette.Matcha, Palette.Taro, Palette.Cream, Palette.Blossom, Palette.Sky }
+local ACCENTS = { Palette.Strawberry, Palette.Matcha, Palette.Taro, Palette.Cream, Palette.Blossom, Palette.Sky, Palette.Gold, Palette.Matcha }
+-- 0.7.0: 8 shops (two rows of four, 64 studs apart) for 8-player servers. Plot ids 1-4 north, 5-8 south.
 local PLOT_POS = {
-	{ Vector3.new(-64, 0, -74), 0 }, { Vector3.new(0, 0, -74), 0 }, { Vector3.new(64, 0, -74), 0 },
-	{ Vector3.new(-64, 0, 74), math.pi }, { Vector3.new(0, 0, 74), math.pi }, { Vector3.new(64, 0, 74), math.pi },
+	{ Vector3.new(-96, 0, -74), 0 }, { Vector3.new(-32, 0, -74), 0 }, { Vector3.new(32, 0, -74), 0 }, { Vector3.new(96, 0, -74), 0 },
+	{ Vector3.new(-96, 0, 74), math.pi }, { Vector3.new(-32, 0, 74), math.pi }, { Vector3.new(32, 0, 74), math.pi }, { Vector3.new(96, 0, 74), math.pi },
 }
+local STREAM_X = 176
 
 -- ---------------------------------------------------------------- builder helpers
 local function newPart(parent: Instance, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, shape: Enum.PartType?): Part
@@ -246,6 +248,171 @@ local function buildLighting()
 	bloom.Parent = Lighting
 end
 
+-- ---------------------------------------------------------------- plaza (0.7.0)
+-- Real buildings around the plaza. Each has a prompt (tag "BobaPlaza", attribute Menu) that opens
+-- a menu on the client: you can browse and shop from the plaza, and still from the HUD buttons.
+local PLAZA_SHOPS = {
+	{ name = "Ingredient Market", menu = "market", action = "Browse ingredients", pos = Vector3.new(-80, 0, -20), yaw = math.pi / 2, color = Palette.Matcha, awning = Palette.CreamLight },
+	{ name = "Recipe Library", menu = "recipes", action = "Read recipes", pos = Vector3.new(-80, 0, 20), yaw = math.pi / 2, color = Palette.Taro, awning = Palette.Cream },
+	{ name = "Furniture Showroom", menu = "themes", action = "Shop furniture", pos = Vector3.new(80, 0, -20), yaw = -math.pi / 2, color = Palette.Strawberry, awning = Palette.CreamLight },
+	{ name = "Equipment Store", menu = "upgrades", action = "Shop upgrades", pos = Vector3.new(80, 0, 20), yaw = -math.pi / 2, color = Palette.Sky, awning = Palette.Cream },
+}
+
+local function plazaPrompt(p: BasePart, menu: string, action: string, object: string)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "PlazaPrompt"
+	prompt.ActionText = action
+	prompt.ObjectText = object
+	prompt.MaxActivationDistance = 10
+	prompt.RequiresLineOfSight = false
+	prompt.HoldDuration = 0
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
+	prompt.Parent = p
+	p:SetAttribute("Menu", menu)
+	CollectionService:AddTag(p, "BobaPlaza")
+end
+
+local function plazaShop(parent: Instance, def: any)
+	local cf = CFrame.new(def.pos) * CFrame.Angles(0, def.yaw, 0) -- local +Z faces the plaza
+	local m = Instance.new("Model")
+	m.Name = def.name
+	newPart(m, Vector3.new(24, 13, 14), cf * CFrame.new(0, 6.5, 0), C(Palette.CreamLight), Enum.Material.Plaster)
+	newPart(m, Vector3.new(26, 1.2, 16), cf * CFrame.new(0, 13.6, 0), C(def.color))
+	-- Striped awning over the shop window
+	for i = -5, 5 do
+		local stripe = newPart(m, Vector3.new(2.2, 0.3, 4), cf * CFrame.new(i * 2.2, 9.2, 8.4) * CFrame.Angles(math.rad(-18), 0, 0), C(if i % 2 == 0 then def.color else def.awning))
+		decor(stripe)
+	end
+	local sign = newPart(m, Vector3.new(16, 2.6, 0.5), cf * CFrame.new(0, 11.3, 7.3), C(Palette.Wood), Enum.Material.Wood)
+	surfaceText(sign, Enum.NormalId.Back, def.name, C(Palette.CreamLight))
+	newPart(m, Vector3.new(5, 7.5, 0.4), cf * CFrame.new(0, 3.75, 7.1), C(Palette.WoodDark), Enum.Material.Wood)
+	for _, x in { -7.5, 7.5 } do
+		local win = newPart(m, Vector3.new(6, 4.5, 0.3), cf * CFrame.new(x, 5, 7.1), C(Palette.Sky), Enum.Material.Glass)
+		win.Transparency = 0.3
+		-- Flower box under each window
+		newPart(m, Vector3.new(6, 0.8, 1), cf * CFrame.new(x, 2.4, 7.6), C(Palette.Wood), Enum.Material.Wood)
+		for k = -2, 2 do
+			local bloom = ball(m, 0.7, cf * CFrame.new(x + k * 1.1, 3.0, 7.6), C(if k % 2 == 0 then Palette.Strawberry else Palette.Blossom))
+			decor(bloom)
+		end
+	end
+	-- The prompt sits on a little welcome mat in front of the door.
+	local mat = newPart(m, Vector3.new(5, 0.2, 3), cf * CFrame.new(0, 0.2, 9.5), C(def.color))
+	mat.Name = "Mat"
+	mat.CanCollide = false
+	plazaPrompt(mat, def.menu, def.action, def.name)
+	m.Parent = parent
+end
+
+local function buildPlaza(village: Instance)
+	local plaza = Instance.new("Folder")
+	plaza.Name = "PlazaShops"
+	plaza.Parent = village
+	for _, def in PLAZA_SHOPS do
+		plazaShop(plaza, def)
+	end
+
+	-- Daily specials chalkboard (the client writes each player's own special on it).
+	local board = Instance.new("Model")
+	board.Name = "SpecialsBoard"
+	local bcf = CFrame.new(0, 0, -24) -- faces +Z: toward the spawn and the fountain
+	for _, x in { -3.2, 3.2 } do
+		vcyl(board, 6, 0.5, bcf * CFrame.new(x, 3, 0), C(Palette.WoodDark), Enum.Material.Wood)
+	end
+	local slate = newPart(board, Vector3.new(7, 4.4, 0.4), bcf * CFrame.new(0, 4.4, 0), Color3.fromRGB(58, 70, 62), Enum.Material.Slate)
+	slate.Name = "Slate"
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Specials"
+	gui.Face = Enum.NormalId.Back
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 0
+	local body = Instance.new("TextLabel")
+	body.Name = "Body"
+	body.BackgroundTransparency = 1
+	body.Position = UDim2.fromScale(0.05, 0.06)
+	body.Size = UDim2.fromScale(0.9, 0.88)
+	body.Font = Enum.Font.Gotham
+	body.TextScaled = true
+	body.TextWrapped = true
+	body.TextColor3 = C(Palette.CreamLight)
+	body.Text = "⭐ Today's Special\nCheck your café's menu board!"
+	body.Parent = gui
+	gui.Parent = slate
+	CollectionService:AddTag(slate, "BobaSpecialsBoard")
+	board.Parent = plaza
+
+	-- Leaderboard corner (east): this server's busiest baristas (PlazaService fills it in).
+	local lb = Instance.new("Model")
+	lb.Name = "Leaderboard"
+	local lcf = CFrame.new(140, 0, 0) * CFrame.Angles(0, -math.pi / 2, 0)
+	newPart(lb, Vector3.new(16, 1, 8), lcf * CFrame.new(0, 0.5, 0), C(Palette.CreamLight), Enum.Material.Limestone)
+	for _, x in { -6.5, 6.5 } do
+		vcyl(lb, 11, 0.8, lcf * CFrame.new(x, 6, -2), C(Palette.WoodDark), Enum.Material.Wood)
+	end
+	local panel = newPart(lb, Vector3.new(12, 8, 0.5), lcf * CFrame.new(0, 7, -2), C(Palette.Cream), Enum.Material.SmoothPlastic)
+	panel.Name = "Panel"
+	local lgui = Instance.new("SurfaceGui")
+	lgui.Name = "Board"
+	lgui.Face = Enum.NormalId.Back
+	lgui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	lgui.PixelsPerStud = 30
+	lgui.LightInfluence = 0
+	local rows = Instance.new("TextLabel")
+	rows.Name = "Rows"
+	rows.BackgroundTransparency = 1
+	rows.Position = UDim2.fromScale(0.06, 0.06)
+	rows.Size = UDim2.fromScale(0.88, 0.88)
+	rows.Font = Enum.Font.GothamBold
+	rows.TextScaled = true
+	rows.TextXAlignment = Enum.TextXAlignment.Left
+	rows.TextYAlignment = Enum.TextYAlignment.Top
+	rows.TextColor3 = C(Palette.Ink)
+	rows.Text = "🏆 Top Baristas (this server)\nServe drinks to get on the board!"
+	rows.Parent = lgui
+	lgui.Parent = panel
+	local cup = ball(lb, 2.6, lcf * CFrame.new(0, 12.4, -2), C(Palette.Gold), Enum.Material.SmoothPlastic)
+	decor(cup)
+	lb.Parent = plaza
+	WorldService.leaderboardRows = rows
+
+	-- Festival stage (west): bunting and a sign. Honest label: festivals come in a later update.
+	local st = Instance.new("Model")
+	st.Name = "FestivalStage"
+	local scf = CFrame.new(-140, 0, 0) * CFrame.Angles(0, math.pi / 2, 0)
+	newPart(st, Vector3.new(22, 1.6, 12), scf * CFrame.new(0, 0.8, 0), C(Palette.Wood), Enum.Material.WoodPlanks)
+	for _, x in { -10, 10 } do
+		vcyl(st, 10, 0.7, scf * CFrame.new(x, 5, -5), C(Palette.Strawberry), Enum.Material.SmoothPlastic)
+	end
+	newPart(st, Vector3.new(22, 0.6, 0.6), scf * CFrame.new(0, 10, -5), C(Palette.Strawberry))
+	local colors = { Palette.Strawberry, Palette.Gold, Palette.Matcha, Palette.Sky, Palette.Taro }
+	for k = 0, 9 do
+		local flag = newPart(st, Vector3.new(1.4, 1.4, 0.15), scf * CFrame.new(-9 + k * 2, 9.2, -5) * CFrame.Angles(0, 0, math.pi / 4), C(colors[k % #colors + 1]))
+		decor(flag)
+	end
+	local ssign = newPart(st, Vector3.new(12, 2.4, 0.4), scf * CFrame.new(0, 3.6, -5.6), C(Palette.CreamLight))
+	surfaceText(ssign, Enum.NormalId.Back, "🎪 Festival Stage · coming soon", C(Palette.Ink))
+	st.Parent = plaza
+
+	-- Outdoor seating between the plaza and the shop rows.
+	for _, x in { -56, 56 } do
+		for _, z in { -32, 32 } do
+			local t = Instance.new("Model")
+			t.Name = "PlazaTable"
+			vcyl(t, 0.3, 4, CFrame.new(x, 2.6, z), C(Palette.CreamLight), Enum.Material.SmoothPlastic)
+			vcyl(t, 2.5, 0.5, CFrame.new(x, 1.3, z), C(Palette.WoodDark), Enum.Material.Wood)
+			vcyl(t, 7.5, 0.25, CFrame.new(x, 4.6, z), C(Palette.WoodDark), Enum.Material.Wood)
+			local top = vcyl(t, 0.4, 7, CFrame.new(x, 8.3, z), C(if x < 0 then Palette.Strawberry else Palette.Matcha), Enum.Material.Fabric)
+			decor(top)
+			for _, dx in { -2.6, 2.6 } do
+				newPart(t, Vector3.new(1.6, 1.6, 1.6), CFrame.new(x + dx, 0.8, z), C(Palette.Wood), Enum.Material.Wood)
+			end
+			t.Parent = plaza
+		end
+	end
+end
+
 local function buildVillage(root: Instance)
 	local village = Instance.new("Folder")
 	village.Name = "Village"
@@ -259,12 +426,18 @@ local function buildVillage(root: Instance)
 	plaza.Name = "Plaza"
 	vcyl(village, 0.22, 60, CFrame.new(0, 0.11, 0), Color3.fromRGB(230, 222, 210), Enum.Material.Cobblestone)
 	-- Paths to each row of shops and to east/west districts
-	newPart(village, Vector3.new(190, 0.2, 10), CFrame.new(0, 0.1, -52), C(Palette.Stone), Enum.Material.Cobblestone)
-	newPart(village, Vector3.new(190, 0.2, 10), CFrame.new(0, 0.1, 52), C(Palette.Stone), Enum.Material.Cobblestone)
-	for _, x in { -64, 0, 64 } do
+	newPart(village, Vector3.new(262, 0.2, 10), CFrame.new(0, 0.1, -52), C(Palette.Stone), Enum.Material.Cobblestone)
+	newPart(village, Vector3.new(262, 0.2, 10), CFrame.new(0, 0.1, 52), C(Palette.Stone), Enum.Material.Cobblestone)
+	for _, x in { -96, 96 } do
 		newPart(village, Vector3.new(8, 0.2, 104), CFrame.new(x, 0.1, 0), C(Palette.Stone), Enum.Material.Cobblestone)
 	end
-	newPart(village, Vector3.new(240, 0.2, 10), CFrame.new(0, 0.1, 0), C(Palette.Stone), Enum.Material.Cobblestone)
+	-- Inner shops: short paths from the shop row into the plaza ring (they stop at its edge).
+	for _, x in { -32, 32 } do
+		for _, z in { -44, 44 } do
+			newPart(village, Vector3.new(8, 0.2, 17), CFrame.new(x, 0.1, z), C(Palette.Stone), Enum.Material.Cobblestone)
+		end
+	end
+	newPart(village, Vector3.new(300, 0.2, 10), CFrame.new(0, 0.1, 0), C(Palette.Stone), Enum.Material.Cobblestone)
 
 	-- Fountain
 	local f = Instance.new("Model")
@@ -292,56 +465,36 @@ local function buildVillage(root: Instance)
 	end
 
 	-- Trees and flower beds framing the shop rows
-	for _, x in { -96, -32, 32, 96 } do
+	for _, x in { -128, -64, 0, 64, 128 } do
 		for _, z in { -74, 74 } do
 			cherryTree(village, Vector3.new(x, 0, z), 1.15)
 		end
 	end
 	for _, z in { -46, 46 } do
-		for _, x in { -86, -42, 42, 86 } do
+		for _, x in { -128, -64, 64, 128 } do
 			flowerBed(village, CFrame.new(x, 0, z), 10)
 		end
 	end
 
 	-- Stream + bridge on the east side
-	local stream = newPart(village, Vector3.new(14, 0.3, 640), CFrame.new(112, 0.05, 0), Color3.fromRGB(150, 205, 230), Enum.Material.Glass)
+	local stream = newPart(village, Vector3.new(14, 0.3, 640), CFrame.new(STREAM_X, 0.05, 0), Color3.fromRGB(150, 205, 230), Enum.Material.Glass)
 	stream.Transparency = 0.15
 	stream.CanCollide = false
 	local bridge = Instance.new("Model")
 	bridge.Name = "Bridge"
 	for i = -3, 3 do
 		local h = 1.6 - (i * i) * 0.12
-		newPart(bridge, Vector3.new(2.6, 0.6, 9), CFrame.new(112 + i * 2.4, h, 0) * CFrame.Angles(0, 0, -i * 0.08), C(Palette.Wood), Enum.Material.WoodPlanks)
+		newPart(bridge, Vector3.new(2.6, 0.6, 9), CFrame.new(STREAM_X + i * 2.4, h, 0) * CFrame.Angles(0, 0, -i * 0.08), C(Palette.Wood), Enum.Material.WoodPlanks)
 	end
 	for _, z in { -4.6, 4.6 } do
-		newPart(bridge, Vector3.new(17, 0.4, 0.4), CFrame.new(112, 3.8, z), C(Palette.Strawberry))
+		newPart(bridge, Vector3.new(17, 0.4, 0.4), CFrame.new(STREAM_X, 3.8, z), C(Palette.Strawberry))
 		for i = -3, 3, 2 do
-			newPart(bridge, Vector3.new(0.4, 2.8, 0.4), CFrame.new(112 + i * 2.4, 2.6, z), C(Palette.Strawberry))
+			newPart(bridge, Vector3.new(0.4, 2.8, 0.4), CFrame.new(STREAM_X + i * 2.4, 2.6, z), C(Palette.Strawberry))
 		end
 	end
 	bridge.Parent = village
 
-	-- District storefronts (honestly labelled: these open in later updates)
-	local function storefront(name: string, cf: CFrame, color: string)
-		local m = Instance.new("Model")
-		m.Name = name
-		newPart(m, Vector3.new(26, 14, 16), cf * CFrame.new(0, 7, 0), C(Palette.CreamLight), Enum.Material.Plaster)
-		newPart(m, Vector3.new(28, 1.2, 18), cf * CFrame.new(0, 14.6, 0), C(color))
-		local sign = newPart(m, Vector3.new(16, 3, 0.5), cf * CFrame.new(0, 11, 8.3), C(Palette.Wood), Enum.Material.Wood)
-		surfaceText(sign, Enum.NormalId.Back, name, C(Palette.CreamLight))
-		local door = newPart(m, Vector3.new(6, 8, 0.4), cf * CFrame.new(0, 4, 8.1), C(Palette.WoodDark), Enum.Material.Wood)
-		local soon = newPart(m, Vector3.new(5, 1.6, 0.2), cf * CFrame.new(0, 5, 8.4), C(Palette.Cream))
-		surfaceText(soon, Enum.NormalId.Back, "Opening soon!", C(Palette.Ink))
-		decor(soon)
-		local _ = door
-		for _, x in { -8.5, 8.5 } do
-			local win = newPart(m, Vector3.new(5, 5, 0.3), cf * CFrame.new(x, 6, 8.1), C(Palette.Sky), Enum.Material.Glass)
-			win.Transparency = 0.3
-		end
-		m.Parent = village
-	end
-	storefront("Ingredient Market", CFrame.new(-128, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), Palette.Matcha)
-	storefront("Decor & Furniture", CFrame.new(140, 0, 0) * CFrame.Angles(0, -math.pi / 2, 0), Palette.Taro)
+	buildPlaza(village)
 
 	local welcome = newPart(village, Vector3.new(22, 4, 0.6), CFrame.new(0, 12.5, 22) * CFrame.Angles(0, math.pi, 0), C(Palette.Strawberry))
 	surfaceText(welcome, Enum.NormalId.Front, "Welcome to Boba Bay!", C(Palette.CreamLight))

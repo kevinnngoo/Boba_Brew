@@ -20,7 +20,7 @@ end
 -- Boot the real server
 local Net = require("src/shared/Net")
 Net.setupServer()
-local names = { "PlayerDataService", "WorldService", "AtmosphereService", "BobaAnalytics", "CustomerService", "OrderService", "FurnitureService", "EmployeeService", "EventService", "PurchaseService", "DevService" }
+local names = { "PlayerDataService", "WorldService", "AtmosphereService", "BobaAnalytics", "CustomerService", "OrderService", "FurnitureService", "EmployeeService", "EventService", "PlazaService", "PurchaseService", "DevService" }
 local S = {}
 for _, n in names do S[n] = require("src/server/Services/" .. n) end
 for _, n in names do S[n].Init() end
@@ -531,6 +531,15 @@ check("rush hour: starts on active play only, busier line + bonus coins, clear e
 	assert(next(S.OrderService.mods(ana)) == nil, "mods cleared")
 	assert(S.PlayerDataService.get(ana).stats.rushes >= 1, "rush counted in stats")
 	assert(not S.EventService.startNow(ana, "nope"), "unknown event refused")
+end)
+
+check("plaza: leaderboard lists this server's baristas by drinks served", function()
+	S.PlazaService.refresh()
+	local text = S.WorldService.leaderboardRows.Text
+	assert(text:find("🥇", 1, true) and text:find(ana.DisplayName, 1, true), "board: " .. text)
+	local rows = S.PlazaService.rows({ { name = "B", served = 3 }, { name = "A", served = 9 }, { name = "C", served = 3 } })
+	assert(rows:find("\n🥇 A · 9") and rows:find("🥈 B", 1, true) and rows:find("🥉 C", 1, true), rows)
+	assert(S.PlazaService.rows({}):find("Serve drinks", 1, true))
 end)
 
 check("Studio test tool 'staff' makes a full Boba Café for Ben", function()

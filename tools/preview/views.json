@@ -1,0 +1,19 @@
+[
+ {"name":"1_village_overview","pos":[0,95,150],"target":[0,0,-8],"fov":60},
+ {"name":"2_upgraded_shop","pos":[-96,14,-30],"target":[-96,4,-66],"fov":60},
+ {"name":"3_behind_the_counter","pos":[-96,7,-84],"target":[-96,3,-62],"fov":60},
+ {"name":"5_starter_shop","pos":[-32,14,-30],"target":[-32,4,-66],"fov":60},
+ {"name":"6_plaza_and_fountain","pos":[0,30,62],"target":[0,0,0],"fov":60},
+ {"name":"7_shop_row","pos":[135,28,-28],"target":[-40,0,-74],"fov":55},
+ {"name":"8_decorated_yard","pos":[-96,17,-26],"target":[-96,2,-54],"fov":55},
+ {"name":"9_window_corner_inside","pos":[-98,7.5,-68],"target":[-109,2.5,-75.5],"fov":60},
+ {"name":"10_recipe_lab_bench","pos":[-90,7,-70],"target":[-83,4.5,-75.5],"fov":55},
+ {"name":"11_boba_cafe_tier3","pos":[24,15,40],"target":[32,4,68],"fov":60},
+ {"name":"12_pickup_window","pos":[20,6,60.5],"target":[28,4.8,67],"fov":50},
+ {"name":"13_plaza_market_library","pos":[-54,12,0],"target":[-80,5,0],"fov":65},
+ {"name":"14_plaza_showroom_equipment","pos":[54,12,0],"target":[80,5,0],"fov":65},
+ {"name":"15_specials_board","pos":[0,6,-13],"target":[0,4.4,-24],"fov":55},
+ {"name":"16_leaderboard","pos":[123,8,0],"target":[140,7,0],"fov":55},
+ {"name":"17_festival_stage","pos":[-114,10,0],"target":[-140,4,0],"fov":60},
+ {"name":"18_outdoor_seating","pos":[-46,7,18],"target":[-56,3,32],"fov":60}
+]

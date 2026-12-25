@@ -303,6 +303,48 @@ local function renderJournal(state: any)
 	titleLabel.Text = string.format("📔 Customer Journal  (%d/%d met)", metCount, #Customers)
 end
 
+-- Ingredient Market (plaza): what's in your pantry and what unlocks next. Ingredients are free
+-- once unlocked by level, so this is a browse-only catalogue (no purchases).
+local CATEGORY_NAMES = { cup = "🥤 Cups", tea = "🍵 Tea bases", addin = "🥛 Milk & fruit", topping = "🧋 Toppings" }
+local function renderMarket(state: any)
+	titleLabel.Text = "🧺 Ingredient Market"
+	local order = 0
+	local have, total = 0, 0
+	for _, cat in { "tea", "addin", "topping", "cup" } do
+		order += 1
+		Theme.label(CATEGORY_NAMES[cat], 18, Theme.Heading, Theme.C("BrownSugar"), { Name = "Section_" .. cat, LayoutOrder = order, Size = UDim2.new(1, -16, 0, 28) }).Parent = body
+		order += 1
+		local grid = Instance.new("Frame")
+		grid.Name = "Grid_" .. cat
+		grid.BackgroundTransparency = 1
+		grid.LayoutOrder = order
+		grid.Size = UDim2.new(1, -16, 0, 0)
+		grid.AutomaticSize = Enum.AutomaticSize.Y
+		local gl = Instance.new("UIGridLayout")
+		gl.CellSize = UDim2.fromOffset(170, 54)
+		gl.CellPadding = UDim2.fromOffset(8, 8)
+		gl.SortOrder = Enum.SortOrder.LayoutOrder
+		gl.Parent = grid
+		grid.Parent = body
+		for i, ing in Ingredients.List do
+			if ing.category ~= cat then
+				continue
+			end
+			total += 1
+			local open = ing.unlockLevel <= state.level
+			if open then
+				have += 1
+			end
+			local cell = Theme.panel({ Name = "Ing_" .. ing.id, LayoutOrder = i, BackgroundColor3 = Theme.C(if open then "Cream" else "Stone") })
+			Theme.label(ing.icon .. " " .. ing.name, 15, Theme.Bold, Theme.C("Ink"), { Position = UDim2.fromOffset(8, 4), Size = UDim2.new(1, -16, 0, 24), TextTruncate = Enum.TextTruncate.AtEnd }).Parent = cell
+			Theme.label(if open then "✓ In your pantry" else "🔒 Lv " .. ing.unlockLevel, 13, Theme.Body, Theme.C(if open then "Good" else "InkSoft"),
+				{ Name = "Status", Position = UDim2.fromOffset(8, 28), Size = UDim2.new(1, -16, 0, 20) }).Parent = cell
+			cell.Parent = grid
+		end
+	end
+	titleLabel.Text = string.format("🧺 Ingredient Market  (%d/%d)", have, total)
+end
+
 local function renderUpgrades(state: any)
 	titleLabel.Text = "🛠 Shop Upgrades"
 	-- Shop expansion: the big savings goal.
@@ -832,6 +874,8 @@ function render()
 		renderUpgrades(Store.state)
 	elseif currentMenu == "themes" then
 		renderDecorate(Store.state)
+	elseif currentMenu == "market" then
+		renderMarket(Store.state)
 	elseif currentMenu == "journal" then
 		renderJournal(Store.state)
 	elseif currentMenu == "settings" then

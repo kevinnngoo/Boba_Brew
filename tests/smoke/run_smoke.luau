@@ -42,11 +42,29 @@ check("CupBuilder builds every recipe (layered, shaken+sealed, held)", function(
 end)
 
 local WorldService = require("src/server/Services/WorldService")
-check("WorldService builds village + 6 shops", function()
+check("WorldService builds village + 8 shops + plaza buildings", function()
 	local before = Mock.created
 	WorldService.Init()
 	local plots = WorldService.all()
-	assert(#plots == 6, "expected 6 plots")
+	assert(#plots == 8, "expected 8 plots")
+	-- Shops don't overlap: 64-stud spacing on two rows.
+	for i = 1, #plots do
+		for j = i + 1, #plots do
+			local a, b = plots[i].origin.Position, plots[j].origin.Position
+			assert((a - b).Magnitude >= 63.9, "plots " .. i .. "/" .. j .. " too close")
+		end
+	end
+	-- Plaza buildings each open a real menu.
+	local menus = {}
+	for _, d in workspace:GetDescendants() do
+		if d.Name == "PlazaPrompt" then
+			menus[d.Parent:GetAttribute("Menu")] = true
+		end
+	end
+	for _, m in { "market", "recipes", "themes", "upgrades" } do
+		assert(menus[m], "plaza prompt for " .. m)
+	end
+	assert(WorldService.leaderboardRows, "leaderboard board")
 	for _, p in plots do
 		for _, st in { "Brewer", "Mixins", "Toppings", "IceSugar", "ShakeSeal", "Counter" } do
 			assert(p.stations[st], "plot " .. p.id .. " missing station " .. st)
