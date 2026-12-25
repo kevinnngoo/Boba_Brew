@@ -1,26 +1,26 @@
 {
   "game": "Boba Barista Simulator",
   "version": "0.7.0",
-  "channel": "dev",
-  "build_date": "2026-12-20T07:36:42+00:00",
-  "source_commit": "730ab92220845c8d183cc3f8f8f517a48beaf00d",
-  "local_build": "local only (not committed): BobaBaristaSimulator_v0.7.0-dev.rbxlx, built with Rojo 7.4.4 from source_commit",
+  "channel": "rc1",
+  "build_date": "2026-12-25T00:15:04+00:00",
+  "source_commit": "e7691d9337cbf1e3f8c5b7f4cdcd164ecc4eac0c",
+  "local_build": "local only (not committed): BobaBaristaSimulator_v0.7.0-rc1.rbxlx, built with Rojo 7.4.4 from source_commit",
   "automated_tests": {
     "exit_code": 0,
     "syntax": [
-      "71",
+      "80",
       "0"
     ],
     "unit": [
-      "95",
+      "114",
       "0"
     ],
     "smoke": [
-      "26",
+      "28",
       "0"
     ],
     "server_e2e": [
-      "19",
+      "22",
       "0"
     ],
     "layout": [
@@ -33,12 +33,20 @@
     "last_studio_playtest": "0.4.1 by owner (feedback fixed in 0.4.2)",
     "0.5.0": "not playtested",
     "0.6.0": "not playtested (no Roblox Studio in the build environment; see docs/TESTING.md B35-B52; 30-minute fresh session not run)",
-    "0.7.0": "staff + Tier 3 not playtested (no Roblox Studio in the build environment; see docs/TESTING.md B53-B58)"
+    "0.7.0": "staff + Tier 3 not playtested (no Roblox Studio in the build environment; see docs/TESTING.md B53-B58)",
+    "0.7.0-rc1": "NOT playtested. Phase 1 Studio verification blocked: no Roblox Studio, Studio MCP or attached computer in the build environment. Owner checklist: docs/FRIENDS_PLAYTEST.md and docs/TESTING.md B59-B74."
   },
   "known_issues": [
-    "See docs/KNOWN_ISSUES.md (0.7.0 and 0.6.0 specifics first) and docs/SPEC_STATUS.md"
+    "See docs/KNOWN_ISSUES.md (0.7.0-rc1 first) and docs/SPEC_STATUS.md"
   ],
   "intended_place_id": null,
   "intended_universe_id": null,
-  "publishing_status": "NOT PUBLISHED. Local development build only; publishing needs the owner's approval."
+  "publishing_status": "NOT PUBLISHED. Local development build only; publishing needs the owner's approval.",
+  "simulations": {
+    "economy": "docs/ECONOMY_VALIDATION.md (average: first recipe 4.7 min, first purchase 4.1, first hire 29.8, Tier 3 84.8; skilled Tier 3 47.6) - simulated, not playtested",
+    "performance": "docs/PERFORMANCE.md counts only: 1,514 static parts (8 cafes + plaza); FPS/memory not measured",
+    "preview_renders": "docs/preview/*.jpg - approximate three.js renders of the real world build, not Roblox screenshots"
+  },
+  "release_branch": "release/v0.7.0-rc1",
+  "studio_settings_needed": "Server size 8 (Game Settings > Places); API access for Studio saves"
 }
