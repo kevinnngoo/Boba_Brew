@@ -5,6 +5,8 @@ rebuilding the place file. No production experience or player data is involved.
 
 | Version | Where it lives |
 |---|---|
+| 0.7.0-rc1 | `main` and branch `release/v0.7.0-rc1` on GitHub (see RELEASE_MANIFEST.json for the commit) |
+| 0.7.0-dev | commit f9559d8 on `main` (staff + Tier 3 only) |
 | 0.6.0 (dev) | `main` and branch `release/v0.6.0-dev` (commit 9cb1578) on GitHub (kevinnngoo/Boba_Brew) |
 | 0.5.0 (dev) | branch `release/v0.5.0` (commit 3e39aaa). The `v0.5.0` tag exists locally only; the git proxy refused tag pushes. |
 
@@ -22,6 +24,24 @@ git switch main
 git revert --no-edit 3e39aaa..HEAD   # one revert commit per 0.6.0 commit, newest first
 ```
 Don't `git reset --hard` or force-push `main`. Both are destructive and need explicit approval.
+
+## Go back to 0.7.0-dev or 0.6.0 locally (non-destructive)
+```sh
+git switch -c rollback-0.7.0-dev f9559d8      # or: git fetch origin release/v0.6.0-dev && git switch -c rollback-0.6.0 origin/release/v0.6.0-dev
+rojo build default.project.json -o BobaBaristaSimulator_rollback.rbxlx
+```
+
+## If a single rc1 feature misbehaves in Studio
+- **Rush hour:** remove `"EventService"` from the order list in `src/server/init.server.luau`. No events start,
+  rewards stay normal, and the "Start rush hour" test tool just reports that it can't start one.
+- **Leaderboard:** remove `"PlazaService"` from the same list. The board keeps its placeholder text.
+- **Journal:** the rewards are inside OrderService. To pause them, set the `Levels` coins/gift/title/photo
+  fields in `Config/Journal.luau` to nil. Counting continues and nothing is lost.
+- **8 plots:** go back to the 6 entries in `PLOT_POS` (WorldService). Saves don't store plot ids.
+
+## Save data (0.7.0-rc1)
+rc1 only adds fields (`journal`, `hints`, `titles`, `photos`, `staffWork`, `stats.rushes`). An older server keeps
+them untouched, and furniture on the new staff lane simply goes back to storage. Rolling back loses no coins.
 
 ## Save data
 0.6.0 only **adds** save fields (`furniture`, `finish`, `cafeName`, `settings.ambience`). It does not change

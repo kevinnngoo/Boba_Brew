@@ -15,7 +15,7 @@ src/shared/            (ReplicatedStorage.Shared)
 src/server/            (ServerScriptService.BobaServer)
   init.server          create remotes; Init() then Start() each service
   Services/PlayerDataService   DataStore load/save, session lock, autosave, BindToClose
-  Services/WorldService        builds village + 6 shops; plot ownership; station distance checks
+  Services/WorldService        builds village + 8 shops + plaza buildings; plot ownership; station distance checks
   Services/CustomerService     part-built NPCs (no Humanoid), per-shop line (capacity from shop tier), tween movement, bubbles, reactions
   Services/OrderService        remotes -> ShopSession, validation, held cup, state sync, analytics
   Services/BobaAnalytics       AnalyticsService funnel + custom events (pcall-wrapped)
@@ -36,6 +36,40 @@ UIController → HUD/Menus/StationPanel, DrinkController → StationPanel + CupP
 EffectsController → HUD (flyCoins/confetti) + CustomerService (hearts). FurnitureService (0.6.0) and EmployeeService (0.7.0:
 staff NPCs; rules in Logic/EmployeeLogic + ShopSession, tuning in Config/Employees) are built. Services not built yet
 (QuestService, …) are listed in [SPEC_STATUS.md](SPEC_STATUS.md).
+
+## 0.7.0-rc1 modules
+- **Config/Journal + Logic/Journal:** familiarity levels and one-time rewards, Regular/VIP modifiers, guest
+  picking by rarity and level. OrderService calls it on arrive and serve; Bao's serves go through
+  `OrderService.guestHooks`.
+- **Config/Events + Logic/EventLogic + Services/EventService:** an active-play event clock, tier-scaled mods,
+  start/end. EventService plugs into `OrderService.modsFor`, `eventView`, `serveHooks` and
+  `CustomerService.setRush`.
+- **Logic/StaffRoute:** furniture-proof staff lanes on `CafeLayout.Paths`.
+- **Services/PlazaService:** the server-local leaderboard. The plaza prompts (tag `BobaPlaza`, attribute
+  `Menu`) are handled in WorldInteraction.
+
+**Server hooks** (any future service can subscribe without touching OrderService's rules):
+
+| Hook | Fires when |
+|---|---|
+| `joinHooks` | player loaded + shop claimed |
+| `shopHooks` | purchase |
+| `serveHooks` | accepted serve |
+| `guestHooks` | a guest got a drink (player or staff) |
+| `CustomerService.listeners.ordered` / `.sipDone` | a guest ordered / finished their drink |
+
+## Ready for later versions (not implemented)
+| Future feature | Where it plugs in |
+|---|---|
+| More shop tiers | Append to `Economy.ShopTiers`; add a model branch in `WorldService.applyCosmetics(tier)`. Events and staff already read the tier. |
+| Staff mastery | `data.staffWork` is already counted and saved. Levels in `Employees.MasteryPlan`. Perks would go through `ShopSession:staffPerk`. |
+| More customers / seasons | Add entries to `Config/Customers` (archetype, rarity, minLevel, gift). The journal and picker pick them up. A season could filter by a `season` field in `Journal.pick`. |
+| New events (matcha hour, student rush, VIP visit, rain, mystery order, festival) | Listed with `enabled = false` in `Config/Events`. New mod keys need a consumer: favourites override in `Journal.favorites`, archetype weight in `Journal.pick`, and so on. |
+| Co-op catering / player orders | A server-wide event (`EventLogic` per server instead of per player) plus a shared reward hook in `serveHooks`. |
+| Showcases / visiting | Plots and furniture are already replicated. Would add a "like" remote and a plaza board like PlazaService. |
+| Global leaderboards | Swap PlazaService's source for an OrderedDataStore read every few minutes (the board UI stays the same). |
+| Bakery / new stations | A station = a part tagged `BobaStation` + a `STATION_FOR` action + DrinkLogic steps. |
+| Pets, prestige / franchise | New save fields via `DataSchema.defaults` + sanitize. Prestige would reset `coins/shopTier/employees` and keep `journal`, `titles` and `recipes`. |
 
 ## Key decisions
 - **Server-authoritative pure core.** The client sends intents (`Act(action, arg)`), the server applies

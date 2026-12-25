@@ -39,6 +39,13 @@ Legend — **Automated** (runs code), **Static** (compile/syntax only), **Simula
 | 0.7.0 server e2e: hire before Tier 2 → "tier"; Cashier/Server/Junior Barista NPCs spawn with name aprons; Tier 3 café built; idle owner → no helper drinks; one cup action → Bao serves the 2nd guest a starter drink (coins, no XP); the guest sits and Theo's seat tip arrives; idle again → no new helper drinks; Studio "staff" tool; staff removed when the owner leaves | Simulated | ✅ e2e 19/19 |
 | 0.7.0 UI: Staff cards show tier lock / level lock / Hire / On shift; helper toast; seat-tip toast throttle | Simulated | ✅ smoke 26/26 |
 | 0.7.0 preview renders: [Boba Café front](preview/11_boba_cafe_tier3.jpg), [pickup window](preview/12_pickup_window.jpg) | Simulated (approximate) | ✅ reviewed (found and fixed: register hid the cashier's face, pickup sign covered the barista's head, sign poles built as flat discs) |
+| **0.7.0-rc1** rules: staff routes on paths for all 8 seats, lane blocks furniture, staffWork counting + sanitize; 12-customer catalog integrity; journal levels / rewards once / gift at cap → coins / hint gifts / unknown ids / sanitize; Regular favourites + loyalty tip; VIP level gate + ~1/30 rate; guest picking never duplicates; rush/VIP/loyalty coins in rewards; event clock counts active play only, never in tutorial or below Lv2, ends on time, tier mods, disabled designs never picked | Automated | ✅ 114/114 unit tests total (2026-12-25) |
+| 0.7.0-rc1 server e2e: Theo's walk sampled every 0.5 s stays within 1 stud of a path; watchdog returns a displaced Theo; Bao never helps an owner who is away or idle; journal met/served on first serve and for Bao's guests; Best Friends reward + title + photo saved and pushed, re-serve pays nothing; rush hour does not count away time, starts after active play, bonus coins on a serve, end summary, mods cleared; leaderboard lists players | Simulated | ✅ e2e 22/22 |
+| 0.7.0-rc1 UI: journal cards for all 12 guests, silhouettes, Regular frame, counts, next reward; Regular's tip in the Recipe Book; journal toasts; rush banner + countdown in the coach slot, start/end toasts, upbeat music mood on and off, tutorial coach wins; 8 shops + plaza prompts for 4 menus | Simulated | ✅ smoke 28/28 |
+| 0.7.0-rc1 layout: 5-button menu row (Journal added) on 9 devices | Simulated | ✅ 836 checks, 0 problems |
+| 0.7.0-rc1 economy sim with journal + rush | Simulated | ✅ ran; see [ECONOMY_VALIDATION.md](ECONOMY_VALIDATION.md) |
+| 0.7.0-rc1 preview renders (17 views incl. plaza, boards, stage, seating) | Simulated (approximate) | ✅ reviewed (found and fixed: overlapping board titles; a lantern blocking plaza shots) |
+| **0.7.0-rc1 Phase 1 Studio verification** | Studio | ❌ **Blocked** — no Studio, Studio MCP or attached computer in this environment. Nothing claimed. |
 | **30-minute fresh-session playtest** (brief, phase 11) | Studio | ❌ **Not run** — no Roblox Studio in this environment. See B52. |
 | Type checking (luau-analyze strict) | Static | ❌ Not run — tool unavailable in this environment |
 
@@ -104,5 +111,21 @@ The owner playtested 0.4.1 and sent screenshots. The fixes are in 0.4.2, but no 
 | B56 | 0.7.0: stop playing for 2 minutes (stand still) | Bao finishes any drink in progress, then waits; no new helper drinks while you idle | ☐ |
 | B57 | 0.7.0: a seated guest finishes | Theo walks out around the line to the table, says goodbye, walks back; seat-tip toast no more than every 25 s | ☐ |
 | B58 | 0.7.0: Upgrades → Staff on a phone | Cards readable; lock text fits; Hire works; toast names the new staff member | ☐ |
+| B59 | rc1: fresh save, first 15 min (FRIENDS_PLAYTEST.md) | Journal fills; first rush around min 5–8 feels exciting, not stressful | ☐ |
+| B60 | rc1: Theo with furniture on the patio | Walks the lane around furniture, never through it; returns to his post | ☐ |
+| B61 | rc1: staff look and animation | Aprons/badges readable; wave and shake look right on R15 and R6 viewers | ☐ |
+| B62 | rc1: Bao anti-AFK | No help while standing in the plaza or idle for 2 min; help resumes after any activity | ☐ |
+| B63 | rc1: Journal on a phone | Portraits, hearts, next reward readable; scrolls smoothly | ☐ |
+| B64 | rc1: Regular gift | 8th serve of one guest → gift toast; furniture in storage or 💌 tip in Recipe Book | ☐ |
+| B65 | rc1: VIP | Gold bubble, "👑 VIP +N" on the result card | ☐ |
+| B66 | rc1: rush hour audio | Upbeat track starts, desk bell, normal playlist after; volumes sensible | ☐ |
+| B67 | rc1: rush hour UI | Banner countdown, more guests, "⚡ Rush +N", end summary; nothing overlaps on phones | ☐ |
+| B68 | rc1: 8 players | Everyone gets a café; 9th gets the "village is full" message | ☐ |
+| B69 | rc1: plaza buildings | Each prompt opens the right menu; Ingredient Market readable | ☐ |
+| B70 | rc1: specials board + leaderboard | Board shows your own special; leaderboard updates within 15 s | ☐ |
+| B71 | rc1: save/rejoin | Journal, titles, hints, staff work counters persist | ☐ |
+| B72 | rc1: performance, 8 players, rush + all staff + rain at night | Frame rate stable on phone emulation; note in PERFORMANCE.md | ☐ |
+| B73 | rc1: Output window during all of the above | No errors | ☐ |
+| B74 | rc1: kid tester (9–12) | Finds the Journal and understands Regulars without help | ☐ |
 | B52 | 0.6.0: **30-minute fresh session** (wipe save, play 30 min, note times) | First drink, first purchase, first furniture placed, first secret found; anything confusing or boring; any errors in Output | ☐ |
 | B25 | Time the first minute with a kid (9–12) who hasn't played | Note the second they first look confused; whether they find Skip; whether they read the coach line | ☐ |

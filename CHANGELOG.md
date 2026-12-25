@@ -1,9 +1,85 @@
 # Changelog
 
-## 0.7.0 (dev, in progress) — Staff & the Boba Café
+## 0.7.0-rc1 — Friends playtest release candidate
+Completes 0.7.0 on top of 0.7.0-dev and keeps everything it had:
+- player saves
+- recipe and staff ids
+- git history
+
+**Not playtested in Studio.** This build environment has no Roblox Studio, no Studio MCP server and no attached
+computer (checked at the start of this release). Every result below is from the headless suite, the economy
+simulation or approximate preview renders. The owner's Studio checklist is [FRIENDS_PLAYTEST.md](docs/FRIENDS_PLAYTEST.md).
+
+- **Staff polish** ([EMPLOYEES.md](docs/EMPLOYEES.md)):
+  - Role aprons with badges; Theo has a bow tie and tray, Bao a cap and shaker.
+  - Staff wave and shake.
+  - Speech bubbles wait their turn, so they don't overlap.
+  - **Theo no longer walks through furniture.** A protected staff lane runs on the café paths, and furniture
+    can't be placed on it. Old saves with a piece there get it moved back to storage.
+  - A watchdog snaps any staff member back to their post if a routine runs long or errors, so staff can never
+    get stuck.
+  - Work counters ("Guests greeted / Tables visited / Drinks made") show on each staff card.
+  - A 5-level staff mastery system is designed but not built.
+- **Bao's anti-AFK rule, reworked.**
+  - The activity window grows from 90 s to 120 s.
+  - Drinks, serving, the Recipe Lab, decorating and any purchase all keep it fresh.
+  - New: the owner must also be **inside their own café**. Leaving the game open in the plaza earns nothing.
+- **Customers & journal:**
+  - 12 original guests: students, office workers, a tourist, tea enthusiasts, neighbours, a foodie, a
+    fashionista and the rare VIP **Duchess Dot**. The three new ones are Coach Riley, Professor Oolong and
+    Duchess Dot.
+  - A **📔 Journal** menu shows each guest's portrait (a silhouette until you meet them), name, type, favourite
+    drink, times met and served, a familiarity level with hearts, and the next reward.
+  - Familiarity levels: New face → Friendly (3 serves, +25 🪙) → **Regular** (8 serves) → Best friends
+    (20 serves, +80 🪙, a title and a photo).
+    - Each Regular brings their own gift: a furniture piece, or a 💌 secret-recipe tip that appears in the
+      Recipe Book.
+    - Each reward is granted exactly once.
+  - Regulars greet you with their own lines, order their favourites more often and leave a +2 loyalty tip.
+  - The VIP (about 1 in 30 guests from Lv 4) has a gold order bubble and pays +50% base coins.
+- **Rush hour + event framework:**
+  - `Config/Events` and the pure `Logic/EventLogic`. Rush hour is the only event enabled. Matcha hour, student
+    rush, VIP visit, rainy afternoon, mystery order, festival and catering are documented as disabled designs.
+  - Rush hour comes every 14–19 min of **active** play (never in the tutorial, from Lv 2) and lasts 2 minutes.
+  - It scales with the shop tier: faster arrivals, +1 queue spot from Tier 2, +20/25/30% coins, and a faster
+    Bao at Tier 3.
+  - On screen: a gold countdown banner, a start toast with a desk bell and confetti, the existing upbeat APM
+    tracks, and an end summary.
+  - Studio test tool: "Start rush hour".
+- **World:**
+  - **8 cafés** (two rows of four) for 8-player servers.
+  - New plaza buildings, each opening its menu from a prompt:
+    - **Ingredient Market** (new pantry view)
+    - **Recipe Library**
+    - **Furniture Showroom**
+    - **Equipment Store**
+  - A **daily specials chalkboard** where each player sees their own special.
+  - A **leaderboard corner** for this server only (drinks served).
+  - A **festival stage**, labelled "coming soon".
+  - Outdoor café tables. The stream moved east.
+  - Static parts went from 1,082 to 1,514.
+- **HUD:** a fifth menu button (📔 Journal). The result card's bonus line adds "⚡ Rush +N" and "👑 VIP +N".
+- **Economy** ([ECONOMY_VALIDATION.md](docs/ECONOMY_VALIDATION.md)):
+  - The sim now models guests, the journal and rush hour.
+  - Average player: first recipe 4.7 min, first purchase 4.1, first hire 29.8, Tier 3 84.8. Skilled player:
+    Tier 3 at 47.6 min.
+  - Journal thresholds were raised and rush spacing widened after the first sim run showed both were too
+    generous.
+- **Save data** (additive only; `DataSchema.Version` unchanged): `journal`, `hints`, `titles`, `photos`,
+  `staffWork` and `stats.rushes`, all sanitized.
+- **Audio:** an audit of every game moment against existing licensed assets ([AUDIO_ASSETS.md](docs/AUDIO_ASSETS.md)).
+  No new asset IDs, and none of it has been listened to in Studio.
+- **Verification (headless):**
+  - unit 114/114
+  - smoke 28/28
+  - e2e 22/22 (new checks: staff routes and watchdog, journal rewards granted once, rush hour starting only
+    during active play, the leaderboard)
+  - layout 836 checks, 0 problems, with the 5-button row on 9 devices
+  - 17 preview renders refreshed
+
+## 0.7.0-dev — Staff & the Boba Café
 First part of the owner's v0.7 roadmap (employees / customers / management). **Not playtested in Studio:** there is
-no Studio in the build environment. Still to come in 0.7: customer journal, regulars, rush hour, 8 plots and plaza
-buildings.
+no Studio in the build environment.
 - **Staff.** Three employees, each hired once with coins. There are no wages, so a player's savings never drain.
   Each one stands in the shop wearing a cream apron with their name on it.
   - **Mika the Cashier** (Tier 2, Lv 3, 180 🪙): greets every guest who orders. +45 s customer patience and

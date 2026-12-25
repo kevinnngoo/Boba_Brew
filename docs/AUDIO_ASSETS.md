@@ -3,6 +3,38 @@
 All visuals are procedural Roblox parts + built-in fonts/materials. **No free models, no external meshes,
 no decals, no third-party scripts.** Emoji glyphs are rendered by Roblox's text system.
 
+## 0.7.0-rc1 game-feel audit (which sound plays when)
+No new asset IDs were added. Every moment below uses an ID from the table further down. Status ✅ means the
+code path plays the sound (checked in code and partly in the smoke mock). **Nobody has listened to any of
+them** (TESTING B38 and B66).
+
+| Moment | Sound key | Where |
+|---|---|---|
+| Tea pour | `pour` (+ `kettle_bubble` while steeping) | StationPanel brewer |
+| Milk | `milk_pour` (StyleSfx milk) | `AudioController.ingredient` |
+| Syrup / flavour | `syrup_drip` (StyleSfx streak) | same |
+| Pearls / toppings | `pearls_drop` (bead), `plop` (layer, jelly), `foam` | same |
+| Ice | `ice_rattle` | Ice & Sugar station |
+| Shake | `shake` | Shaker |
+| Seal | `seal_click` | Sealer |
+| Serve | `happy_customer` (1–2★) or `perfect` (3★), then `coins` | HUD result card |
+| Tips | `tip_coins` | result card tip line, staff toasts |
+| Secret discovered | `recipe_discovered` + confetti | HUD "discovered" |
+| Recipe learned | `recipe_learned` | Menus buy |
+| Hiring staff | `upgrade` (desk bell) | Menus buy (kind "hire") |
+| Shop expansion | `upgrade` | Menus buy (kind "expand") |
+| Level up / mastery | `upgrade` / `mastery` | HUD |
+| Journal: new friend / Regular+ | `tip_coins` / `mastery` | HUD "journal" toast |
+| Rush hour start / end | `upgrade` + confetti + music mood "upbeat" / `coins` + normal playlist | HUD "event" |
+| Customer arrives | `door_chime` | Atmosphere |
+| Menus / journal open | `book_open` (recipes, journal), `ui_open` | Menus.open |
+| Music | 12 APM tracks, crossfaded. Rain/night moods. **rc1: rush hour switches to "Pizzicato Spritz" / "Playful Pirouettes" (existing tracks, now tagged `mood = "upbeat"`)** | AudioController |
+| Ambience | birds/wind, café murmur, rain on window | AudioController.setAmbience |
+| Volume controls | Music / Effects / Ambience sliders, saved in `settings` | Settings |
+
+Gaps, left on purpose: hiring and expansion share the desk bell, and there's no separate "staff waves" sound.
+Both would need new licensed IDs, picked and listened to by the owner. No IDs were invented.
+
 ## Audio — 41 sounds from Roblox's licensed library (24 picked 2026-12-04, 17 added 2026-12-20 for 0.6.0)
 All IDs are in `src/shared/Config/Audio.luau`. **Source rule:** only Roblox's official licensed partner
 accounts, which Roblox provides free for use in experiences:

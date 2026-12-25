@@ -8,7 +8,7 @@
 return {
 	-- Seconds of active play before the first event, then between events (random in range).
 	FirstAfter = 300,
-	Between = { 600, 840 },
+	Between = { 840, 1140 }, -- 14-19 min: special, not constant (economy sim: ~6 per 2 h of active play)
 	List = {
 		{
 			id = "rush_hour",

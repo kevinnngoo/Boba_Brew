@@ -432,8 +432,10 @@ check("journal: Regulars greet with their lines and pay a loyalty tip; rewards a
 	local data = S.PlayerDataService.get(ana)
 	-- Make every guest a Regular one serve away from Best Friends.
 	local Customers = require("src/shared/Config/Customers")
+	local J = require("src/shared/Config/Journal")
+	local need = J.Levels[4].served
 	for _, c in Customers do
-		data.journal[c.id] = { met = 9, served = 9, level = 3 }
+		data.journal[c.id] = { met = need - 1, served = need - 1, level = 3 }
 	end
 	local coins0 = data.coins
 	local defs = 0
@@ -466,10 +468,10 @@ check("journal: Regulars greet with their lines and pay a loyalty tip; rewards a
 	assert(served and served.accepted, "accepted")
 	assert(up and up.level == 4 and up.title == def.title and up.customerId == def.id, "Best Friends reward")
 	assert(data.titles[def.title] and data.photos[def.id], "title + photo saved")
-	assert(data.journal[def.id].level == 4 and data.journal[def.id].served == 10, "journal saved")
+	assert(data.journal[def.id].level == 4 and data.journal[def.id].served == need, "journal saved")
 	assert(lastState.journal[def.id].level == 4, "pushed to the client")
 	if served.stars >= 2 then assert(served.tip >= 2, "loyalty tip") end
-	assert(data.coins >= coins0 + 100, "best friends coins")
+	assert(data.coins >= coins0 + J.Levels[4].coins, "best friends coins")
 	-- Duplicate protection: re-serving pays nothing and grants nothing.
 	local c1 = data.coins
 	for _ = 1, 3 do Act(ana, "serve") end

@@ -11,6 +11,16 @@ local Ingredients = require("src/shared/Config/Ingredients")
 local Themes = require("src/shared/Config/Themes")
 local Employees = require("src/shared/Config/Employees")
 local deps = { Recipes = Recipes, Economy = Economy, Ingredients = Ingredients, Themes = Themes, Employees = Employees }
+-- 0.7.0 rc1: guests come from the real catalog (Journal.pick), the journal grants its real rewards,
+-- and rush hour runs through the real EventLogic (the sim player is always active, never AFK).
+local Customers = require("src/shared/Config/Customers")
+local JournalConfig = require("src/shared/Config/Journal")
+local Journal = require("src/shared/Logic/Journal")
+local Events = require("src/shared/Config/Events")
+local EventLogic = require("src/shared/Logic/EventLogic")
+local Furniture = require("src/shared/Config/Furniture")
+local EconomyLogic = require("src/shared/Logic/EconomyLogic")
+local jdeps = { Furniture = Furniture, Recipes = Recipes }
 -- 0.7 staff assumptions: every accepted guest finds a seat (Server tip), and the Junior Barista
 -- finishes one drink per HELPER_CYCLE seconds while the player keeps playing (sim never goes AFK).
 local HELPER_CYCLE = Employees.Helper.workSeconds + Employees.Helper.restSeconds + 6
@@ -120,26 +130,53 @@ local function simulate(p, seed, policy)
 	local data = DataSchema.migrate(nil)
 	local s = ShopSession.new(deps, data)
 	local t, log = 0, {}
-	local m = { firstDrink = nil, firstPurchase = nil, firstRecipe = nil, bigUpgrade = nil, expand = nil, firstHire = nil, tier3 = nil }
+	local m = { firstDrink = nil, firstPurchase = nil, firstRecipe = nil, bigUpgrade = nil, expand = nil, firstHire = nil, tier3 = nil,
+		firstFriend = nil, firstRush = nil, firstRegular = nil, firstBestFriend = nil }
+	local ev = EventLogic.new(Events)
+	local lastT = 0
+	m.journalCoins, m.rushCoins, m.rushes, m.vipVisits = 0, 0, 0, 0
 	local helperClock = nil
 	local levelAt = {}
 	local earned = 0
 	local snapshots = {}
 	t += 20 -- spawn, walk in, tutorial intro
-	local customerFavs = { "classic_milk_tea" }
 	while t < SESSION_MIN * 60 do
+		-- Rush hour clock (active play only; the sim player is always busy).
+		local what = EventLogic.tick(Events, ev, t - lastT, {
+			now = t, active = true, level = EconomyLogic.levelForXp(Economy, data.xp),
+			tutorialDone = data.stats.served >= 3, rand = rand,
+		})
+		lastT = t
+		if what == "start" then
+			m.rushes += 1
+			m.firstRush = m.firstRush or t
+		end
+		local em = EventLogic.mods(Events, ev, data.shopTier)
 		-- Daily special as the live game does it (day 0 for the whole sim session).
 		local special = s:dailySpecial(0)
-		local order = s:newOrder(rand, customerFavs, if data.stats.served == 0 then "classic_milk_tea" else nil, t, special)
+		local guest = Journal.pick(Customers, JournalConfig, {}, EconomyLogic.levelForXp(Economy, data.xp), rand)
+		if guest.rarity == "rare" then m.vipVisits += 1 end
+		local c0 = data.coins
+		for _, up in Journal.meet(Customers, JournalConfig, jdeps, data, guest.id) do m.journalCoins += up.coins end
+		earned += data.coins - c0
+		local order = s:newOrder(rand, Journal.favorites(JournalConfig, data, guest), if data.stats.served == 0 then "classic_milk_tea" else nil, t, special)
 		local accepted = false
 		while not accepted do
 			brew(s, order, t, rand, p)
 			t += p.drinkSec * (0.8 + rand() * 0.4)
 			local before = data.coins
-			local r = s:serve(t, special)
+			local gm = Journal.mods(JournalConfig, data, guest)
+			local r = s:serve(t, special, { eventBonus = em.coinBonus or 0, guestBonus = gm.guestBonus, guestTip = gm.guestTip })
 			accepted = r.accepted
 			if accepted then
 				s:seatTip()
+				m.rushCoins += r.eventCoins or 0
+				for _, up in Journal.serve(Customers, JournalConfig, jdeps, data, guest.id) do
+					m.journalCoins += up.coins
+					if up.level == 2 then m.firstFriend = m.firstFriend or t end
+					if up.level == 3 then m.firstRegular = m.firstRegular or t end
+					if up.level == 4 then m.firstBestFriend = m.firstBestFriend or t end
+				end
 				earned += data.coins - before
 				m.firstDrink = m.firstDrink or t
 				if r.leveledUp then levelAt[r.level] = t end
@@ -148,13 +185,19 @@ local function simulate(p, seed, policy)
 		if s:queueSize() >= 2 then
 			t += 1 -- next customer is already waiting in line
 		else
-			t += WALK_IN + Economy.CustomerSpawnDelay[1] + rand() * (Economy.CustomerSpawnDelay[2] - Economy.CustomerSpawnDelay[1])
+			t += (WALK_IN + Economy.CustomerSpawnDelay[1] + rand() * (Economy.CustomerSpawnDelay[2] - Economy.CustomerSpawnDelay[1])) * (em.spawnDelayMult or 1)
 		end
 		if s:isWorking("junior_barista") then
 			helperClock = helperClock or t
 			while t - helperClock >= HELPER_CYCLE do
 				helperClock += HELPER_CYCLE
 				earned += s:helperServe(s:helperOrder(rand))
+				-- Bao's guests count in the journal too.
+				local g = Journal.pick(Customers, JournalConfig, {}, EconomyLogic.levelForXp(Economy, data.xp), rand)
+				local c1 = data.coins
+				Journal.meet(Customers, JournalConfig, jdeps, data, g.id)
+				for _, up in Journal.serve(Customers, JournalConfig, jdeps, data, g.id) do m.journalCoins += up.coins end
+				earned += data.coins - c1
 			end
 		end
 		local n = #log
@@ -185,16 +228,18 @@ print(string.format("Boba Brew economy simulation: %d runs x %d min per profile 
 for _, policy in { "cheapest", "goal" } do
 print("######## policy: " .. policy .. (if policy == "goal" then " (saves for the next staff hire, then the shop expansion)" else " (buys the cheapest thing it can)"))
 for _, p in profiles do
-	local keys = { "firstDrink", "firstPurchase", "firstRecipe", "bigUpgrade", "expand", "firstHire", "tier3" }
+	local keys = { "firstDrink", "firstPurchase", "firstRecipe", "firstRush", "firstFriend", "bigUpgrade", "expand", "firstHire", "firstRegular", "tier3", "firstBestFriend" }
 	local agg, cnt = {}, {}
 	for _, k in keys do agg[k] = 0; cnt[k] = 0 end
 	local lv = {}
+	local extra = { journal = 0, rush = 0, rushes = 0, vip = 0 }
 	local snaps = { [30] = { 0, 0, 0, 0 }, [60] = { 0, 0, 0, 0 }, [120] = { 0, 0, 0, 0 } }
 	for run = 1, RUNS do
 		local m, levelAt, s = simulate(p, run * 7919, policy)
 		for k, v in m do
-			agg[k] += v; cnt[k] += 1
+			if agg[k] then agg[k] += v; cnt[k] += 1 end
 		end
+		extra.journal += m.journalCoins; extra.rush += m.rushCoins; extra.rushes += m.rushes; extra.vip += m.vipVisits
 		for l, t in levelAt do
 			lv[l] = lv[l] or { 0, 0 }
 			lv[l][1] += t; lv[l][2] += 1
@@ -205,7 +250,8 @@ for _, p in profiles do
 		end
 	end
 	print("== " .. p.name .. string.format(" (%ds/drink, quality %.2f)", p.drinkSec, p.quality))
-	local labels = { bigUpgrade = "350+ purchase", expand = "tier 2 shop", firstHire = "first staff hire", tier3 = "tier 3 café" }
+	local labels = { bigUpgrade = "350+ purchase", expand = "tier 2 shop", firstHire = "first staff hire", tier3 = "tier 3 café",
+		firstRush = "first rush hour", firstFriend = "first friend", firstRegular = "first Regular", firstBestFriend = "first best friend" }
 	for _, k in keys do
 		print(string.format("  %-14s %s  (%d/%d runs)", labels[k] or k, fmtMin(cnt[k] > 0 and agg[k] / cnt[k] or nil), cnt[k], RUNS))
 	end
@@ -216,6 +262,8 @@ for _, p in profiles do
 		end
 	end
 	print(lvLine)
+	print(string.format("  per 2h session: %.1f rush hours (+%.0f coins), journal rewards +%.0f coins, %.1f VIP visits",
+		extra.rushes / RUNS, extra.rush / RUNS, extra.journal / RUNS, extra.vip / RUNS))
 	for _, mark in { 30, 60, 120 } do
 		local a = snaps[mark]
 		print(string.format("  @%3d min: unspent %4.0f coins, earned %5.0f, level %.1f, drinks %.0f", mark, a[1] / RUNS, a[3] / RUNS, a[2] / RUNS, a[4] / RUNS))

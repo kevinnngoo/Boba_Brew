@@ -1,5 +1,23 @@
 # Known Issues & Limitations
 
+## 0.7.0-rc1
+- **No part of 0.7.0 has run in Roblox Studio.** That includes staff, the journal, rush hour, the 8 plots and
+  the plaza. There is no Studio, Studio MCP server or attached computer in the build environment. Use
+  [FRIENDS_PLAYTEST.md](FRIENDS_PLAYTEST.md) and TESTING.md B53–B74.
+- **Server size:** set it to 8 in Game Settings → Places. A 9th player is kicked with "This village is full!".
+- **Leaderboard is server-local** (players currently here, drinks served). There is no global leaderboard yet.
+- **Festival stage** is decorative ("coming soon"). Only rush hour is a live event.
+- **Journal portraits** are simple drawn faces, not avatar thumbnails.
+- **Journal "photos"** are a saved flag and a 📸 mark only; there is no photo gallery yet.
+- **Rush hour is per player and not saved.** Rejoining restarts the event clock, so the first rush comes after
+  5 more active minutes.
+- **Staff mastery** is designed (EMPLOYEES.md) but not built. Work counters already save.
+- **Ingredient Market** only lets you browse. Ingredients are still free once unlocked.
+- **Previews:** in the three.js preview renders, emoji show as boxes or are missing. That's the preview
+  renderer, not Roblox.
+- **Bao's guests** count toward the journal and the leaderboard, so an owner who keeps playing reaches Best
+  Friends a little faster with Bao hired. This is intended.
+
 ## Verification gaps (most important)
 - **0.5.0 and 0.6.0 have not been run in Roblox Studio.** They were built in a cloud container with no Studio,
   no Studio MCP server and no attached computer. The owner playtested 0.4.1 (fixed in 0.4.2). Rendering, sound,
@@ -9,14 +27,13 @@
 - No strict type-check run (luau-analyze unavailable here). Run Luau LSP/`luau-analyze` locally.
 
 ## Gameplay / content
-- 6 café plots; the spec asks for 8 (moved to 0.7 with the plaza buildings).
 - The daily special switches at UTC midnight. A shop's chalkboard redraws with the next customer, not exactly at midnight.
 - The perfect streak is per session (not saved), so leaving the game resets it. This is by design, to avoid "don't log off" pressure.
 - No ingredient stock: unlocked ingredients are unlimited (deliberate, see SPEC_STATUS "no ingredient stock yet").
-- Line length is 1 (Tier 1) or 2 (Tier 2); no Tier 3 yet.
+- Line length is 1 / 2 / 3 by tier (+1 during rush hour from Tier 2).
 - NPCs walk straight lines between waypoints (by design); they pass through props without collision.
 - Seated customers are approximated (lowered root), no sit animation.
-- District storefronts ("Ingredient Market", "Decor & Furniture") and the garden patch are decorative, labelled "soon".
+- The garden patch is decorative. The plaza buildings are real since 0.7.0-rc1. The festival stage says "coming soon".
 - Minigame quality is client-reported (clamped, min-duration enforced); a cheater can always get the 3rd star (~+30% coins).
 - Economy: players who always buy the cheapest item first never save for Tier 2 (the sim's "cheapest"
   policy). The Upgrades screen pins Expand at the top as a goal, but real behaviour is unmeasured.

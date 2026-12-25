@@ -1,13 +1,14 @@
 --!strict
 -- 0.7.0 customer journal. Familiarity grows by SERVING a guest successfully (by you or Bao).
--- Thresholds are low on purpose: with 11 everyday guests an average player meets someone new every
--- few minutes, makes a first friend in ~15–25 min and a first Regular in about an hour (economy sim).
+-- Tuned with the economy sim (docs/ECONOMY_VALIDATION.md): an average player meets a new guest every
+-- few minutes, makes a first friend in ~10 min, a first Regular in ~40 min and their first Best Friend
+-- after a few sessions, so the journal stays a long-term goal without grinding any single guest.
 return {
 	Levels = {
 		{ name = "New face", served = 0, icon = "👋" }, -- reached when you first meet them (portrait unlocks)
-		{ name = "Friendly", served = 2, icon = "🙂", coins = 30 },
-		{ name = "Regular", served = 5, icon = "💛", gift = true }, -- their personal gift (Config/Customers gift)
-		{ name = "Best friends", served = 10, icon = "💖", coins = 100, title = true, photo = true },
+		{ name = "Friendly", served = 3, icon = "🙂", coins = 25 },
+		{ name = "Regular", served = 8, icon = "💛", gift = true }, -- their personal gift (Config/Customers gift)
+		{ name = "Best friends", served = 20, icon = "💖", coins = 80, title = true, photo = true },
 	},
 	-- Regulars order their favourites more often and leave a small loyalty tip on happy drinks.
 	Regular = { level = 3, favoriteWeight = 2, loyaltyTip = 2 },

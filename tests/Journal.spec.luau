@@ -48,12 +48,15 @@ T.describe("Journal familiarity", function()
 		T.eq(data.coins, 0)
 		T.eq(#Journal.meet(Customers, J, deps, data, "grandma"), 0, "second meeting: no level-up")
 		T.eq(data.journal.grandma.met, 2)
-		T.eq(#Journal.serve(Customers, J, deps, data, "grandma"), 0)
+		local L = J.Levels
+		for _ = 1, L[2].served - 1 do
+			T.eq(#Journal.serve(Customers, J, deps, data, "grandma"), 0)
+		end
 		local two = Journal.serve(Customers, J, deps, data, "grandma")
 		T.eq(#two, 1)
 		T.eq(two[1].levelName, "Friendly")
-		T.eq(data.coins, 30)
-		for _ = 3, 4 do
+		T.eq(data.coins, L[2].coins)
+		for _ = L[2].served + 1, L[3].served - 1 do
 			Journal.serve(Customers, J, deps, data, "grandma")
 		end
 		local five = Journal.serve(Customers, J, deps, data, "grandma")
@@ -61,30 +64,31 @@ T.describe("Journal familiarity", function()
 		T.eq(five[1].furniture, "paper_lantern")
 		T.eq(data.furniture.owned.paper_lantern, 1)
 		T.truthy(Journal.isRegular(J, data, "grandma"))
-		for _ = 6, 9 do
+		for _ = L[3].served + 1, L[4].served - 1 do
 			T.eq(#Journal.serve(Customers, J, deps, data, "grandma"), 0)
 		end
 		local ten = Journal.serve(Customers, J, deps, data, "grandma")
 		T.eq(ten[1].level, 4)
 		T.truthy(data.titles[find("grandma").title])
 		T.truthy(data.photos.grandma)
-		T.eq(data.coins, 130)
+		local total = L[2].coins + L[4].coins
+		T.eq(data.coins, total)
 		for _ = 1, 20 do
 			T.eq(#Journal.serve(Customers, J, deps, data, "grandma"), 0, "no rewards past max")
 		end
-		T.eq(data.coins, 130, "no duplicate coins")
+		T.eq(data.coins, total, "no duplicate coins")
 		T.eq(data.furniture.owned.paper_lantern, 1, "no duplicate gift")
 	end)
 
 	T.it("hint gifts mark the secret recipe; gifts at the storage cap become coins", function()
 		local data = DataSchema.migrate(nil)
-		data.journal.matcha_lover = { met = 1, served = 4, level = 2 }
+		data.journal.matcha_lover = { met = 1, served = J.Levels[3].served - 1, level = 2 }
 		local ups = Journal.serve(Customers, J, deps, data, "matcha_lover")
 		T.eq(ups[1].hint, "moonlight_matcha")
 		T.truthy(data.hints.moonlight_matcha)
 		local d2 = DataSchema.migrate(nil)
 		d2.furniture.owned.paper_lantern = Furniture.MaxOwnedEach
-		d2.journal.grandma = { met = 1, served = 4, level = 2 }
+		d2.journal.grandma = { met = 1, served = J.Levels[3].served - 1, level = 2 }
 		local u2 = Journal.serve(Customers, J, deps, d2, "grandma")
 		T.eq(u2[1].furniture, nil)
 		T.eq(d2.coins, J.GiftFallbackCoins)
@@ -126,7 +130,7 @@ T.describe("Journal familiarity", function()
 	T.it("next-reward text names each step and stops at best friends", function()
 		local c = find("grandma")
 		T.truthy(Journal.nextReward(J, deps, c, 0):find("Meet"))
-		T.truthy(Journal.nextReward(J, deps, c, 1):find("30"))
+		T.truthy(Journal.nextReward(J, deps, c, 1):find(tostring(J.Levels[2].coins)))
 		T.truthy(Journal.nextReward(J, deps, c, 2):find("Paper Lantern") or Journal.nextReward(J, deps, c, 2):find("gift"))
 		T.truthy(Journal.nextReward(J, deps, c, 3):find(c.title, 1, true))
 		T.eq(Journal.nextReward(J, deps, c, 4), nil)

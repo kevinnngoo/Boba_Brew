@@ -791,7 +791,7 @@ check("Journal: every guest has a card; unmet are silhouettes; regular frame, he
 		return table.concat(t, " | ")
 	end
 	local st = fakeState({ addins = {}, toppings = {}, sealed = false }, nil, { done = true, step = 3 })
-	st.journal = { grandma = { met = 6, served = 5, level = 3 }, neighbor = { met = 1, served = 0, level = 1 } }
+	st.journal = { grandma = { met = 9, served = 8, level = 3 }, neighbor = { met = 1, served = 0, level = 1 } }
 	st.hints = { strawberry_cloud = true, golden_mango = true }
 	st.titles, st.photos = {}, {}
 	Store._apply(st)
@@ -802,7 +802,7 @@ check("Journal: every guest has a card; unmet are silhouettes; regular frame, he
 	end
 	local g = find(gui, "Guest_grandma")
 	assert(texts(g):find("Grandma", 1, true) and texts(g):find("Regular", 1, true), texts(g))
-	assert(texts(g):find("Served 5", 1, true), "counts: " .. texts(g))
+	assert(texts(g):find("Served 8", 1, true), "counts: " .. texts(g))
 	assert(texts(g):find("Best friends", 1, true), "next reward: " .. texts(g))
 	local unmet = find(gui, "Guest_duchess_dot")
 	assert(texts(unmet):find("rare visitor", 1, true), "VIP silhouette: " .. texts(unmet))
