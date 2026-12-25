@@ -804,6 +804,45 @@ check("Journal: every guest has a card; unmet are silhouettes; regular frame, he
 	Mock.runFor(3)
 end)
 
+check("Rush hour: banner in the coach slot with a countdown, start/end toasts, music mood", function()
+	local gui = Mock.localPlayer.PlayerGui
+	local function find(name)
+		for _, d in gui:GetDescendants() do if d.Name == name then return d end end
+		return nil
+	end
+	local line, sub = HUD.eventLine({ name = "Rush Hour", icon = "⚡", left = 102, coinBonus = 0.2, served = 3 }, 0)
+	assert(line == "⚡ Rush Hour! 1:42 left", line)
+	assert(sub:find("+20% coins", 1, true) and sub:find("3 served", 1, true), sub)
+	local realClock = os.clock
+	os.clock = Mock.clock -- the countdown reads os.clock; make it follow the mock scheduler
+	local st = fakeState({ addins = {}, toppings = {}, sealed = false }, nil, { done = true, step = 3 })
+	st.event = { id = "rush_hour", name = "Rush Hour", icon = "⚡", color = "Gold", left = 90, coinBonus = 0.25, served = 0, bonus = 0 }
+	Store._apply(st)
+	local coach = find("Coach")
+	assert(coach.Visible, "banner visible")
+	assert(find("Line").Text:find("Rush Hour", 1, true), "banner text: " .. find("Line").Text)
+	Mock.runFor(2.2)
+	local t = find("Line").Text
+	assert(t:find("1:2[789]") and not t:find("1:30", 1, true), "countdown ticks: " .. t)
+	local AudioController = require("src/client/Controllers/AudioController")
+	Store._fx("event", { kind = "start", view = st.event, line = "Rush hour!", music = "upbeat" })
+	assert(AudioController.eventMood == "upbeat", "upbeat music during the rush")
+	local m = HUD.eventMessage({ kind = "end", summary = { served = 4, bonus = 22 }, line = "Phew!" })
+	assert(m:find("4 guests", 1, true) and m:find("+22", 1, true), m)
+	assert(HUD.eventMessage({ kind = "end", summary = { served = 0 } }):find("next one", 1, true))
+	st.event = nil
+	Store._apply(st)
+	Store._fx("event", { kind = "end", summary = { served = 4, bonus = 22 } })
+	assert(AudioController.eventMood == nil, "normal playlist after")
+	assert(not coach.Visible, "banner hidden after the rush (tutorial done)")
+	-- During the tutorial the coach keeps coaching even if an event were pushed.
+	local tut = fakeState({ addins = {}, toppings = {}, sealed = false }, nil, { done = false, step = 2 })
+	tut.event = st.event
+	Store._apply(tut)
+	assert(not find("Line").Text:find("Rush", 1, true), "tutorial coach wins")
+	os.clock = realClock
+end)
+
 Mock.runFor(30) -- let deferred/delayed UI work (toasts, auto-close loop) run
 for _, e in Mock.errors do failed += 1; print("FAIL (in thread) " .. e) end
 local dep = {}

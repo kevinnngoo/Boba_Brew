@@ -111,6 +111,7 @@ local function pushState(player: Player)
 		hints = data.hints,
 		titles = data.titles,
 		photos = data.photos,
+		event = OrderService.eventView and OrderService.eventView(player) or nil,
 		plotId = (WorldService.get(player) or {} :: any).id,
 		memoryOnly = PlayerDataService.isMemoryOnly(),
 	})
@@ -285,6 +286,9 @@ local function handleServe(player: Player): (boolean, string?)
 		end
 		if guest then
 			OrderService.guestServed(player, guest, true)
+		end
+		for _, hook in OrderService.serveHooks do
+			hook(player, result)
 		end
 	else
 		BobaAnalytics.event(player, "DrinkRemake", 1, { recipe = result.recipeId })
@@ -508,6 +512,10 @@ end
 
 -- Called once a player's save is loaded and their shop is claimed (FurnitureService uses it).
 OrderService.joinHooks = {} :: { (Player, any, any) -> () }
+-- Called after an accepted serve with the ShopSession result (EventService counts rush drinks).
+OrderService.serveHooks = {} :: { (Player, any) -> () }
+-- The running café event for the client (EventService sets this).
+OrderService.eventView = nil :: ((Player) -> any)?
 -- Called after a successful Shop purchase (kind, id), e.g. EmployeeService on "hire" / "expand".
 OrderService.shopHooks = {} :: { (Player, string, string) -> () }
 

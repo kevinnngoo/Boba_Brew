@@ -17,6 +17,8 @@ DevCommands.List = {
 	{ id = "night", label = "Day/night" },
 	-- 0.7.0: jump straight to a Boba Café with every staff member hired.
 	{ id = "staff", label = "Tier 3 + all staff" },
+	-- 0.7.0: start rush hour now (handled by DevService → EventService, not saved).
+	{ id = "rush", label = "Start rush hour" },
 }
 
 -- Mutates `data` in place (the live session keeps a reference to it). Returns ok, message.

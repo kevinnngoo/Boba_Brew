@@ -286,7 +286,35 @@ function HUD.coachLine(state: any): (string?, string?)
 	return nil, nil
 end
 
+-- Café event banner (rush hour) in the coach slot: only after the tutorial, when the coach is free.
+local eventAt = 0 -- os.clock() when the last state (with event.left) arrived
+local coachMascot: TextLabel
+local coachStrokeRef: UIStroke
+function HUD.eventLine(ev: any, elapsed: number): (string, string)
+	local left = math.max(0, math.ceil((ev.left or 0) - elapsed))
+	local line = string.format("%s %s! %d:%02d left", ev.icon or "⚡", ev.name or "Rush Hour", left // 60, left % 60)
+	local sub = "More guests are coming"
+	if (ev.coinBonus or 0) > 0 then
+		sub = "+" .. math.floor(ev.coinBonus * 100 + 0.5) .. "% coins on every drink · " .. sub:lower()
+	end
+	if (ev.served or 0) > 0 then
+		sub ..= " · " .. ev.served .. " served"
+	end
+	return line, sub
+end
+
 local function renderCoach(state: any)
+	local ev = state.tutorial.done and state.event or nil
+	if coachMascot then
+		coachMascot.Text = if ev then (ev.icon or "⚡") else "🐱"
+		coachMascot.BackgroundColor3 = Theme.C(if ev then (ev.color or "Gold") else "Strawberry")
+		coachStrokeRef.Color = Theme.C(if ev then (ev.color or "Gold") else "Strawberry")
+	end
+	if ev then
+		local line, sub = HUD.eventLine(ev, os.clock() - eventAt)
+		setCoach(line, sub, nil)
+		return
+	end
 	local line, sub = HUD.coachLine(state)
 	if line and state.tutorial.step >= 2 then
 		setCoach(line, sub, {
@@ -569,6 +597,22 @@ function HUD.staffMessage(p: any): (string?, string?)
 	return nil
 end
 
+-- Café event start/end → toast.
+function HUD.eventMessage(p: any): (string?, string?)
+	if p.kind == "start" and p.view then
+		local pct = math.floor((p.view.coinBonus or 0) * 100 + 0.5)
+		return string.format("%s %s\n%s for %d:%02d: +%d%% coins on every drink!", p.view.icon or "⚡", p.line or "Rush hour!", p.view.name or "Rush Hour",
+			(p.view.left or 0) // 60, (p.view.left or 0) % 60, pct), p.view.color or "Gold"
+	elseif p.kind == "end" then
+		local s = p.summary or {}
+		if (s.served or 0) == 0 then
+			return (p.line or "The rush is over.") .. " Catch the next one!", "Cream"
+		end
+		return string.format("%s You served %d guest%s: +%d bonus 🪙", p.line or "Rush hour is over!", s.served, if s.served == 1 then "" else "s", s.bonus or 0), "Matcha"
+	end
+	return nil
+end
+
 -- Journal familiarity level-up → toast text and colour (nil for nothing to say).
 function HUD.journalMessage(p: any): (string?, string?)
 	if p.level == 1 then
@@ -645,6 +689,19 @@ local function onFx(kind: string, p: any)
 		HUD.toast("🔍 Secret recipe discovered: " .. r.name .. "! +" .. (p.coins or 0) .. " 🪙\nCustomers may now order it.", "Taro")
 		AudioController.play("recipe_discovered")
 		HUD.confetti(28)
+	elseif kind == "event" then
+		local msg, color = HUD.eventMessage(p)
+		if msg then
+			HUD.toast(msg, color)
+		end
+		if p.kind == "start" then
+			AudioController.play("upgrade")
+			AudioController.eventMusic(p.music)
+			HUD.confetti(16)
+		else
+			AudioController.play("coins")
+			AudioController.eventMusic(nil)
+		end
 	elseif kind == "journal" then
 		local msg, color = HUD.journalMessage(p)
 		if msg then
@@ -963,6 +1020,7 @@ function HUD.init(): Frame
 	mascot.BackgroundColor3 = Theme.C("Strawberry")
 	Theme.corner(mascot, 24)
 	mascot.Parent = coachRow
+	coachMascot, coachStrokeRef = mascot, coachStroke
 	coachText = Theme.label("", 20, Theme.Heading, Theme.C("Ink"), { Name = "Line", Position = UDim2.fromOffset(58, 2), Size = UDim2.new(1, -64, 0, 26), TextScaled = true })
 	local maxSize = Instance.new("UITextSizeConstraint")
 	maxSize.MaxTextSize = 20
@@ -1035,6 +1093,7 @@ function HUD.init(): Frame
 
 	Store.onChange(function(state)
 		lastState = state
+		eventAt = os.clock()
 		if lastCoins and state.coins > lastCoins then
 			Theme.pop(coinLabel.Parent :: GuiObject)
 		end
@@ -1069,6 +1128,15 @@ function HUD.init(): Frame
 		AudioController.setVolumes(state.settings.music, state.settings.sfx, state.settings.ambience)
 	end)
 	Store.onFx(onFx)
+	-- Event countdown ticks once a second (only while an event runs).
+	task.spawn(function()
+		while root.Parent do
+			task.wait(1)
+			if lastState and lastState.event and lastState.tutorial.done then
+				renderCoach(lastState)
+			end
+		end
+	end)
 	return root
 end
 

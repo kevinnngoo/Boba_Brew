@@ -20,6 +20,8 @@ local TweenService = game:GetService("TweenService")
 AudioController.MinGap = 0.07
 -- Set by Atmosphere ("rain" / "night" / nil); biases the next track pick.
 AudioController.mood = nil :: string?
+-- Set while a café event runs (rush hour → "upbeat"): the next track always fits it.
+AudioController.eventMood = nil :: string?
 -- Music crossfade length (seconds).
 local FADE = 2
 
@@ -84,8 +86,9 @@ function AudioController.init()
 			end
 			local def = tracks[order[pos]]
 			-- Rainy/night mood: usually swap in a matching track (piano in the rain, jazz at night).
-			local mood = AudioController.mood
-			if mood and def.mood ~= mood and rng:NextNumber() < 0.6 then
+			local mood = AudioController.eventMood or AudioController.mood
+			local chance = if AudioController.eventMood then 1 else 0.6
+			if mood and def.mood ~= mood and rng:NextNumber() < chance then
 				local fits = {}
 				for _, t in tracks do
 					if t.mood == mood and t ~= def then table.insert(fits, t) end
@@ -189,6 +192,18 @@ end
 -- Sound for adding an ingredient, by its visual style (milk pours, syrup drips, pearls rattle...).
 function AudioController.ingredient(ing: any)
 	AudioController.play(Audio.StyleSfx[ing.style or ""] or "pour")
+end
+
+-- Café event music: switch to a fitting track now (nil = back to the normal playlist).
+function AudioController.eventMusic(mood: string?)
+	if AudioController.eventMood == mood then
+		return
+	end
+	AudioController.eventMood = mood
+	local nextTrack = (AudioController :: any)._nextTrack
+	if nextTrack then
+		nextTrack()
+	end
 end
 
 function AudioController.setVolumes(music: number, sfx: number, amb: number?)

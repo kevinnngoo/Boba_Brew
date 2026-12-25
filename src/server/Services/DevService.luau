@@ -15,6 +15,7 @@ local Services = script.Parent
 local PlayerDataService = require(Services.PlayerDataService)
 local OrderService = require(Services.OrderService)
 local EmployeeService = require(Services.EmployeeService)
+local EventService = require(Services.EventService)
 
 local DevService = {}
 
@@ -36,6 +37,9 @@ function DevService.Start()
 		elseif cmd == "night" then
 			AtmosphereService.forceClock = if workspace:GetAttribute("Night") then 13 else 21
 			return true, if AtmosphereService.forceClock == 21 then "Night" else "Day"
+		elseif cmd == "rush" then
+			local ok = EventService.startNow(player, "rush_hour")
+			return ok, if ok then "Rush hour started" else "An event is already running"
 		end
 		local data = PlayerDataService.get(player)
 		if not data then

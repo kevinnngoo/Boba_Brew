@@ -23,9 +23,9 @@ return {
 	Music = {
 		{ id = a(9046598930), volume = 0.37, title = "Watching the Garden Grow (a)" },
 		{ id = a(9047104336), volume = 0.19, title = "Sunday In Bed" },
-		{ id = a(9046599262), volume = 0.40, title = "Pizzicato Spritz (a)" },
+		{ id = a(9046599262), volume = 0.40, title = "Pizzicato Spritz (a)", mood = "upbeat" }, -- also rush hour
 		{ id = a(9046864489), volume = 0.26, title = "Violet Clouds" },
-		{ id = a(9046598523), volume = 0.49, title = "Playful Pirouettes (a)" },
+		{ id = a(9046598523), volume = 0.49, title = "Playful Pirouettes (a)", mood = "upbeat" }, -- also rush hour
 		{ id = a(9047105702), volume = 0.22, title = "Light Dreamer" },
 		-- 0.6.0 additions (APMOfficial, measured 2026-12-20; "Bed Version" = no lead melody/vocals).
 		{ id = a(9046862941), volume = 0.25, title = "Sunset Chill (Bed Version)", mood = "lofi" },

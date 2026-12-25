@@ -525,10 +525,10 @@ end
 local function loop(ctx: ShopCtx)
 	task.wait(2)
 	while ctx.running do
-		if #ctx.line < ctx.capacity then
+		if #ctx.line < ctx.capacity + (ctx.extraLine or 0) then
 			task.spawn(runCustomer, ctx)
 			local d = Economy.CustomerSpawnDelay
-			task.wait(rng:NextNumber(d[1], d[2]))
+			task.wait(rng:NextNumber(d[1], d[2]) * (ctx.spawnMult or 1))
 		else
 			task.wait(1)
 		end
@@ -560,6 +560,15 @@ function CustomerService.startFor(player: Player, plot: any, patienceBonus: numb
 	}
 	shops[player] = ctx
 	task.spawn(loop, ctx)
+end
+
+-- Café events (rush hour): faster arrivals and extra queue spots. (1, 0) = normal.
+function CustomerService.setRush(player: Player, spawnMult: number, extraLine: number)
+	local ctx = shops[player] :: any
+	if ctx then
+		ctx.spawnMult = spawnMult
+		ctx.extraLine = extraLine
+	end
 end
 
 function CustomerService.configure(player: Player, patienceBonus: number, capacity: number)

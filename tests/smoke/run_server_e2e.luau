@@ -20,7 +20,7 @@ end
 -- Boot the real server
 local Net = require("src/shared/Net")
 Net.setupServer()
-local names = { "PlayerDataService", "WorldService", "AtmosphereService", "BobaAnalytics", "CustomerService", "OrderService", "FurnitureService", "EmployeeService", "PurchaseService", "DevService" }
+local names = { "PlayerDataService", "WorldService", "AtmosphereService", "BobaAnalytics", "CustomerService", "OrderService", "FurnitureService", "EmployeeService", "EventService", "PurchaseService", "DevService" }
 local S = {}
 for _, n in names do S[n] = require("src/server/Services/" .. n) end
 for _, n in names do S[n].Init() end
@@ -475,6 +475,62 @@ check("journal: Regulars greet with their lines and pay a loyalty tip; rewards a
 	for _ = 1, 3 do Act(ana, "serve") end
 	assert(data.coins == c1, "no duplicate rewards")
 	assert(defs == 1)
+end)
+
+check("rush hour: starts on active play only, busier line + bonus coins, clear end summary, mods cleared", function()
+	local Events = require("src/shared/Config/Events")
+	local st = S.EventService.state(ana)
+	assert(st, "event clock for Ana")
+	for _ = 1, 200 do if not st.active then break end advance(1) end
+	-- Away from the café: the clock does not move.
+	anaHrp.CFrame = CFrame.new(0, 3, 0)
+	local played = st.played
+	advance(200)
+	assert(st.played == played, "no event time while away")
+	assert(not st.active)
+	-- Busy in the café: counts, and an event starts when due.
+	at(anaHrp, plotA, "Brewer"); Act(ana, "trash"); assert(Act(ana, "cup", "cup_regular"))
+	st.nextAt = st.played + 3
+	local before = #fx
+	advance(5)
+	assert(st.active == "rush_hour", "rush started after active play")
+	local start
+	for i = before + 1, #fx do if fx[i].kind == "event" and fx[i].p.kind == "start" then start = fx[i].p end end
+	assert(start and start.view.left > 100 and start.view.coinBonus > 0, "start fx with countdown + bonus")
+	assert(lastState.event and lastState.event.id == "rush_hour", "state carries the event")
+	assert((S.OrderService.mods(ana).coinBonus or 0) > 0, "coin bonus active")
+	-- Serve during the rush: the bonus shows on the result.
+	for _ = 1, 30 do if S.CustomerService.isWaitingAtCounter(ana) then break end advance(1) end
+	assert(S.CustomerService.isWaitingAtCounter(ana), "guest at the counter")
+	at(anaHrp, plotA, "Brewer"); Act(ana, "trash")
+	local s = S.OrderService.getSession(ana)
+	local order = s.order
+	local r = require("src/shared/Config/Recipes").ById[order.recipeId]
+	local t = Mock.clock()
+	assert(s:act("cup", order.cup or "cup_regular", t))
+	if r.tea then assert(s:act("brewStart", r.tea, t)); assert(s:act("brewFinish", 0.95, t + 3)) end
+	for _, a in r.addins do assert(s:act("addin", a, t + 3)) end
+	for _, tp in r.toppings do assert(s:act("topping", tp, t + 3)) end
+	s:act("ice", order.ice, t + 3); s:act("sweet", order.sweet, t + 3)
+	assert(s:act("shakeStart", nil, t + 4)); assert(s:act("shakeFinish", 0.9, t + 6)); assert(s:act("seal", nil, t + 7))
+	advance(8)
+	at(anaHrp, plotA, "Counter")
+	before = #fx
+	assert(Act(ana, "serve"))
+	local served
+	for i = before + 1, #fx do if fx[i].kind == "served" then served = fx[i].p end end
+	assert(served.accepted and (served.eventCoins or 0) > 0, "rush bonus on the serve: " .. tostring(served.eventCoins))
+	assert(st.served == 1 and st.bonus == served.eventCoins, "counted for the summary")
+	-- It ends on time even if the owner goes idle; summary + mods cleared.
+	before = #fx
+	advance(Events.List[1].duration + 2)
+	local ended
+	for i = before + 1, #fx do if fx[i].kind == "event" and fx[i].p.kind == "end" then ended = fx[i].p end end
+	assert(ended and ended.summary.served == 1, "end summary")
+	assert(lastState.event == nil, "state cleared")
+	assert(next(S.OrderService.mods(ana)) == nil, "mods cleared")
+	assert(S.PlayerDataService.get(ana).stats.rushes >= 1, "rush counted in stats")
+	assert(not S.EventService.startNow(ana, "nope"), "unknown event refused")
 end)
 
 check("Studio test tool 'staff' makes a full Boba Café for Ben", function()
