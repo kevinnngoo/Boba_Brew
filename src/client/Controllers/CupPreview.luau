@@ -10,6 +10,8 @@ local Ingredients = require(Shared.Config.Ingredients)
 local Theme = require(script.Parent.Theme)
 
 local CupPreview = {}
+-- 0.7.2: the player's equipped cup design (set from state by HUD); every preview and thumbnail wears it.
+CupPreview.design = nil :: any
 CupPreview.__index = CupPreview
 
 export type Preview = typeof(setmetatable({} :: {
@@ -254,7 +256,7 @@ function CupPreview.set(self: Preview, snapshot: any?, recipeId: string?, animat
 		return
 	end
 	local newKeys = CupBuilder.keys(snapshot)
-	local model = CupBuilder.build(snapshot, { recipeId = recipeId })
+	local model = CupBuilder.build(snapshot, { recipeId = recipeId, design = CupPreview.design })
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			d:SetAttribute("FinalT", d.Transparency)
@@ -286,7 +288,7 @@ function CupPreview.set(self: Preview, snapshot: any?, recipeId: string?, animat
 			continue
 		end
 		local kind, key = p:GetAttribute("Kind"), p:GetAttribute("Key")
-		if kind == "cup" and not prev.cup then
+		if (kind == "cup" or kind == "sleeve") and not prev.cup then
 			local t = p.CFrame
 			p.CFrame = t + Vector3.new(0, 3, 0)
 			tween(p, 0.45, { CFrame = t }, Enum.EasingStyle.Back)
@@ -429,7 +431,7 @@ function CupPreview.thumbnail(parent: Instance, recipe: any, size: UDim2, silhou
 		shaken = true,
 		sealed = true,
 	}
-	local model = CupBuilder.build(snap, { recipeId = recipe.id })
+	local model = CupBuilder.build(snap, { recipeId = recipe.id, design = if silhouette then nil else CupPreview.design })
 	if silhouette then
 		for _, d in model:GetDescendants() do
 			if d:IsA("BasePart") then

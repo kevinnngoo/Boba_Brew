@@ -199,6 +199,23 @@ local function shop(b)
 	end
 end
 
+-- 0.7.2: Careful bot wears a cup design once it can afford one; Average bot keeps a Focused menu.
+local function styleChoices(b)
+	local data = S.PlayerDataService.get(b.p)
+	if b.prof.name:find("Careful") and data.cups.equipped == "plain" and data.coins >= 200 then
+		if Decor(b.p, "cupbuy", "kraft") then mark(b, "firstCup") end
+	end
+	if b.prof.name:find("Average") then
+		local s = S.OrderService.getSession(b.p)
+		local list = s:availableRecipes()
+		for i = 1, #list - 4 do
+			if not data.menu.off[list[i]] then
+				Shop(b.p, "menuOff", list[i])
+			end
+		end
+	end
+end
+
 local function decorate(b)
 	local data = S.PlayerDataService.get(b.p)
 	local options = {}
@@ -311,6 +328,7 @@ while Mock.clock() < MINUTES * 60 do
 			makeDrink(b)
 			shop(b)
 			if now >= b.nextDecor then
+				styleChoices(b)
 				decorate(b)
 				b.nextDecor = now + b.prof.decorEvery
 			end
@@ -349,6 +367,9 @@ for _, b in bots do
 		b.p.DisplayName, b.prof.name, st.level, data.shopTier, data.coins, b.serves, b.remakes, helped))
 	print(string.format("   first drink %s · first purchase %s · first decor %s · first rush %s · tier2 %s · first hire %s · tier3 %s (min)",
 		mm(b.m.firstDrink), mm(b.m.firstPurchase), mm(b.m.firstDecor), mm(b.m.firstRush), mm(b.m.first_expand2), mm(b.m.first_hire), mm(b.m.first_expand3)))
+	local sess = S.OrderService.getSession(b.p)
+	local mi = sess:menuInfo()
+	print(string.format("   menu: %d of %d drinks%s · cup: %s", mi.size, mi.known, if mi.focused then " (Focused)" else "", data.cups.equipped))
 	local cz = S.OrderService.cozyFor(b.p)
 	print(string.format("   cozy: %s %s (%d pts, +%d tip, +%gs patience)", cz.icon, cz.name, cz.score, cz.tip, cz.patience))
 	print(string.format("   journal: met %d/12, Regulars %d, level-ups %d · rushes %d · VIP serves %d · furniture placed %d · staff %s",

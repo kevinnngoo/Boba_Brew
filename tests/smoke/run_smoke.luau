@@ -286,6 +286,26 @@ check("Recipe book: tier sections, mastery/best time on known cards, special sta
 	for _, d in gui:GetDescendants() do if d.Name:sub(1, 7) == "Recipe_" then n += 1 end end
 	assert(n == #require("src/shared/Config/Recipes").List, "one card per recipe, got " .. n)
 	Menus.close()
+	-- 0.7.2 menu choice: summary card + an On-menu toggle on known drinks
+	st.menu = { off = { taro_milk_tea = true }, info = { size = 2, known = 3, focused = false }, min = 3 }
+	Menus.open("recipes")
+	local mc = find("MenuCard")
+	assert(mc and mc.Title.Text:find("Your menu: 2 of 3", 1, true), "menu card")
+	local tog = nil
+	for _, d in find("Recipe_classic_milk_tea"):GetDescendants() do if d.Name == "MenuToggle" then tog = d end end
+	assert(tog and tog.Text:find("On menu", 1, true), "classic is on the menu")
+	local origShop = Store.shop
+	local shopSent = {}
+	Store.shop = function(k, id) table.insert(shopSent, { k, id }) return false, "min" end
+	tog.Activated:Fire()
+	assert(shopSent[1][1] == "menuOff" and shopSent[1][2] == "classic_milk_tea", "toggle asks the server")
+	Store.shop = origShop
+	local t1, sub1 = Menus.menuSummary({ info = { size = 4, known = 9, focused = true } })
+	assert(t1:find("4 of 9", 1, true) and sub1:find("Focused", 1, true) and sub1:find("+20%", 1, true), sub1)
+	local _, sub2 = Menus.menuSummary({ info = { size = 9, known = 9, focused = false } })
+	assert(sub2:find("Big menu", 1, true), sub2)
+	Menus.close()
+	st.menu = nil
 	Menus.open("settings")
 	local v = find("VersionLabel")
 	assert(v and v.Text:find(require("src/shared/Config/Version").Version, 1, true), "version label in Settings")
@@ -703,13 +723,36 @@ check("Decorate: tabs, furniture grid by category, place flow with green/red gho
 	assert(find("accent") and find("roof") and find("berry") and find("rose"), "outside paint swatches (0.7.1)")
 	find("pink_tile").Activated:Fire()
 	assert(sent[3][1] == "finish" and sent[3][2] == "floor" and sent[3][3] == "pink_tile")
+	-- 0.7.2 cups tab: every design listed, buy / use buttons, gifts explained
+	st.cups = { owned = { plain = true, kraft = true }, equipped = "plain" }
+	Store._apply(st)
+	Menus.decorTab("cups")
+	for _, d in require("src/shared/Config/Cups").Designs do
+		assert(find("Cup_" .. d.id), "cup card " .. d.id)
+	end
+	local function deepIn(inst, name) for _, d in inst:GetDescendants() do if d.Name == name then return d end end return nil end
+	assert(deepIn(find("Cup_kraft"), "Use"), "owned cup can be used")
+	assert(deepIn(find("Cup_strawberry_dots"), "Buy"), "unlocked cup can be bought")
+	assert(deepIn(find("Cup_taro_stars"), "Buy") == nil and deepIn(find("Cup_taro_stars"), "Status").Text:find("Lv 4", 1, true), "level lock")
+	assert(deepIn(find("Cup_royal_gold"), "Status").Text:find("Best Friends with Duchess Dot", 1, true), "gift explained")
+	assert(deepIn(find("Cup_kraft"), "Sleeve"), "swatch draws the sleeve")
+	deepIn(find("Cup_kraft"), "Use").Activated:Fire()
+	assert(sent[#sent][1] == "cup" and sent[#sent][2] == "kraft", "use asks the server")
+	deepIn(find("Cup_strawberry_dots"), "Buy").Activated:Fire()
+	assert(sent[#sent][1] == "cupbuy" and sent[#sent][2] == "strawberry_dots")
+	local CupPreview = require("src/client/Controllers/CupPreview")
+	st.cups.equipped = "kraft"
+	Store._apply(st)
+	assert(CupPreview.design and CupPreview.design.id == "kraft", "previews wear the equipped cup")
+	st.cups = nil
+	Store._apply(st)
 	Menus.decorTab("name")
 	local box = find("NameBox")
 	assert(box and box.ClassName == "TextBox", "name box")
 	find("Idea").Activated:Fire()
 	assert(#box.Text >= 3, "idea fills the box")
 	find("SaveName").Activated:Fire()
-	assert(sent[4][1] == "name" and sent[4][2] == box.Text)
+	assert(sent[#sent][1] == "name" and sent[#sent][2] == box.Text)
 	Store.decor = origDecor
 	Menus.decorTab("furniture")
 	Menus.close()

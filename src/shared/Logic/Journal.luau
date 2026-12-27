@@ -85,6 +85,15 @@ local function grant(J: any, deps: any, data: any, c: any, lvl: number): { [stri
 		data.photos[c.id] = true
 		r.photo = true
 	end
+	if L.cup and deps.Cups then
+		for _, d in deps.Cups.Designs do
+			if d.from == c.id then
+				data.cups = data.cups or { owned = { plain = true }, equipped = "plain" }
+				data.cups.owned[d.id] = true
+				r.cup = d.id
+			end
+		end
+	end
 	return r
 end
 
@@ -199,6 +208,13 @@ function Journal.nextReward(J: any, deps: any, c: any, level: number): string?
 	end
 	if L.photo then
 		table.insert(parts, "a photo")
+	end
+	if L.cup and deps.Cups then
+		for _, d in deps.Cups.Designs do
+			if d.from == c.id then
+				table.insert(parts, "cup design: " .. d.name)
+			end
+		end
 	end
 	if level == 0 then
 		return "Meet them to unlock their portrait"

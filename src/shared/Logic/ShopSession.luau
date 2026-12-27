@@ -84,6 +84,57 @@ function ShopSession.availableRecipes(self: any): { string }
 	return out
 end
 
+-- 0.7.2 Menu choice. Customers order only from the menu: available drinks minus the ones the player
+-- took off (data.menu.off). New drinks start ON. Never empty: falls back to everything available.
+function ShopSession.menuRecipes(self: any): { string }
+	local avail = self:availableRecipes()
+	local off = self.data.menu and self.data.menu.off
+	if not off then
+		return avail
+	end
+	local out = {}
+	for _, id in avail do
+		if not off[id] then
+			table.insert(out, id)
+		end
+	end
+	return if #out > 0 then out else avail
+end
+
+-- Minimum menu size right now (Menu.Min, or every drink known if fewer).
+function ShopSession.menuMin(self: any): number
+	local M = self.deps.Menu
+	return math.min(if M then M.Min else 3, #self:availableRecipes())
+end
+
+-- Turn a drink on/off the menu. Returns ok, err ("unknown" | "min" ).
+function ShopSession.setOnMenu(self: any, recipeId: string, on: boolean): (boolean, string?)
+	if not table.find(self:availableRecipes(), recipeId) then
+		return false, "unknown"
+	end
+	self.data.menu = self.data.menu or { off = {} }
+	local off = self.data.menu.off
+	if on then
+		off[recipeId] = nil
+		return true, nil
+	end
+	if off[recipeId] then
+		return true, nil
+	end
+	if #self:menuRecipes() - 1 < self:menuMin() then
+		return false, "min"
+	end
+	off[recipeId] = true
+	return true, nil
+end
+
+-- { size, focused, known } for the UI and rewards. Focused = small menu while knowing more drinks.
+function ShopSession.menuInfo(self: any): { size: number, known: number, focused: boolean }
+	local M = self.deps.Menu
+	local size, known = #self:menuRecipes(), #self:availableRecipes()
+	return { size = size, known = known, focused = M ~= nil and size <= M.FocusMax and known > size }
+end
+
 -- Today's daily special for this shop. Picked once per UTC `day` from the recipes the player can
 -- make (never secret ones) and saved, so learning a new recipe mid-day doesn't change it.
 function ShopSession.dailySpecial(self: any, day: number): string?
@@ -93,7 +144,7 @@ function ShopSession.dailySpecial(self: any, day: number): string?
 		self.data.special = sp
 	end
 	local pool = {}
-	for _, id in self:availableRecipes() do
+	for _, id in self:menuRecipes() do
 		if not self.deps.Recipes.ById[id].hidden then
 			table.insert(pool, id)
 		end
@@ -123,7 +174,7 @@ function ShopSession.newOrder(self: any, rand: () -> number, favorites: { string
 				table.insert(favs, special) -- each copy counts as one more "favorite"
 			end
 		end
-		order = DrinkLogic.makeOrder(self.deps, id, rand, self:availableRecipes(), favs, self:level())
+		order = DrinkLogic.makeOrder(self.deps, id, rand, self:menuRecipes(), favs, self:level())
 	end
 	self.order = order
 	self.orderStartedAt = now
@@ -215,6 +266,8 @@ function ShopSession.serve(self: any, now: number?, special: string?, extra: { [
 		guestBonus = extra and extra.guestBonus,
 		guestTip = extra and extra.guestTip,
 		cozyTip = extra and extra.cozyTip,
+		favoriteTip = if order.favorite and self.deps.Menu then self.deps.Menu.FavoriteTip else nil,
+		xpBonus = if self.deps.Menu and self:menuInfo().focused then self.deps.Menu.FocusXpBonus else nil,
 	})
 	local before = self:level()
 	self.data.coins += reward.coins

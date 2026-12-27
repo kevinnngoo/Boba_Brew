@@ -3,21 +3,21 @@ Boba Brew economy simulation: 200 runs x 120 min per profile x 2 shopping polici
 ######## policy: cheapest (buys the cheapest thing it can)
 == Casual (age ~9, first session) (70s/drink, quality 0.55)
   firstDrink       1.6 min  (200/200 runs)
-  firstPurchase    6.1 min  (200/200 runs)
+  firstPurchase    6.0 min  (200/200 runs)
   firstRecipe      7.1 min  (200/200 runs)
   first rush hour   9.0 min  (200/200 runs)
   first friend    14.5 min  (200/200 runs)
   350+ purchase     never   (0/200 runs)
   tier 2 shop       never   (0/200 runs)
   first staff hire    never   (0/200 runs)
-  first Regular   68.1 min  (200/200 runs)
+  first Regular   66.8 min  (200/200 runs)
   tier 3 café      never   (0/200 runs)
   first best friend    never   (0/200 runs)
   levels: L2@6m L3@17m L4@33m L5@56m L6@85m L7@118m
-  per 2h session: 6.0 rush hours (+38 coins), journal rewards +278 coins, 1.9 VIP visits
-  @ 30 min: unspent  103 coins, earned   565, level 3.2, drinks 21
-  @ 60 min: unspent  106 coins, earned  1260, level 5.0, drinks 42
-  @120 min: unspent  136 coins, earned  2391, level 6.3, drinks 84
+  per 2h session: 6.0 rush hours (+38 coins), journal rewards +279 coins, 1.9 VIP visits
+  @ 30 min: unspent   96 coins, earned   575, level 3.2, drinks 21
+  @ 60 min: unspent  105 coins, earned  1281, level 4.9, drinks 42
+  @120 min: unspent  153 coins, earned  2437, level 6.3, drinks 84
 
 == Average (50s/drink, quality 0.72)
   firstDrink       1.2 min  (200/200 runs)
@@ -25,17 +25,17 @@ Boba Brew economy simulation: 200 runs x 120 min per profile x 2 shopping polici
   firstRecipe      4.7 min  (200/200 runs)
   first rush hour   7.9 min  (200/200 runs)
   first friend    10.8 min  (200/200 runs)
-  350+ purchase  121.8 min  (1/200 runs)
+  350+ purchase  119.8 min  (5/200 runs)
   tier 2 shop       never   (0/200 runs)
   first staff hire    never   (0/200 runs)
-  first Regular   48.0 min  (200/200 runs)
+  first Regular   48.7 min  (200/200 runs)
   tier 3 café      never   (0/200 runs)
-  first best friend 113.6 min  (4/200 runs)
-  levels: L2@4m L3@11m L4@21m L5@35m L6@53m L7@78m L8@110m
+  first best friend 111.9 min  (5/200 runs)
+  levels: L2@4m L3@11m L4@21m L5@35m L6@53m L7@79m L8@110m
   per 2h session: 6.1 rush hours (+62 coins), journal rewards +291 coins, 3.0 VIP visits
-  @ 30 min: unspent  115 coins, earned   940, level 4.0, drinks 29
-  @ 60 min: unspent  141 coins, earned  1886, level 6.0, drinks 58
-  @120 min: unspent  153 coins, earned  3623, level 8.0, drinks 115
+  @ 30 min: unspent  120 coins, earned   956, level 4.0, drinks 29
+  @ 60 min: unspent  143 coins, earned  1921, level 6.0, drinks 58
+  @120 min: unspent  162 coins, earned  3705, level 8.0, drinks 115
 
 == Skilled (34s/drink, quality 0.90)
   firstDrink       0.9 min  (200/200 runs)
@@ -43,36 +43,36 @@ Boba Brew economy simulation: 200 runs x 120 min per profile x 2 shopping polici
   firstRecipe      2.8 min  (200/200 runs)
   first rush hour   7.2 min  (200/200 runs)
   first friend     7.7 min  (200/200 runs)
-  350+ purchase   73.6 min  (200/200 runs)
-  tier 2 shop    105.7 min  (59/200 runs)
-  first staff hire 106.6 min  (54/200 runs)
+  350+ purchase   72.3 min  (200/200 runs)
+  tier 2 shop    106.1 min  (61/200 runs)
+  first staff hire 104.9 min  (50/200 runs)
   first Regular   35.0 min  (200/200 runs)
   tier 3 café      never   (0/200 runs)
-  first best friend 107.6 min  (125/200 runs)
-  levels: L2@3m L3@7m L4@13m L5@21m L6@32m L7@46m L8@65m L9@87m L10@112m
-  per 2h session: 6.3 rush hours (+103 coins), journal rewards +366 coins, 4.5 VIP visits
-  @ 30 min: unspent  131 coins, earned  1625, level 5.2, drinks 40
-  @ 60 min: unspent  161 coins, earned  3223, level 7.0, drinks 80
-  @120 min: unspent  223 coins, earned  6877, level 10.0, drinks 161
+  first best friend 106.5 min  (131/200 runs)
+  levels: L2@3m L3@7m L4@13m L5@21m L6@32m L7@46m L8@65m L9@87m L10@113m
+  per 2h session: 6.3 rush hours (+104 coins), journal rewards +367 coins, 4.5 VIP visits
+  @ 30 min: unspent  129 coins, earned  1650, level 5.2, drinks 40
+  @ 60 min: unspent  163 coins, earned  3281, level 7.0, drinks 80
+  @120 min: unspent  222 coins, earned  7051, level 10.0, drinks 161
 
 ######## policy: goal (saves for the next staff hire, then the shop expansion)
 == Casual (age ~9, first session) (70s/drink, quality 0.55)
   firstDrink       1.6 min  (200/200 runs)
-  firstPurchase    6.1 min  (200/200 runs)
+  firstPurchase    6.0 min  (200/200 runs)
   firstRecipe      7.1 min  (200/200 runs)
   first rush hour   9.0 min  (200/200 runs)
-  first friend    14.6 min  (200/200 runs)
-  350+ purchase   39.9 min  (200/200 runs)
-  tier 2 shop     39.9 min  (200/200 runs)
-  first staff hire  47.0 min  (200/200 runs)
-  first Regular   64.3 min  (200/200 runs)
+  first friend    14.5 min  (200/200 runs)
+  350+ purchase   39.8 min  (200/200 runs)
+  tier 2 shop     39.8 min  (200/200 runs)
+  first staff hire  46.8 min  (200/200 runs)
+  first Regular   63.0 min  (200/200 runs)
   tier 3 café      never   (0/200 runs)
   first best friend    never   (0/200 runs)
   levels: L2@6m L3@17m L4@33m L5@53m L6@77m L7@109m
   per 2h session: 6.0 rush hours (+42 coins), journal rewards +280 coins, 2.0 VIP visits
-  @ 30 min: unspent  366 coins, earned   567, level 3.2, drinks 21
-  @ 60 min: unspent  195 coins, earned  1277, level 5.0, drinks 44
-  @120 min: unspent 1133 coins, earned  2668, level 7.0, drinks 92
+  @ 30 min: unspent  357 coins, earned   575, level 3.2, drinks 21
+  @ 60 min: unspent  207 coins, earned  1305, level 5.0, drinks 44
+  @120 min: unspent 1173 coins, earned  2724, level 7.0, drinks 92
 
 == Average (50s/drink, quality 0.72)
   firstDrink       1.2 min  (200/200 runs)
@@ -80,17 +80,17 @@ Boba Brew economy simulation: 200 runs x 120 min per profile x 2 shopping polici
   firstRecipe      4.7 min  (200/200 runs)
   first rush hour   7.9 min  (200/200 runs)
   first friend    10.8 min  (200/200 runs)
-  350+ purchase   25.3 min  (200/200 runs)
-  tier 2 shop     25.3 min  (200/200 runs)
+  350+ purchase   25.2 min  (200/200 runs)
+  tier 2 shop     25.2 min  (200/200 runs)
   first staff hire  29.8 min  (200/200 runs)
-  first Regular   44.9 min  (200/200 runs)
-  tier 3 café    84.8 min  (200/200 runs)
-  first best friend 113.8 min  (52/200 runs)
-  levels: L2@4m L3@11m L4@21m L5@33m L6@47m L7@66m L8@91m L9@117m
-  per 2h session: 6.1 rush hours (+77 coins), journal rewards +338 coins, 3.6 VIP visits
-  @ 30 min: unspent  118 coins, earned   941, level 4.1, drinks 30
-  @ 60 min: unspent  584 coins, earned  2088, level 6.0, drinks 64
-  @120 min: unspent  114 coins, earned  4601, level 8.6, drinks 133
+  first Regular   45.2 min  (200/200 runs)
+  tier 3 café    84.3 min  (200/200 runs)
+  first best friend 113.4 min  (40/200 runs)
+  levels: L2@4m L3@11m L4@21m L5@33m L6@47m L7@67m L8@91m L9@117m
+  per 2h session: 6.0 rush hours (+78 coins), journal rewards +339 coins, 3.6 VIP visits
+  @ 30 min: unspent  124 coins, earned   955, level 4.1, drinks 30
+  @ 60 min: unspent  596 coins, earned  2127, level 6.0, drinks 64
+  @120 min: unspent  112 coins, earned  4712, level 8.5, drinks 133
 
 == Skilled (34s/drink, quality 0.90)
   firstDrink       0.9 min  (200/200 runs)
@@ -98,15 +98,15 @@ Boba Brew economy simulation: 200 runs x 120 min per profile x 2 shopping polici
   firstRecipe      2.8 min  (200/200 runs)
   first rush hour   7.2 min  (200/200 runs)
   first friend     7.7 min  (200/200 runs)
-  350+ purchase   14.9 min  (200/200 runs)
-  tier 2 shop     14.9 min  (200/200 runs)
-  first staff hire  17.5 min  (200/200 runs)
-  first Regular   31.3 min  (200/200 runs)
-  tier 3 café    47.6 min  (200/200 runs)
+  350+ purchase   14.7 min  (200/200 runs)
+  tier 2 shop     14.7 min  (200/200 runs)
+  first staff hire  17.3 min  (200/200 runs)
+  first Regular   30.9 min  (200/200 runs)
+  tier 3 café    47.2 min  (200/200 runs)
   first best friend  82.7 min  (200/200 runs)
   levels: L2@3m L3@7m L4@12m L5@19m L6@27m L7@38m L8@51m L9@67m L10@87m L11@111m
-  per 2h session: 6.3 rush hours (+148 coins), journal rewards +1080 coins, 5.7 VIP visits
-  @ 30 min: unspent  351 coins, earned  1851, level 6.0, drinks 46
-  @ 60 min: unspent  403 coins, earned  3937, level 8.0, drinks 97
-  @120 min: unspent  234 coins, earned  9889, level 11.0, drinks 199
+  per 2h session: 6.3 rush hours (+149 coins), journal rewards +1083 coins, 5.6 VIP visits
+  @ 30 min: unspent  355 coins, earned  1881, level 6.0, drinks 46
+  @ 60 min: unspent  321 coins, earned  4015, level 8.0, drinks 97
+  @120 min: unspent  239 coins, earned 10133, level 11.0, drinks 199
 

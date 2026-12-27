@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.7.2 (dev) — Your Menu & Cup Designs
+**Not playtested in Studio** (still no Studio here). Results are from the headless suite and the bot playtest.
+
+- **Choose your menu** (📖 Recipe Book):
+  - Every known drink has an **✓ On menu / ＋ Add** toggle, and customers only order drinks on your menu.
+  - The chalkboard and the daily special follow the menu.
+  - At least 3 drinks stay on (`Config/Menu`). New drinks start on the menu.
+  - The trade-off is shown in a card at the top of the book:
+    - **🎯 Focused menu** (4 or fewer drinks while you know more): +20% XP on every drink, and it's easier to
+      get perfect.
+    - **💛 Big menu:** more guests find their favourite. They say so ("Ooh, you have my favourite!") and tip
+      +2 coins on a good drink.
+- **Cup designs** (🎨 Decorate › 🥤 Cups):
+  - 12 designs: Classic Clear plus 7 to buy (60–340 coins, by level), with sleeves in dots, stripes, stars,
+    hearts and band patterns.
+  - 4 are **journal gifts**, given when you become Best Friends with Grandma Lin, Professor Oolong, Coach Riley
+    or Duchess Dot.
+  - Your design appears on the cup in your hand, in every preview and Recipe Book thumbnail, and on the cups
+    guests carry away. At most 9 extra parts per cup.
+  - Any design other than the classic adds +2 Cozy.
+- Saves get `cups` and `menu` (old saves start with the classic cup and every drink on the menu). Both are
+  sanitized, and a cup you don't own can't stay equipped.
+- The bots now use both features: one keeps a Focused menu and one buys a cup. The economy sim models the
+  favourite tip; its effect is under 1% (Tier 3 at 84.3 min for an average player).
+- Preview tool fix: finished drinks in the renders were stuck at the world origin and now sit on the counter.
+
 ## 0.7.1 (dev) — Café Style
 Decorating now matters for the business, not just the look. **Not playtested in Studio** (still no Studio in
 this build environment); results are from the headless suite and the new bot playtest.

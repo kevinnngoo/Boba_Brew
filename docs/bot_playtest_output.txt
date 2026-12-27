@@ -1,30 +1,34 @@
 Bot playtest: 4 bots, 90 virtual minutes (headless mock, not Studio)
 
-== Bot1 (Careful, saves for goals): level 10, tier 3, coins 27, serves 134, remakes 0, helped by Bao 0
-   first drink   0.5 · first purchase   2.0 · first decor   4.8 · first rush   5.5 · tier2  13.2 · first hire  15.3 · tier3  54.1 (min)
-   cozy: 🧸 Snug (35 pts, +2 tip, +3s patience)
-   journal: met 12/12, Regulars 11, level-ups 22 · rushes 5 · VIP serves 2 · furniture placed 9 · staff cashier,server
+== Bot1 (Careful, saves for goals): level 10, tier 3, coins 292, serves 133, remakes 0, helped by Bao 0
+   first drink   0.5 · first purchase   2.0 · first decor   4.7 · first rush   5.5 · tier2  12.4 · first hire  14.5 · tier3  42.5 (min)
+   menu: 13 of 13 drinks · cup: kraft
+   cozy: 🌷 Charming (51 pts, +3 tip, +4.5s patience)
+   journal: met 12/12, Regulars 11, level-ups 23 · rushes 5 · VIP serves 8 · furniture placed 13 · staff cashier,server
    refused actions: none
-== Bot2 (Average, saves for goals): level 9, tier 3, coins 71, serves 134, remakes 0, helped by Bao 0
-   first drink   0.7 · first purchase   2.1 · first decor   6.4 · first rush   5.7 · tier2  16.0 · first hire  18.6 · tier3  67.6 (min)
-   cozy: 🧸 Snug (38 pts, +2 tip, +3s patience)
+== Bot2 (Average, saves for goals): level 9, tier 3, coins 156, serves 133, remakes 0, helped by Bao 0
+   first drink   0.7 · first purchase   2.1 · first decor   6.3 · first rush   5.7 · tier2  15.9 · first hire  18.5 · tier3  61.6 (min)
+   menu: 5 of 9 drinks · cup: plain
+   cozy: 🧸 Snug (36 pts, +2 tip, +3s patience)
    journal: met 12/12, Regulars 11, level-ups 23 · rushes 5 · VIP serves 3 · furniture placed 8 · staff cashier,server
    refused actions: none
-== Bot3 (Speedy-sloppy, follows the goal bar): level 9, tier 3, coins 34, serves 134, remakes 0, helped by Bao 0
-   first drink   0.9 · first purchase   2.3 · first decor  52.8 · first rush   5.9 · tier2  16.7 · first hire  69.2 · tier3  65.0 (min)
-   cozy: 🪵 Plain (5 pts, +0 tip, +0s patience)
-   journal: met 12/12, Regulars 10, level-ups 22 · rushes 5 · VIP serves 4 · furniture placed 1 · staff cashier
+== Bot3 (Speedy-sloppy, follows the goal bar): level 9, tier 3, coins 33, serves 133, remakes 0, helped by Bao 0
+   first drink   0.9 · first purchase   2.3 · first decor  31.9 · first rush   5.9 · tier2  16.6 · first hire  29.1 · tier3  64.6 (min)
+   menu: 10 of 10 drinks · cup: plain
+   cozy: ☕ Cozy (14 pts, +1 tip, +1.5s patience)
+   journal: met 12/12, Regulars 10, level-ups 22 · rushes 5 · VIP serves 8 · furniture placed 3 · staff cashier
    refused actions: none
-== Bot4 (Wanderer): level 8, tier 1, coins 155, serves 105, remakes 0, helped by Bao 0
-   first drink   1.1 · first purchase   3.2 · first decor  10.9 · first rush   6.1 · tier2     - · first hire     - · tier3     - (min)
-   cozy: 🧸 Snug (41 pts, +2 tip, +3s patience)
-   journal: met 12/12, Regulars 8, level-ups 19 · rushes 4 · VIP serves 2 · furniture placed 8 · staff none
+== Bot4 (Wanderer): level 8, tier 1, coins 139, serves 105, remakes 0, helped by Bao 0
+   first drink   1.1 · first purchase   3.2 · first decor  48.0 · first rush   6.1 · tier2     - · first hire     - · tier3     - (min)
+   menu: 12 of 12 drinks · cup: plain
+   cozy: 🧸 Snug (28 pts, +2 tip, +3s patience)
+   journal: met 12/12, Regulars 9, level-ups 20 · rushes 4 · VIP serves 2 · furniture placed 5 · staff none
    refused actions: none
 
-workspace instances: start 2225, end 3183 (max 3208)
-biggest instance growth: Part:Part +348, WeldConstraint:WeldConstraint +184, UIStroke:UIStroke +44, UICorner:UICorner +44, Frame:Frame +42, PointLight:PointLight +28, Part:P2 +26, Part:P1 +26, Part:P3 +20, Part:RightArm +13, Weld:Weld +13, Part:Torso +13
-growth in the last third (should be furniture only): Frame:Frame +18, Model:FlowerBed +4, Part:P1 +5, Part:P2 +5, Part:Part +109, PointLight:PointLight +6, TextLabel:TextLabel in SurfaceGui/Frame/List/lychee_green_tea +4, TextLabel:TextLabel in SurfaceGui/Frame/List/mango_fruit_tea +4, TextLabel:TextLabel in SurfaceGui/Frame/List/matcha_latte +6, TextLabel:TextLabel in SurfaceGui/Frame/List/peach_jasmine_tea +4, TextLabel:TextLabel in SurfaceGui/Frame/List/thai_milk_tea +4, UICorner:UICorner +19, UIPadding:UIPadding +4, UIStroke:UIStroke +19, WeldConstraint:WeldConstraint +27
-instances every 10 min: 2225 2334 2629 2703 2823 3024 3208
+workspace instances: start 2229, end 3194 (max 3251)
+biggest instance growth: Part:Part +346, WeldConstraint:WeldConstraint +182, UIStroke:UIStroke +43, UICorner:UICorner +43, Frame:Frame +42, PointLight:PointLight +33, Part:P2 +29, Part:P1 +29, Part:P3 +20, BillboardGui:OrderBubble +13, Part:Root +13, BillboardGui:Speech +13
+growth in the last third (should be furniture only): Frame:Frame +14, Model:FlowerBed +4, Part:P1 +10, Part:P2 +10, Part:P3 +6, Part:Part +104, PointLight:PointLight +7, TextLabel:TextLabel in SurfaceGui/Frame/List/chocolate_boba +4, TextLabel:TextLabel in SurfaceGui/Frame/List/honeydew_milk_tea +6, TextLabel:TextLabel in SurfaceGui/Frame/List/lychee_green_tea +4, TextLabel:TextLabel in SurfaceGui/Frame/List/mango_fruit_tea +4, TextLabel:TextLabel in SurfaceGui/Frame/List/matcha_latte +4, TextLabel:TextLabel in SurfaceGui/Frame/List/peach_jasmine_tea +4, UICorner:UICorner +14, UIPadding:UIPadding +4, UIStroke:UIStroke +14, WeldConstraint:WeldConstraint +19
+instances every 10 min: 2229 2387 2677 2754 2882 3032 3242
 thread errors: 0, warnings: 1, anomalies: 0
 WARN  [PlayerData] Studio API access is off: memory-only mode. Enable it in Game Settings > Security to test saving.
 bot playtest: 0 errors, 0 anomalies

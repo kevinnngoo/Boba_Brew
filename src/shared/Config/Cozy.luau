@@ -14,6 +14,7 @@ Cozy.Sets = { { pieces = 4, points = 8 }, { pieces = 7, points = 16 } }
 Cozy.FinishPoints = 2 -- each floor / wall / awning / roof finish you picked yourself
 Cozy.FinishKinds = { "floor", "wall", "accent", "roof" }
 Cozy.ThemePoints = 3 -- any shop theme other than the starter one
+Cozy.CupPoints = 2 -- 0.7.2: any cup design other than the classic clear cup
 
 Cozy.Levels = {
 	{ name = "Plain", at = 0, icon = "🪵" },

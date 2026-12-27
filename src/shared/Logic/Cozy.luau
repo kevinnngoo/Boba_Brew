@@ -17,7 +17,7 @@ export type Result = {
 	hint: { kind: string, id: string?, points: number }?,
 }
 
-function CozyLogic.compute(Cozy: any, Furniture: any, placed: { any }?, finish: { [string]: string }?, themeId: string?, defaultTheme: string?): Result
+function CozyLogic.compute(Cozy: any, Furniture: any, placed: { any }?, finish: { [string]: string }?, themeId: string?, defaultTheme: string?, cupId: string?): Result
 	local copies: { [string]: number } = {}
 	local cats: { [string]: number } = {}
 	local themes: { [string]: number } = {}
@@ -67,6 +67,10 @@ function CozyLogic.compute(Cozy: any, Furniture: any, placed: { any }?, finish: 
 	if themed then
 		score += Cozy.ThemePoints
 	end
+	local cupped = cupId ~= nil and cupId ~= "plain" and (Cozy.CupPoints or 0) > 0
+	if cupped then
+		score += Cozy.CupPoints
+	end
 
 	local level = 0
 	for i, l in Cozy.Levels do
@@ -109,6 +113,9 @@ function CozyLogic.compute(Cozy: any, Furniture: any, placed: { any }?, finish: 
 				break
 			end
 		end
+	end
+	if not hint and not cupped and (Cozy.CupPoints or 0) > 0 then
+		hint = { kind = "cup", points = Cozy.CupPoints }
 	end
 	-- A set is close: say so instead (it's worth more than one piece).
 	for _, s in Cozy.Sets do

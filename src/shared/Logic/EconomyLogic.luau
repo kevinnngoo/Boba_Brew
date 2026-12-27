@@ -42,6 +42,8 @@ export type RewardMods = {
 	special: boolean?, -- this recipe is today's daily special
 	staffTip: number?, -- extra tip on 2+ star drinks from hired staff
 	cozyTip: number?, -- extra tip on 2+ star drinks from the café's Cozy rating
+	favoriteTip: number?, -- extra tip on 2+ star drinks when the guest got their favourite (menu choice)
+	xpBonus: number?, -- extra XP fraction (Focused menu)
 	eventBonus: number?, -- extra share of base coins during an event (rush hour)
 	guestBonus: number?, -- extra share of base coins for this guest (VIP)
 	guestTip: number?, -- loyalty tip from a Regular on 2+ star drinks
@@ -96,7 +98,7 @@ function EconomyLogic.drinkReward(Economy: any, recipe: any, stars: number, larg
 		tip = EconomyLogic.upgradeEffect(Economy, "tip_jar", "tip") or 0
 	end
 	if stars >= 2 then
-		tip += (m.staffTip or 0) + (m.guestTip or 0) + (m.cozyTip or 0) -- Cashier + a Regular's loyalty tip + Cozy rating
+		tip += (m.staffTip or 0) + (m.guestTip or 0) + (m.cozyTip or 0) + (m.favoriteTip or 0) -- Cashier, Regular's loyalty, Cozy rating, favourite drink
 	end
 	local event = math.floor(base * (m.eventBonus or 0) + 0.5)
 	local guest = math.floor(base * (m.guestBonus or 0) + 0.5)
@@ -109,6 +111,9 @@ function EconomyLogic.drinkReward(Economy: any, recipe: any, stars: number, larg
 	local xp = Economy.XpPerDrinkBase + Economy.XpPerExtraStar * (stars - 1)
 	if m.special and Economy.DailySpecial then
 		xp = math.floor(xp * (1 + Economy.DailySpecial.xpBonus) + 0.5)
+	end
+	if m.xpBonus and m.xpBonus > 0 then
+		xp = math.floor(xp * (1 + m.xpBonus) + 0.5)
 	end
 	return { coins = coins, xp = xp, tip = tip, bonus = bonus, mastery = mastery, streak = streak, special = special, event = event, guest = guest }
 end

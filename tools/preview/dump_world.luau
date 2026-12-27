@@ -100,13 +100,34 @@ do
 	end
 	npc(9, CFrame.new(-56, 0, 29) * CFrame.Angles(0, math.pi, 0)) -- relaxing by an outdoor table
 end
+-- Cups are built around the origin; move every part (the mock's Model:PivotTo doesn't move children).
+local function placeModel(m, at)
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.CFrame = at * d.CFrame
+		end
+	end
+end
 -- A finished drink on shop 1's counter.
 local okCup, cup = pcall(CupBuilder.build, { cup = "cup_large", tea = "black_tea", addins = { "strawberry", "milk" }, toppings = { "strawberry_pearls" }, sealed = true })
 if okCup and cup then
 	local counter = p1.stations.Counter
 	local at = (counter:IsA("Model") and counter:GetPivot() or counter.CFrame) * CFrame.new(1.5, 2.2, 0)
-	if cup:IsA("Model") then cup:PivotTo(at) end
+	if cup:IsA("Model") then placeModel(cup, at) end
 	cup.Parent = workspace
+end
+-- 0.7.2 cup designs: three finished drinks wearing sleeves, next to it.
+do
+	local Cups = require("src/shared/Config/Cups")
+	local counter = p1.stations.Counter
+	local base = (counter:IsA("Model") and counter:GetPivot() or counter.CFrame)
+	for i, id in { "strawberry_dots", "matcha_stripes", "taro_stars", "sunny_hearts" } do
+		local okC, c = pcall(CupBuilder.build, { cup = "cup_regular", tea = "black_tea", addins = { "milk" }, toppings = { "tapioca" }, shaken = true, sealed = true }, { design = Cups.ById[id] })
+		if okC and c then
+			placeModel(c, base * CFrame.new(-1.5 - i * 3, 0.4, 0))
+			c.Parent = workspace
+		end
+	end
 end
 print = realPrint
 

@@ -48,6 +48,8 @@ Legend — **Automated** (runs code), **Static** (compile/syntax only), **Simula
 | 0.7.1 Cozy rating rules: points, variety, copy limits, sets need different pieces, paint/theme, levels and perks, hints, remarks, cozy tip on 2-3 stars only, old saves get outside finishes | Automated | ✅ 125/125 unit tests total |
 | 0.7.1 e2e: outside paint recolours accent parts and the roof; decorating levels up the Cozy rating with fx; tip and remarks wired; plaza lists Coziest Cafés. UI: Cozy card, hint texts, Paint tab with 5 rows, goal bar points at expansion | Simulated | ✅ e2e 23/23, smoke 28/28 |
 | 0.7.1 bot playtest: 4 bots × 90 virtual minutes (brew, serve, buy, decorate, wander) | Simulated | ✅ 0 errors, 0 anomalies; no instance leak (late growth = furniture + menu rows). See docs/bot_playtest_output.txt |
+| 0.7.2 menu choice + cup designs: menu defaults, on/off, minimum, unknown ids, orders and special only from the menu, never empty, Focused XP, favourite tip; cup catalog, save sanitizing, Best Friends cup gift once, cup Cozy points | Automated | ✅ 135/135 unit tests total |
+| 0.7.2 e2e through the remotes: menuOff/menuOn + min, orders follow the menu; cupbuy gift-only/owned/bad ids, buying equips, held/carried cup design, sleeve ≤ 9 parts. UI: menu card + toggles, Cups tab (buy/use/lock/gift), previews wear the cup | Simulated | ✅ e2e 24/24, smoke 28/28 |
 | **0.7.0-rc1 Phase 1 Studio verification** | Studio | ❌ **Blocked** — no Studio, Studio MCP or attached computer in this environment. Nothing claimed. |
 | **30-minute fresh-session playtest** (brief, phase 11) | Studio | ❌ **Not run** — no Roblox Studio in this environment. See B52. |
 | Type checking (luau-analyze strict) | Static | ❌ Not run — tool unavailable in this environment |
@@ -135,5 +137,9 @@ The owner playtested 0.4.1 and sent screenshots. The fixes are in 0.4.2, but no 
 | B77 | 0.7.1: Outside paint | Awning, umbrellas, posts and roof change colour for you AND for a second player | ☐ |
 | B78 | 0.7.1: Coziest Cafés board | Second list fills in within 15 s of decorating | ☐ |
 | B79 | 0.7.1: goal bar | After reaching level 3 the Upgrades bar tracks the expansion cost | ☐ |
+| B80 | 0.7.2: Recipe Book menu toggles | Toggling is instant; chalkboard updates; can't go below 3; text readable on a phone | ☐ |
+| B81 | 0.7.2: favourite guests | "you have my favourite" bubble appears sometimes; +2 tip on the result card | ☐ |
+| B82 | 0.7.2: Cups tab | 12 cards fit on a phone; buy/use work; gift cups say who gives them | ☐ |
+| B83 | 0.7.2: cup sleeve in 3D | Sleeve hugs the cup in hand, in previews and on guests' carried cups; pattern visible, not z-fighting | ☐ |
 | B52 | 0.6.0: **30-minute fresh session** (wipe save, play 30 min, note times) | First drink, first purchase, first furniture placed, first secret found; anything confusing or boring; any errors in Output | ☐ |
 | B25 | Time the first minute with a kid (9–12) who hasn't played | Note the second they first look confused; whether they find Skip; whether they read the coach line | ☐ |

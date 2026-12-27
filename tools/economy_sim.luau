@@ -9,8 +9,9 @@ local Recipes = require("src/shared/Config/Recipes")
 local Economy = require("src/shared/Config/Economy")
 local Ingredients = require("src/shared/Config/Ingredients")
 local Themes = require("src/shared/Config/Themes")
+local MenuConfig = require("src/shared/Config/Menu")
 local Employees = require("src/shared/Config/Employees")
-local deps = { Recipes = Recipes, Economy = Economy, Ingredients = Ingredients, Themes = Themes, Employees = Employees }
+local deps = { Recipes = Recipes, Economy = Economy, Ingredients = Ingredients, Themes = Themes, Employees = Employees, Menu = MenuConfig }
 -- 0.7.0 rc1: guests come from the real catalog (Journal.pick), the journal grants its real rewards,
 -- and rush hour runs through the real EventLogic (the sim player is always active, never AFK).
 local Customers = require("src/shared/Config/Customers")
@@ -160,6 +161,8 @@ local function simulate(p, seed, policy)
 		for _, up in Journal.meet(Customers, JournalConfig, jdeps, data, guest.id) do m.journalCoins += up.coins end
 		earned += data.coins - c0
 		local order = s:newOrder(rand, Journal.favorites(JournalConfig, data, guest), if data.stats.served == 0 then "classic_milk_tea" else nil, t, special)
+		-- 0.7.2: a guest who gets their favourite tips Menu.FavoriteTip (whole menu on, as most players will have)
+		order.favorite = data.stats.served > 0 and guest.favorites ~= nil and table.find(guest.favorites, order.recipeId) ~= nil
 		local accepted = false
 		while not accepted do
 			brew(s, order, t, rand, p)

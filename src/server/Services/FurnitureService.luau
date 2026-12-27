@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 local TextService = game:GetService("TextService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Net = require(Shared.Net)
+local Cups = require(Shared.Config.Cups)
 local Furniture = require(Shared.Config.Furniture)
 local CafeLayout = require(Shared.Config.CafeLayout)
 local FurnitureLogic = require(Shared.Logic.FurnitureLogic)
@@ -217,6 +218,34 @@ local function handle(player: Player, action: any, a: any, b: any, c: any, d: an
 		end
 		lastRename[player] = now
 		applyName(player, plot, data.cafeName)
+	elseif action == "cupbuy" or action == "cup" then
+		-- 0.7.2 cup designs: buy with coins (journal gifts can't be bought), or wear one you own.
+		local design = typeof(a) == "string" and Cups.ById[a]
+		if not design then
+			return false, "bad_request"
+		end
+		data.cups = data.cups or { owned = { plain = true }, equipped = "plain" }
+		if action == "cupbuy" then
+			if data.cups.owned[a] then
+				return false, "owned"
+			end
+			if design.from or not design.price then
+				return false, "gift_only"
+			end
+			if s:level() < (design.level or 1) then
+				return false, "locked"
+			end
+			if data.coins < design.price then
+				return false, "not_enough_coins"
+			end
+			data.coins -= design.price
+			data.cups.owned[a] = true
+			BobaAnalytics.event(player, "CupBought", design.price, { cup = a })
+		elseif not data.cups.owned[a] then
+			return false, "not_owned"
+		end
+		data.cups.equipped = a -- buying wears it right away
+		OrderService.refresh(player) -- re-dress the cup in hand
 	else
 		return false, "bad_request"
 	end

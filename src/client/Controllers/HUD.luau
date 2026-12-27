@@ -19,6 +19,7 @@ local Theme = require(script.Parent.Theme)
 local Store = require(script.Parent.Store)
 local AudioController = require(script.Parent.AudioController)
 local CupPreview = require(script.Parent.CupPreview)
+local Cups = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Config.Cups)
 
 local HUD = {}
 HUD.root = nil :: Frame?
@@ -652,6 +653,10 @@ function HUD.journalMessage(p: any): (string?, string?)
 	if p.title then
 		table.insert(bits, "title \"" .. p.title .. "\"")
 	end
+	if p.cup then
+		local d = Cups.ById[p.cup]
+		table.insert(bits, "cup design: " .. (if d then d.name else "a new cup") .. " (🎨 Decorate › Cups)")
+	end
 	return string.format("💖 %s is now %s! %s", p.name or "A guest", p.levelName or "a friend", table.concat(bits, ", ")), if p.level >= 4 then "Strawberry" else "Gold"
 end
 
@@ -1123,6 +1128,8 @@ function HUD.init(): Frame
 	Store.onChange(function(state)
 		lastState = state
 		eventAt = os.clock()
+		local eq = state.cups and state.cups.equipped
+		CupPreview.design = eq and Cups.ById[eq] or nil
 		if lastCoins and state.coins > lastCoins then
 			Theme.pop(coinLabel.Parent :: GuiObject)
 		end

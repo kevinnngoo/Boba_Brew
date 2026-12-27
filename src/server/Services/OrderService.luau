@@ -10,6 +10,8 @@ local Recipes = require(Shared.Config.Recipes)
 local Ingredients = require(Shared.Config.Ingredients)
 local Economy = require(Shared.Config.Economy)
 local Themes = require(Shared.Config.Themes)
+local MenuConfig = require(Shared.Config.Menu)
+local Cups = require(Shared.Config.Cups)
 local Employees = require(Shared.Config.Employees)
 local Customers = require(Shared.Config.Customers)
 local Furniture = require(Shared.Config.Furniture)
@@ -31,7 +33,7 @@ local BobaAnalytics = require(Services.BobaAnalytics)
 
 local OrderService = {}
 
-local deps = { Ingredients = Ingredients, Recipes = Recipes, Economy = Economy, Themes = Themes, Employees = Employees }
+local deps = { Ingredients = Ingredients, Recipes = Recipes, Economy = Economy, Themes = Themes, Employees = Employees, Menu = MenuConfig }
 local lastActive: { [Player]: number } = {} -- os.clock() of the last accepted drink action (staff anti-AFK)
 local sessions: { [Player]: any } = {}
 local rng = Random.new()
@@ -76,7 +78,7 @@ local function cozyFor(player: Player): any?
 	if not data then
 		return nil
 	end
-	return CozyLogic.compute(CozyConfig, Furniture, data.furniture and data.furniture.placed, data.finish, data.cosmetics.equipped.theme, Themes.Default)
+	return CozyLogic.compute(CozyConfig, Furniture, data.furniture and data.furniture.placed, data.finish, data.cosmetics.equipped.theme, Themes.Default, data.cups and data.cups.equipped)
 end
 OrderService.cozyFor = cozyFor
 
@@ -129,6 +131,8 @@ local function pushState(player: Player)
 		furniture = data.furniture,
 		finish = data.finish,
 		cozy = cozy,
+		cups = data.cups,
+		menu = { off = data.menu and data.menu.off or {}, info = s:menuInfo(), min = s:menuMin() },
 		employees = data.employees,
 		staffWork = data.staffWork,
 		journal = data.journal,
@@ -140,6 +144,15 @@ local function pushState(player: Player)
 		memoryOnly = PlayerDataService.isMemoryOnly(),
 	})
 end
+
+-- 0.7.2 the player's equipped cup design (falls back to the classic clear cup).
+local function cupDesign(player: Player): any?
+	local data = PlayerDataService.get(player)
+	local id = data and data.cups and data.cups.equipped
+	local d = id and Cups.ById[id]
+	return if d and data.cups.owned[id] then d else nil
+end
+OrderService.cupDesign = cupDesign
 
 local function updateHeldCup(player: Player)
 	local char = player.Character
@@ -160,7 +173,7 @@ local function updateHeldCup(player: Player)
 	end
 	local snap = DrinkLogic.snapshot(s.drink)
 	local match = DrinkLogic.matchRecipe(deps, s.drink)
-	local cup = CupBuilder.build(snap, { recipeId = match and match.id, anchored = false })
+	local cup = CupBuilder.build(snap, { recipeId = match and match.id, anchored = false, design = cupDesign(player) })
 	cup.Name = "HeldCup"
 	cup:ScaleTo(0.3)
 	local down = if hand.Name == "RightHand" then -0.35 else -1.1
@@ -179,7 +192,7 @@ local function refreshMenu(player: Player)
 		return
 	end
 	s.boardSpecial = s:dailySpecial(today())
-	WorldService.setMenu(plot, s:availableRecipes(), s.boardSpecial)
+	WorldService.setMenu(plot, s:menuRecipes(), s.boardSpecial)
 	WorldService.applyCosmetics(plot, s.data.upgrades, s.data.shopTier, s.data.cosmetics.equipped.theme, s.data.finish)
 	local cozy = cozyFor(player)
 	CustomerService.configure(player, s:perk("patience") + (cozy and cozy.patience or 0), s:queueSize())
@@ -200,7 +213,7 @@ local function spawnAtShop(player: Player, char: Model)
 end
 
 -- ------------------------------------------------------------------ customer journal
-local journalDeps = { Furniture = Furniture, Recipes = Recipes }
+local journalDeps = { Furniture = Furniture, Recipes = Recipes, Cups = Cups }
 
 -- Tell the client about familiarity level-ups (and their rewards). Rewards were already granted.
 local function journalFx(player: Player, ups: { any })
@@ -235,7 +248,7 @@ local function onCustomerArrive(player: Player, def: any)
 	local plot = WorldService.get(player)
 	if plot and s.boardSpecial ~= specialFor(player) then
 		s.boardSpecial = specialFor(player)
-		WorldService.setMenu(plot, s:availableRecipes(), s.boardSpecial)
+		WorldService.setMenu(plot, s:menuRecipes(), s.boardSpecial)
 	end
 	local order = s:newOrder(function()
 		return rng:NextNumber()
@@ -249,6 +262,11 @@ local function onCustomerArrive(player: Player, def: any)
 	pushState(player)
 	-- Regulars greet you like an old friend (Config/Customers `usual` lines).
 	local greet = if regular and def.usual and #def.usual > 0 then def.usual[rng:NextInteger(1, #def.usual)] else nil
+	-- 0.7.2 menu choice: a guest whose favourite is on the menu (and gets it) is delighted and tips extra.
+	order.favorite = not tutorial and def.favorites ~= nil and table.find(def.favorites, order.recipeId) ~= nil
+	if order.favorite and not greet then
+		greet = MenuConfig.FavoriteLines[rng:NextInteger(1, #MenuConfig.FavoriteLines)]
+	end
 	return {
 		id = order.id,
 		recipeId = order.recipeId,
@@ -258,6 +276,7 @@ local function onCustomerArrive(player: Player, def: any)
 		tutorial = tutorial,
 		greet = greet,
 		vip = def.rarity == "rare",
+		favorite = order.favorite,
 	}
 end
 
@@ -435,6 +454,16 @@ local function onShop(player: Player, kind: any, id: any): (boolean, string?)
 	if not s or typeof(id) ~= "string" or #id > 40 then
 		return false, "bad_request"
 	end
+	if kind == "menuOn" or kind == "menuOff" then
+		local ok, err = s:setOnMenu(id, kind == "menuOn")
+		if ok then
+			PlayerDataService.markDirty(player)
+			lastActive[player] = os.clock()
+			refreshMenu(player)
+			pushState(player)
+		end
+		return ok, err
+	end
 	local ok, err, how
 	if kind == "upgrade" then
 		ok, err = s:buyUpgrade(id)
@@ -559,6 +588,7 @@ function OrderService.Start()
 	table.insert(OrderService.guestHooks, function(player: Player, def: any, _byPlayer: boolean)
 		journalServe(player, def)
 	end)
+	CustomerService.cupDesignFor = cupDesign
 	CustomerService.remarkFor = function(player: Player): string?
 		local cozy = cozyFor(player)
 		return cozy and CozyLogic.remark(CozyConfig, cozy, math.random)

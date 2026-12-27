@@ -5,7 +5,8 @@ rebuilding the place file. No production experience or player data is involved.
 
 | Version | Where it lives |
 |---|---|
-| 0.7.1 (dev) | `main` (see RELEASE_MANIFEST.json for the commit) |
+| 0.7.2 (dev) | `main` (see RELEASE_MANIFEST.json for the commit) |
+| 0.7.1 (dev) | commit `0b8e7cf` on `main` |
 | 0.7.0-rc1 | branch `release/v0.7.0-rc1` on GitHub (see RELEASE_MANIFEST.json for the commit) |
 | 0.7.0-dev | commit f9559d8 on `main` (staff + Tier 3 only) |
 | 0.6.0 (dev) | `main` and branch `release/v0.6.0-dev` (commit 9cb1578) on GitHub (kevinnngoo/Boba_Brew) |
@@ -47,6 +48,13 @@ rojo build default.project.json -o BobaBaristaSimulator_rollback.rbxlx
 - Outside paint: remove `accent` and `roof` from `Finishes` in `Config/Furniture.luau`. Saved choices are then
   ignored, and the theme colours return.
 - 0.7.1 only adds `finish.accent` and `finish.roof` to saves. Older servers keep them untouched.
+
+## If 0.7.2 menu choice or cup designs misbehave
+- Menu: set `Menu.Min` very high (e.g. 99) in `Config/Menu.luau`. Nothing can be taken off, and
+  `menuRecipes` returns every drink if the saved list would leave none.
+- Favourite tip / Focused XP: set `FavoriteTip = 0` / `FocusXpBonus = 0`.
+- Cups: remove the sleeve by passing no design, i.e. make `OrderService.cupDesign` return nil. Saves keep
+  their cups.
 
 ## Save data (0.7.0-rc1)
 rc1 only adds fields (`journal`, `hints`, `titles`, `photos`, `staffWork`, `stats.rushes`). An older server keeps

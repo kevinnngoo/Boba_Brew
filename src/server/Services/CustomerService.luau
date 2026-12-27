@@ -21,6 +21,7 @@ local CustomerService = {}
 -- Staff (EmployeeService) listens here. ordered(player, npc): a guest at the counter just ordered.
 -- sipDone(player, seatCF): a seated guest finished their drink and is about to leave.
 CustomerService.remarkFor = nil :: ((Player) -> string?)?
+CustomerService.cupDesignFor = nil :: ((Player) -> any?)?
 CustomerService.listeners = { ordered = {}, sipDone = {} } :: { ordered: { (Player, any) -> () }, sipDone: { (Player, CFrame) -> () } }
 
 local FACES = {
@@ -633,7 +634,7 @@ local function enjoy(ctx: ShopCtx, npc: Npc, snapshot: any, recipeId: string?, s
 	hop(npc)
 	hearts(npc, if perfect then 5 elseif stars >= 2 then 3 else 1)
 	-- Carry the actual drink the player made.
-	local cup = CupBuilder.build(snapshot, { recipeId = recipeId, anchored = false })
+	local cup = CupBuilder.build(snapshot, { recipeId = recipeId, anchored = false, design = CustomerService.cupDesignFor and CustomerService.cupDesignFor(ctx.player) })
 	cup:ScaleTo(0.32)
 	cup:PivotTo(npc.rightArm.CFrame * CFrame.new(0, -1.1, -0.45))
 	local w = Instance.new("WeldConstraint")

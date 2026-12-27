@@ -22,6 +22,8 @@ local Customers = require(Shared.Config.Customers)
 local JournalConfig = require(Shared.Config.Journal)
 local Journal = require(Shared.Logic.Journal)
 local CozyConfig = require(Shared.Config.Cozy)
+local MenuConfig = require(Shared.Config.Menu)
+local Cups = require(Shared.Config.Cups)
 
 local Menus = {}
 local root: Frame
@@ -94,9 +96,49 @@ local function masteryText(e: any): string?
 	return cur and (cur.icon .. " " .. cur.name .. " master")
 end
 
+-- 0.7.2 menu summary for the Recipe Book header. Exposed for tests.
+function Menus.menuSummary(menu: any): (string, string)
+	local info = menu and menu.info or { size = 0, known = 0, focused = false }
+	local title = string.format("📋 Your menu: %d of %d drinks", info.size, info.known)
+	local sub
+	if info.focused then
+		sub = string.format("🎯 Focused menu: +%d%% XP on every drink. Add more drinks so more guests find their favourite.", math.floor(MenuConfig.FocusXpBonus * 100 + 0.5))
+	elseif info.known > MenuConfig.FocusMax then
+		sub = string.format("💛 Big menu: more guests find their favourite (+%d 🪙 tip). Keep %d or fewer for a Focused menu (+%d%% XP).",
+			MenuConfig.FavoriteTip, MenuConfig.FocusMax, math.floor(MenuConfig.FocusXpBonus * 100 + 0.5))
+	else
+		sub = string.format("Guests only order drinks on your menu. Guests who find their favourite tip +%d 🪙.", MenuConfig.FavoriteTip)
+	end
+	return title, sub
+end
+
+local function menuToggle(parent: Instance, r: any, state: any)
+	local off = state.menu and state.menu.off or {}
+	local on = not off[r.id]
+	local b = Theme.button(if on then "✓ On menu" else "＋ Add", if on then "Matcha" else "Stone", function()
+		local ok, err = Store.shop(if on then "menuOff" else "menuOn", r.id)
+		if ok then
+			AudioController.play("furniture_place")
+		else
+			AudioController.play("gentle_oops")
+			toastFn(if err == "min" then string.format("Keep at least %d drinks on your menu!", state.menu and state.menu.min or MenuConfig.Min) else "Couldn't change the menu right now.", "Strawberry")
+		end
+	end, { Name = "MenuToggle", Size = UDim2.fromOffset(100, 30), Position = UDim2.fromOffset(8, 88) })
+	b.TextSize = 13
+	b.ZIndex = 5
+	b.Parent = parent
+end
+
 local function renderRecipes(state: any)
 	local known, total = 0, 0
 	local order = 0
+	if state.menu then
+		local mc = card(78, 0)
+		mc.Name = "MenuCard"
+		local t, sub = Menus.menuSummary(state.menu)
+		Theme.label(t, 20, Theme.Heading, Theme.C("Ink"), { Name = "Title", Position = UDim2.fromOffset(14, 4), Size = UDim2.new(1, -28, 0, 28) }).Parent = mc
+		Theme.label(sub, 13, Theme.Body, Theme.C("InkSoft"), { Name = "Sub", Position = UDim2.fromOffset(14, 34), Size = UDim2.new(1, -28, 0, 38), TextWrapped = true }).Parent = mc
+	end
 	for _, tier in Recipes.Tiers do
 		-- Section header: name, progress toward the collection, and its reward/title.
 		local served, count = 0, 0
@@ -131,6 +173,9 @@ local function renderRecipes(state: any)
 			local c = card(124, order)
 			c.Name = "Recipe_" .. r.id
 			CupPreview.thumbnail(c, r, UDim2.fromOffset(100, 108), secretHidden or not isKnown).Position = UDim2.fromOffset(8, 8)
+			if isKnown and r.unlockLevel <= state.level and state.menu then
+				menuToggle(c, r, state)
+			end
 			local info = Instance.new("Frame")
 			info.BackgroundTransparency = 1
 			info.Position = UDim2.fromOffset(120, 8)
@@ -291,7 +336,7 @@ local function renderJournal(state: any)
 		sideLabel(if L then L.icon .. " " .. L.name else "—", 16, Theme.Heading, if lvl >= 3 then "BrownSugar" else "Ink", "Level")
 		sideLabel(hearts, 20, Theme.Heading, "Strawberry", "Hearts")
 		sideLabel("Met " .. (e.met or 0) .. "×  ·  Served " .. (e.served or 0), 13, Theme.Bold, "InkSoft", "Counts")
-		local nxt = Journal.nextReward(JournalConfig, { Furniture = Furniture, Recipes = Recipes }, c, lvl)
+		local nxt = Journal.nextReward(JournalConfig, { Furniture = Furniture, Recipes = Recipes, Cups = Cups }, c, lvl)
 		local got = {}
 		if state.titles and c.title and state.titles[c.title] then
 			table.insert(got, "🏷 " .. c.title)
@@ -601,6 +646,8 @@ function Menus.cozyLines(cozy: any): (string, string, string)
 		hint = string.format("💡 Next: %d more %s piece%s for a matching set (+%d)", h.need or 1, th and th.name or h.id, if (h.need or 1) == 1 then "" else "s", h.points)
 	elseif h.kind == "theme" then
 		hint = string.format("💡 Next: try a shop theme in Themes (+%d)", h.points)
+	elseif h.kind == "cup" then
+		hint = string.format("💡 Next: pick a cup design in Cups (+%d)", h.points)
 	else
 		hint = "💡 Every kind of piece is here! A second copy of a piece still adds points."
 	end
@@ -755,6 +802,117 @@ local function renderFinishes(state: any)
 		{ LayoutOrder = 999, TextXAlignment = Enum.TextXAlignment.Center }).Parent = body
 end
 
+-- 0.7.2 cup designs: a little drawn cup with the sleeve colour and pattern.
+local PATTERN_TEXT = { dots = "•  •  •", stars = "✦  ✦", hearts = "♥  ♥", band = "", stripes = "" }
+local function cupSwatch(parent: Instance, d: any)
+	local cup = Instance.new("Frame")
+	cup.Name = "Swatch"
+	cup.Size = UDim2.fromOffset(44, 58)
+	cup.Position = UDim2.fromOffset(10, 10)
+	cup.BackgroundColor3 = Theme.C("CreamLight")
+	Theme.corner(cup, 8)
+	Theme.stroke(cup, Theme.C("BrownSugar"), 2)
+	cup.Parent = parent
+	local lid = Instance.new("Frame")
+	lid.Size = UDim2.new(1, 6, 0, 6)
+	lid.Position = UDim2.fromOffset(-3, -4)
+	lid.BackgroundColor3 = Theme.C("Strawberry")
+	Theme.corner(lid, 3)
+	lid.Parent = cup
+	if d.sleeve then
+		local band = Instance.new("Frame")
+		band.Name = "Sleeve"
+		band.Size = UDim2.new(1, 0, 0, 22)
+		band.Position = UDim2.fromOffset(0, 20)
+		band.BorderSizePixel = 0
+		band.BackgroundColor3 = Theme.C(d.sleeve)
+		band.Parent = cup
+		local accent = Theme.C(d.accent or "#FFFFFF")
+		if d.pattern == "band" or d.pattern == "stripes" then
+			for i, y in (if d.pattern == "band" then { 8 } else { 3, 15 }) do
+				local r = Instance.new("Frame")
+				r.Name = "Ring" .. i
+				r.BorderSizePixel = 0
+				r.Size = UDim2.new(1, 0, 0, if d.pattern == "band" then 6 else 4)
+				r.Position = UDim2.fromOffset(0, y)
+				r.BackgroundColor3 = accent
+				r.Parent = band
+			end
+		else
+			Theme.label(PATTERN_TEXT[d.pattern or ""] or "", 12, Theme.Heading, accent, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center }).Parent = band
+		end
+	end
+	return cup
+end
+
+local CUP_ERRORS = { owned = "You already have that cup!", gift_only = "That cup is a gift from a Best Friend in your Journal.", locked = "Reach a higher level first!",
+	not_enough_coins = "Not enough coins yet. Serve a few more drinks!", not_owned = "Get that cup first!" }
+
+local function renderCups(state: any)
+	local cups = state.cups or { owned = { plain = true }, equipped = "plain" }
+	local info = card(56, 3)
+	Theme.label("🥤 Every drink you make wears your cup design: in your hand, in previews and when guests carry it away.", 14, Theme.Body, Theme.C("Ink"),
+		{ Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), TextWrapped = true }).Parent = info
+	local grid = Instance.new("Frame")
+	grid.Name = "CupGrid"
+	grid.BackgroundTransparency = 1
+	grid.Size = UDim2.new(1, -16, 0, 0)
+	grid.AutomaticSize = Enum.AutomaticSize.Y
+	grid.LayoutOrder = 4
+	local gl = Instance.new("UIGridLayout")
+	gl.CellSize = UDim2.fromOffset(176, 132)
+	gl.CellPadding = UDim2.fromOffset(8, 8)
+	gl.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	gl.SortOrder = Enum.SortOrder.LayoutOrder
+	gl.Parent = grid
+	grid.Parent = body
+	local nameOf = {}
+	for _, c in Customers do nameOf[c.id] = c.name end
+	for i, d in Cups.Designs do
+		local owned = cups.owned[d.id] == true
+		local c = Theme.panel({ Name = "Cup_" .. d.id, BackgroundColor3 = Theme.C(if cups.equipped == d.id then "CreamLight" else "Cream"), LayoutOrder = i })
+		c.Parent = grid
+		if cups.equipped == d.id then
+			Theme.stroke(c, Theme.C("Matcha"), 3)
+		end
+		cupSwatch(c, d)
+		Theme.label(d.name, 15, Theme.Heading, Theme.C("Ink"), { Position = UDim2.fromOffset(62, 8), Size = UDim2.new(1, -68, 0, 40), TextWrapped = true }).Parent = c
+		local status
+		if cups.equipped == d.id then
+			status = "✓ Using"
+		elseif owned then
+			status = "Owned"
+		elseif d.from then
+			status = "💌 Best Friends with " .. (nameOf[d.from] or "a guest")
+		elseif (d.level or 1) > state.level then
+			status = "🔒 Lv " .. (d.level or 1)
+		else
+			status = d.price .. " 🪙"
+		end
+		Theme.label(status, 12, Theme.Bold, Theme.C(if d.from and not owned then "Taro" else "BrownSugar"), { Name = "Status", Position = UDim2.fromOffset(62, 48), Size = UDim2.new(1, -68, 0, 30), TextWrapped = true }).Parent = c
+		local action, label, color = nil, nil, "Cream"
+		if owned and cups.equipped ~= d.id then
+			action, label, color = "cup", "Use", "Matcha"
+		elseif not owned and not d.from and (d.level or 1) <= state.level then
+			action, label, color = "cupbuy", "Buy · " .. d.price .. " 🪙", if state.coins >= (d.price or 0) then "Taro" else "Stone"
+		end
+		if action then
+			local b = Theme.button(label, color, function()
+				local ok, err = Store.decor(action, d.id)
+				if ok then
+					AudioController.play(if action == "cupbuy" then "upgrade" else "furniture_place")
+					toastFn(if action == "cupbuy" then "🥤 New cup design: " .. d.name .. "!" else "🥤 Now using " .. d.name .. ".", "Matcha")
+				else
+					AudioController.play("gentle_oops")
+					toastFn(CUP_ERRORS[err or ""] or "Couldn't do that right now.", "Strawberry")
+				end
+			end, { Name = if action == "cup" then "Use" else "Buy", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.fromOffset(150, 40) })
+			b.TextSize = 15
+			b.Parent = c
+		end
+	end
+end
+
 local function renderName(state: any)
 	local plotName = ""
 	local world = workspace:FindFirstChild("BobaWorld")
@@ -822,12 +980,12 @@ local function renderDecorate(state: any)
 	titleLabel.Text = "🎨 Decorate"
 	local tabs = chipRow(1, 50)
 	tabs.Name = "DecorTabs"
-	for i, t in { { "furniture", "🛋 Furniture" }, { "themes", "🎨 Themes" }, { "finishes", "🖌 Paint" }, { "name", "🪧 Café name" } } do
+	for i, t in { { "furniture", "🛋 Furniture" }, { "themes", "🎨 Themes" }, { "finishes", "🖌 Paint" }, { "cups", "🥤 Cups" }, { "name", "🪧 Name" } } do
 		decorButton(t[2], if decorTab == t[1] then "Strawberry" else "Cream", function()
 			decorTab = t[1]
 			body.CanvasPosition = Vector2.zero
 			render()
-		end, 172, 46, i, tabs).Name = "Tab_" .. t[1]
+		end, 136, 46, i, tabs).Name = "Tab_" .. t[1]
 	end
 	if decorTab == "themes" then
 		renderThemes(state)
@@ -835,6 +993,8 @@ local function renderDecorate(state: any)
 		renderFinishes(state)
 	elseif decorTab == "name" then
 		renderName(state)
+	elseif decorTab == "cups" then
+		renderCups(state)
 	else
 		renderFurniture(state)
 	end

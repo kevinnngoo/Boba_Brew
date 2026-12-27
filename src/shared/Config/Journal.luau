@@ -8,7 +8,7 @@ return {
 		{ name = "New face", served = 0, icon = "👋" }, -- reached when you first meet them (portrait unlocks)
 		{ name = "Friendly", served = 3, icon = "🙂", coins = 25 },
 		{ name = "Regular", served = 8, icon = "💛", gift = true }, -- their personal gift (Config/Customers gift)
-		{ name = "Best friends", served = 20, icon = "💖", coins = 80, title = true, photo = true },
+		{ name = "Best friends", served = 20, icon = "💖", coins = 80, title = true, photo = true, cup = true }, -- cup: their cup design, if they have one (Config/Cups `from`)
 	},
 	-- Regulars order their favourites more often and leave a small loyalty tip on happy drinks.
 	Regular = { level = 3, favoriteWeight = 2, loyaltyTip = 2 },

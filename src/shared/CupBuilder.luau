@@ -102,7 +102,43 @@ function CupBuilder.lidColor(snapshot: any, recipeId: string?): Color3
 end
 
 -- opts: { recipeId: string? (for lid tint), anchored: boolean? (default true) }
-function CupBuilder.build(snapshot: any, opts: { recipeId: string?, anchored: boolean? }?): Model
+-- 0.7.2 cup design sleeve: a band around the middle of the cup plus a few pattern parts (≤ 9 parts).
+function CupBuilder.sleeve(model: Model, design: any, H: number)
+	if not design or not design.sleeve then
+		return
+	end
+	local h = H * 0.34
+	local y = H * 0.46
+	local d = RADIUS * 2 + 0.08
+	local band = cyl(model, "sleeve", design.id, h, d, y, Util.color(design.sleeve), 0)
+	band.Name = "Sleeve"
+	band.Material = Enum.Material.SmoothPlastic
+	local accent = Util.color(design.accent or "#FFFFFF")
+	local pat = design.pattern
+	if pat == "band" or pat == "stripes" then
+		local rings = if pat == "band" then { 0 } else { -h * 0.3, h * 0.3 }
+		for i, dy in rings do
+			cyl(model, "sleeve", design.id .. "_ring" .. i, if pat == "band" then h * 0.22 else h * 0.14, d + 0.03, y + dy, accent, 0)
+		end
+	else
+		local count = if pat == "hearts" then 4 else 6
+		local r = d / 2 + 0.02
+		for k = 1, count do
+			local a = k * (math.pi * 2 / count)
+			local dy = if k % 2 == 0 then h * 0.18 else -h * 0.18
+			local cf = CFrame.new(math.cos(a) * r, y + dy, math.sin(a) * r) * CFrame.Angles(0, -a, 0)
+			if pat == "stars" then
+				part(model, "sleeve", design.id .. "_p" .. k, { Size = Vector3.new(0.08, 0.28, 0.28), CFrame = cf * CFrame.Angles(math.rad(45), 0, 0), Color = accent })
+			elseif pat == "hearts" then
+				part(model, "sleeve", design.id .. "_p" .. k, { Shape = Enum.PartType.Ball, Size = Vector3.new(0.3, 0.3, 0.3), CFrame = cf, Color = accent })
+			else
+				part(model, "sleeve", design.id .. "_p" .. k, { Shape = Enum.PartType.Ball, Size = Vector3.new(0.22, 0.22, 0.22), CFrame = cf, Color = accent })
+			end
+		end
+	end
+end
+
+function CupBuilder.build(snapshot: any, opts: { recipeId: string?, anchored: boolean?, design: any? }?): Model
 	local o = opts or {}
 	local model = Instance.new("Model")
 	model.Name = "BobaCup"
@@ -227,6 +263,10 @@ function CupBuilder.build(snapshot: any, opts: { recipeId: string?, anchored: bo
 			Color = Util.color(Palette.Strawberry),
 		})
 		straw.Name = "Straw"
+	end
+
+	if snapshot.cup then
+		CupBuilder.sleeve(model, o.design, H)
 	end
 
 	if o.anchored == false then

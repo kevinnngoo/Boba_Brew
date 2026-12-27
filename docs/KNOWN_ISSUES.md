@@ -1,6 +1,11 @@
 # Known Issues & Limitations
 
 
+
+## 0.7.2 (dev)
+- Not Studio-tested (B80–B83). Sleeve sizes are set so the band sits 0.04 studs outside the cup wall; check
+  for z-fighting on real devices.
+- Bao (Junior Barista) makes drinks from the same menu, so a Focused menu also focuses Bao.
 ## 0.7.1 (dev)
 - Nothing new is Studio-tested (B75–B79).
 - The economy sim doesn't model decorating spend or the cozy tip (+1 to +5 coins on good drinks). The bot

@@ -24,6 +24,8 @@ function DataSchema.defaults(): { [string]: any }
 		-- 0.6.0 café decorating. A starter fern + chair so the first try costs nothing.
 		furniture = { owned = { potted_fern = 1, chair_oak = 1 }, placed = {} }, -- placed = { {id,x,z,r} }
 		finish = { floor = "theme", wall = "theme", accent = "theme", roof = "theme", apron = "none" },
+		cups = { owned = { plain = true }, equipped = "plain" }, -- 0.7.2 cup designs
+		menu = { off = {} }, -- 0.7.2 drinks the player took off their menu (new drinks start ON)
 		cafeName = "", -- raw text; re-filtered by Roblox TextService every time it is shown
 		employees = {}, -- 0.7.0 staff: [employeeId] = true (hired once, no wages)
 		journal = {}, -- 0.7.0 [customerId] = { met, served, level } (Logic/Journal)
@@ -126,6 +128,24 @@ function DataSchema.sanitize(data: { [string]: any })
 		end
 		data[key] = clean
 	end
+	-- 0.7.2 cups + menu: string sets only. The server checks ids against config when it uses them.
+	local function stringSet(t: any): { [string]: boolean }
+		local clean = {}
+		if typeof(t) == "table" then
+			for k, v in t do
+				if typeof(k) == "string" and #k <= 40 and v == true then
+					clean[k] = true
+				end
+			end
+		end
+		return clean
+	end
+	local cups = if typeof(data.cups) == "table" then data.cups else {}
+	local owned = stringSet(cups.owned)
+	owned.plain = true
+	local equipped = if typeof(cups.equipped) == "string" and owned[cups.equipped] then cups.equipped else "plain"
+	data.cups = { owned = owned, equipped = equipped }
+	data.menu = { off = stringSet(if typeof(data.menu) == "table" then data.menu.off else nil) }
 	for _, s in { "music", "sfx", "ambience" } do
 		local val = data.settings[s]
 		data.settings[s] = if typeof(val) == "number" and val == val then math.clamp(val, 0, 1) else 0.7

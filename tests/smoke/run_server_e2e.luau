@@ -607,6 +607,62 @@ check("Cozy rating (0.7.1): decorating levels up the café, pays a tip, makes gu
 	assert(s ~= nil)
 end)
 
+check("menu choice + cup designs (0.7.2): through the real remotes", function()
+	local rawDecor = remotes:FindFirstChild("Decor").OnServerInvoke
+	local function Decor(...)
+		local ok, err = rawDecor(...)
+		if err == "slow_down" then
+			advance(4)
+			ok, err = rawDecor(...)
+		end
+		return ok, err
+	end
+	local data = S.PlayerDataService.get(ana)
+	local s = S.OrderService.getSession(ana)
+	advance(5)
+	-- Menu: take drinks off down to the minimum; the board and orders follow.
+	local list = s:availableRecipes()
+	assert(#list >= 4, "Ana knows " .. #list .. " drinks")
+	for i = 1, #list - 3 do
+		local ok, err = Shop(ana, "menuOff", list[i])
+		if err == "slow_down" then advance(4); ok, err = Shop(ana, "menuOff", list[i]) end
+		assert(ok, tostring(err))
+	end
+	advance(4)
+	assert(select(2, Shop(ana, "menuOff", list[#list])) == "min", "minimum enforced")
+	assert(lastState.menu.info.size == 3 and lastState.menu.off[list[1]] == true, "state carries the menu")
+	assert(lastState.menu.info.focused == true, "3 of " .. #list .. " = Focused")
+	for _ = 1, 30 do
+		local o = s:newOrder(math.random, { list[1], list[1] })
+		assert(not data.menu.off[o.recipeId], "ordered an off-menu drink " .. o.recipeId)
+	end
+	s:clearOrder()
+	assert(select(2, Shop(ana, "menuOff", "not_a_drink")) == "unknown")
+	advance(4)
+	assert(Shop(ana, "menuOn", list[1]))
+	assert(not data.menu.off[list[1]])
+	-- Cups: gift-only and locked cups refused, buying equips, the held cup wears the sleeve.
+	advance(2)
+	data.coins += 1000
+	assert(select(2, Decor(ana, "cupbuy", "royal_gold")) == "gift_only")
+	assert(select(2, Decor(ana, "cup", "taro_stars")) == "not_owned")
+	assert(select(2, Decor(ana, "cupbuy", "nope")) == "bad_request")
+	local before = data.coins
+	assert(Decor(ana, "cupbuy", "kraft"))
+	assert(data.coins == before - 60 and data.cups.owned.kraft and data.cups.equipped == "kraft")
+	assert(lastState.cups.equipped == "kraft", "state carries cups")
+	assert(select(2, Decor(ana, "cupbuy", "kraft")) == "owned")
+	advance(2)
+	assert(S.OrderService.cupDesign(ana).id == "kraft")
+	local CupBuilder = require("src/shared/CupBuilder")
+	local cup = CupBuilder.build({ cup = "cup_regular", addins = {}, toppings = {} }, { design = S.OrderService.cupDesign(ana) })
+	local sleeveParts = 0
+	for _, d in cup:GetDescendants() do if d:GetAttribute("Kind") == "sleeve" then sleeveParts += 1 end end
+	assert(sleeveParts >= 2 and sleeveParts <= 9, "sleeve parts " .. sleeveParts)
+	assert(Decor(ana, "cup", "plain"))
+	assert(data.cups.equipped == "plain" and S.OrderService.cupDesign(ana).id == "plain")
+end)
+
 check("plaza: leaderboard lists this server's baristas by drinks served", function()
 	S.PlazaService.refresh()
 	local text = S.WorldService.leaderboardRows.Text

@@ -44,6 +44,7 @@ function T.deps()
 		Economy = require("src/shared/Config/Economy"),
 		Themes = require("src/shared/Config/Themes"),
 		Employees = require("src/shared/Config/Employees"),
+		Menu = require("src/shared/Config/Menu"),
 	}
 end
 
