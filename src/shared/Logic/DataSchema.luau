@@ -23,7 +23,7 @@ function DataSchema.defaults(): { [string]: any }
 		special = { day = -1, id = "" }, -- today's daily special (picked once per UTC day)
 		-- 0.6.0 café decorating. A starter fern + chair so the first try costs nothing.
 		furniture = { owned = { potted_fern = 1, chair_oak = 1 }, placed = {} }, -- placed = { {id,x,z,r} }
-		finish = { floor = "theme", wall = "theme", apron = "none" },
+		finish = { floor = "theme", wall = "theme", accent = "theme", roof = "theme", apron = "none" },
 		cafeName = "", -- raw text; re-filtered by Roblox TextService every time it is shown
 		employees = {}, -- 0.7.0 staff: [employeeId] = true (hired once, no wages)
 		journal = {}, -- 0.7.0 [customerId] = { met, served, level } (Logic/Journal)

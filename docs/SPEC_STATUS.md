@@ -1,7 +1,7 @@
 # Spec status: Boba Barista Simulator
 
 Status of every section of the "Boba Barista Simulator: Complete Roblox Game Development Specification"
-(received 2026-12-20) and the v0.6.0 brief against this repository. Last updated for **0.7.0-rc1**. It is updated with each milestone.
+(received 2026-12-20) and the v0.6.0 brief against this repository. Last updated for **0.7.1 (dev)**. It is updated with each milestone.
 
 **Decision: evolve, don't restart.** The spec describes the game this repo already builds (Boba Brew
 Simulator), at a larger scope. Restarting would throw away a working, tested vertical slice, and the spec
@@ -32,7 +32,7 @@ Everything since (0.4.2, 0.5.0, 0.6.0) is verified only by the headless suite (`
 | 10 | Café tiers | 🟡 | Tier 1 Stand, Tier 2 Neighborhood Shop, **Tier 3 Boba Café** (third queue slot, pickup window). Tiers 4–5 not built. |
 | 11 | Equipment | 🟡 | 6 upgrades (tip jar, kettle, shaker, stools, lights, flower boxes). Kettle and shaker widen the minigame zones. No visual equipment transformations, ice machine, refrigerator or terminal. |
 | 12 | Employees | ✅ 🧪 | Cashier, Server and Junior Barista: no wages, furniture-proof lanes, watchdog, anti-AFK rule. Mastery is designed only ([EMPLOYEES.md](EMPLOYEES.md)). |
-| 13 | Customization | ✅ 🧪 | **0.6.0:** 34 furniture pieces (6 themes × 8 categories, freely mixed), grid placement with turn/move/store and a green/red preview, server-validated against zones, seats, doors and customer walk lines; storage; 40 per café; floor and wall finishes; apron colours; **café name filtered by Roblox TextService**; all saved. 8 shop themes as before. Cup designs not built (0.7). |
+| 13 | Customization | ✅ 🧪 | **0.6.0:** 34 furniture pieces (6 themes × 8 categories, freely mixed), grid placement with turn/move/store and a green/red preview, server-validated against zones, seats, doors and customer walk lines; storage; 40 per café; floor and wall finishes; apron colours; **café name filtered by Roblox TextService**; all saved. 8 shop themes as before. **0.7.1: Cozy rating (tips + patience from decor variety, sets, paint), outside paint (awning/trim, roof), Coziest Cafés board, guest remarks.** Cup designs not built. |
 | 14 | Reputation | 🟡 | Reputation goes up on perfect drinks and is shown on the HUD, but it unlocks nothing yet and gives no improvement suggestions. |
 | 15 | Mastery and progression | 🟡 | Barista level (15 levels). **Per-recipe mastery** (Bronze 5 / Silver 15 / Gold 40 serves: one-time coins plus a +5/10/15% bonus on that drink) and **collections** (one title per book section) are new in 0.5.0. No café level separate from tiers, and no prestige (by design until the core loop is proven). |
 | 16 | Active play | 🟡 | **Daily special** (+50% coins and XP, ordered more often, starred on the chalkboard) and **perfect streak** (3+ perfect cups in a row: +10% per cup, up to +50%) are new in 0.5.0. **Rush hour (0.7.0-rc1)** on a modular event framework. Signature orders, catering, deliveries and the barista challenge are not built (designed as disabled events). |

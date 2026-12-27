@@ -17,6 +17,9 @@ echo "== Server end-to-end (real services, mocked Roblox, virtual time)"
 "$RUNNER" tests/smoke/run_server_e2e.luau
 echo "== HUD layout across device sizes"
 "$RUNNER" tests/smoke/run_layout.luau | grep -v '^      '
+echo "== Bot playtest (4 bots x 90 virtual minutes, real server code on the mock)"
+"$RUNNER" tools/bot_playtest.luau > docs/bot_playtest_output.txt || { cat docs/bot_playtest_output.txt; exit 1; }
+tail -n 3 docs/bot_playtest_output.txt
 echo "== Economy simulation"
 "$RUNNER" tools/economy_sim.luau > docs/economy_sim_output.txt
 tail -n 30 docs/economy_sim_output.txt

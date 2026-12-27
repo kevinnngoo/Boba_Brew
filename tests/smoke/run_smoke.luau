@@ -627,7 +627,8 @@ check("Decorate: tabs, furniture grid by category, place flow with green/red gho
 	st.level = 3
 	st.coins = 200
 	st.furniture = { owned = { potted_fern = 1, chair_oak = 1 }, placed = {} }
-	st.finish = { floor = "theme", wall = "sage", apron = "none" }
+	st.finish = { floor = "theme", wall = "sage", accent = "theme", roof = "theme", apron = "none" }
+	st.cozy = require("src/shared/Logic/Cozy").compute(require("src/shared/Config/Cozy"), require("src/shared/Config/Furniture"), { { id = "potted_fern" } }, st.finish, nil, "classic")
 	Store._apply(st)
 	Mock.runFor(0.1)
 	Menus.open("themes")
@@ -638,6 +639,22 @@ check("Decorate: tabs, furniture grid by category, place flow with green/red gho
 	end
 	assert(find("DecorTabs") and find("Tab_furniture") and find("Tab_name"), "four decorate tabs")
 	assert(find("table_round_oak") and find("picnic_table"), "tables category lists tables")
+	-- 0.7.1 Cozy card: rating, perks and a next-step hint
+	local cozyCard = find("CozyCard")
+	assert(cozyCard and cozyCard.Title.Text:find("Cozy rating", 1, true), "cozy card")
+	assert(cozyCard.Hint.Text:find("Next", 1, true), "cozy hint: " .. cozyCard.Hint.Text)
+	local t, perks, hint = Menus.cozyLines({ score = 47, level = 3, name = "Charming", icon = "🌷", tip = 3, patience = 4.5, nextAt = 70,
+		hint = { kind = "set", id = "sakura", points = 8, need = 1 } })
+	assert(t:find("Charming ★★★☆☆", 1, true) and perks:find("+3 🪙", 1, true) and perks:find("+4.5s", 1, true) and hint:find("1 more Sakura", 1, true), t .. perks .. hint)
+	for _, h in { { kind = "finish", id = "accent", points = 2 }, { kind = "theme", points = 3 }, { kind = "more", points = 0 }, { kind = "category", id = "plants", points = 6 } } do
+		local _, _, line = Menus.cozyLines({ score = 0, level = 0, name = "Plain", icon = "🪵", tip = 0, patience = 0, nextAt = 10, hint = h })
+		assert(line:find("💡", 1, true) and not line:find("nil"), line)
+	end
+	local HUDc = require("src/client/Controllers/HUD")
+	assert(HUDc.goalFor({ shopTier = 1, level = 3, upgrades = {} }).id == "expand", "expansion becomes the goal once unlocked")
+	assert(HUDc.goalFor({ shopTier = 1, level = 1, upgrades = {} }).id == "tip_jar", "cheapest upgrade before that")
+	assert(HUDc.goalFor({ shopTier = 3, level = 9, upgrades = {} }).id ~= "expand", "fully expanded: back to upgrades")
+	assert(HUDc.cozyMessage({ up = true, icon = "☕", name = "Cozy", tip = 1, patience = 1.5 }):find("tip +1", 1, true))
 	assert(find("potted_fern") == nil, "other categories hidden")
 	-- switch category to plants: the starter fern has a Place button
 	for _, d in menu:GetDescendants() do
@@ -683,6 +700,7 @@ check("Decorate: tabs, furniture grid by category, place flow with green/red gho
 	-- finishes tab and name tab
 	Menus.decorTab("finishes")
 	assert(find("floor") and find("wall") and find("apron") and find("pink_tile") and find("sage"), "finish swatches")
+	assert(find("accent") and find("roof") and find("berry") and find("rose"), "outside paint swatches (0.7.1)")
 	find("pink_tile").Activated:Fire()
 	assert(sent[3][1] == "finish" and sent[3][2] == "floor" and sent[3][3] == "pink_tile")
 	Menus.decorTab("name")

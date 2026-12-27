@@ -25,7 +25,7 @@ local plots = WorldService.all()
 -- Shop 1: upgraded (Tier 2, strawberry theme, lights + flowers). Shop 2: classic starter. Others: a mix.
 WorldService.applyCosmetics(plots[1], { fairy_lights = true, flower_boxes = true }, 2, "strawberry_cafe")
 WorldService.applyCosmetics(plots[3], { fairy_lights = true }, 1, "matcha_garden")
-WorldService.applyCosmetics(plots[4], {}, 1, "taro_dream")
+WorldService.applyCosmetics(plots[4], {}, 1, "taro_dream", { floor = "theme", wall = "theme", accent = "sunny", roof = "slate" }) -- 0.7.1 outside paint
 WorldService.applyCosmetics(plots[5], { flower_boxes = true }, 2, "ocean_breeze")
 local p1 = plots[1]
 -- Shop 1 is owned by a sample player, with a few learned recipes on its menu board.
@@ -92,7 +92,7 @@ end
 -- 0.7.0 plaza boards with sample text (in game: PlazaService / each player's client fill them in).
 do
 	local PlazaService = require("src/server/Services/PlazaService")
-	WorldService.leaderboardRows.Text = PlazaService.rows({ { name = "Mochi", served = 142 }, { name = "Kiwi", served = 97 }, { name = "Bun", served = 63 }, { name = "Pip", served = 21 } })
+	WorldService.leaderboardRows.Text = PlazaService.rows({ { name = "Mochi", served = 142, cozy = 52, cozyName = "🌷 Charming" }, { name = "Kiwi", served = 97, cozy = 74, cozyName = "☁️ Dreamy" }, { name = "Bun", served = 63, cozy = 30, cozyName = "🧸 Snug" }, { name = "Pip", served = 21 } })
 	for _, d in workspace:GetDescendants() do
 		if d.Name == "Body" and d.Parent and d.Parent.Name == "Specials" then
 			d.Text = "⭐ Today's Special\nMatcha Latte\n+coins & XP at your café today!"

@@ -1,5 +1,13 @@
 # Known Issues & Limitations
 
+
+## 0.7.1 (dev)
+- Nothing new is Studio-tested (B75–B79).
+- The economy sim doesn't model decorating spend or the cozy tip (+1 to +5 coins on good drinks). The bot
+  playtest reached Snug/Charming (+2/+3) in 90 minutes with casual decorating, which keeps the effect small.
+- The Coziest Cafés list ranks by points; ties go alphabetically.
+- The second awning stripe keeps the theme's light colour (only the accent stripe is repainted), by design so the
+  stripes stay visible.
 ## 0.7.0-rc1
 - **No part of 0.7.0 has run in Roblox Studio.** That includes staff, the journal, rush hour, the 8 plots and
   the plaza. There is no Studio, Studio MCP server or attached computer in the build environment. Use

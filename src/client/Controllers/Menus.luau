@@ -21,6 +21,7 @@ local DecorMode = require(script.Parent.DecorMode)
 local Customers = require(Shared.Config.Customers)
 local JournalConfig = require(Shared.Config.Journal)
 local Journal = require(Shared.Logic.Journal)
+local CozyConfig = require(Shared.Config.Cozy)
 
 local Menus = {}
 local root: Frame
@@ -570,8 +571,75 @@ local function startDecor(itemId: string?)
 	end)
 end
 
+local FINISH_LABELS = { floor = "🟫 Floor", wall = "🧱 Walls", accent = "🎀 Awning & trim (outside)", roof = "🏠 Roof (outside)", apron = "👕 Barista apron" }
+
+-- 0.7.1 Cozy card text: (title, perks, hint). Exposed for tests.
+function Menus.cozyLines(cozy: any): (string, string, string)
+	local stars = string.rep("★", cozy.level) .. string.rep("☆", #CozyConfig.Levels - 1 - cozy.level)
+	local title = string.format("%s Cozy rating: %s %s", cozy.icon, cozy.name, stars)
+	local perks = if cozy.level > 0
+		then string.format("%d pts · guests tip +%d 🪙 on good drinks and wait +%gs", cozy.score, cozy.tip, cozy.patience)
+		else string.format("%d pts · decorate to earn bigger tips and more patient guests", cozy.score)
+	if cozy.nextAt then
+		perks ..= string.format(" · next level at %d", cozy.nextAt)
+	end
+	local h = cozy.hint or {}
+	local hint
+	if h.kind == "category" then
+		local cat = nil
+		for _, c in Furniture.Categories do
+			if c.id == h.id then cat = c end
+		end
+		hint = string.format("💡 Next: add something from %s %s (+%d)", cat and cat.icon or "", cat and cat.name or h.id, h.points)
+	elseif h.kind == "finish" then
+		hint = string.format("💡 Next: pick your own %s in Paint (+%d)", (FINISH_LABELS[h.id] or h.id):gsub("^%S+ ", ""):gsub(" %(outside%)", ""), h.points)
+	elseif h.kind == "set" then
+		local th = nil
+		for _, t in Furniture.Themes do
+			if t.id == h.id then th = t end
+		end
+		hint = string.format("💡 Next: %d more %s piece%s for a matching set (+%d)", h.need or 1, th and th.name or h.id, if (h.need or 1) == 1 then "" else "s", h.points)
+	elseif h.kind == "theme" then
+		hint = string.format("💡 Next: try a shop theme in Themes (+%d)", h.points)
+	else
+		hint = "💡 Every kind of piece is here! A second copy of a piece still adds points."
+	end
+	return title, perks, hint
+end
+
+local function cozyCard(state: any, order: number)
+	local cozy = state.cozy
+	if not cozy then
+		return
+	end
+	local c = card(96, order)
+	c.Name = "CozyCard"
+	local title, perks, hint = Menus.cozyLines(cozy)
+	Theme.label(title, 19, Theme.Heading, Theme.C("Ink"), { Name = "Title", Position = UDim2.fromOffset(14, 4), Size = UDim2.new(1, -28, 0, 28) }).Parent = c
+	Theme.label(perks, 13, Theme.Body, Theme.C("InkSoft"), { Name = "Perks", Position = UDim2.fromOffset(14, 32), Size = UDim2.new(1, -28, 0, 30), TextWrapped = true }).Parent = c
+	Theme.label(hint, 14, Theme.Bold, Theme.C("BrownSugar"), { Name = "Hint", Position = UDim2.fromOffset(14, 64), Size = UDim2.new(1, -28, 0, 26), TextWrapped = true }).Parent = c
+	-- Progress bar towards the next level.
+	if cozy.nextAt then
+		local prevAt = CozyConfig.Levels[cozy.level + 1].at
+		local bar = Instance.new("Frame")
+		bar.BackgroundColor3 = Theme.C("CreamLight")
+		bar.AnchorPoint = Vector2.new(0, 1)
+		bar.Position = UDim2.new(0, 14, 1, -4)
+		bar.Size = UDim2.new(1, -28, 0, 5)
+		Theme.corner(bar, 3)
+		local fill = Instance.new("Frame")
+		fill.Name = "Fill"
+		fill.BackgroundColor3 = Theme.C("Matcha")
+		fill.Size = UDim2.fromScale(math.clamp((cozy.score - prevAt) / (cozy.nextAt - prevAt), 0, 1), 1)
+		Theme.corner(fill, 3)
+		fill.Parent = bar
+		bar.Parent = c
+	end
+end
+
 local function renderFurniture(state: any)
 	local fur = state.furniture or { owned = {}, placed = {} }
+	cozyCard(state, 3)
 	local cats = chipRow(2, 40)
 	for i, c in Furniture.Categories do
 		local on = c.id == furnitureCat
@@ -580,7 +648,7 @@ local function renderFurniture(state: any)
 			render()
 		end, 86, 38, i, cats)
 	end
-	local top = card(64, 3)
+	local top = card(64, 4)
 	Theme.label(string.format("🏡 %d / %d pieces placed", #fur.placed, Furniture.MaxPlaced), 18, Theme.Heading, Theme.C("Ink"),
 		{ Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -230, 1, 0) }).Parent = top
 	Theme.button("✋ Arrange café", "Matcha", function() startDecor(nil) end,
@@ -590,7 +658,7 @@ local function renderFurniture(state: any)
 	grid.BackgroundTransparency = 1
 	grid.Size = UDim2.new(1, -16, 0, 0)
 	grid.AutomaticSize = Enum.AutomaticSize.Y
-	grid.LayoutOrder = 4
+	grid.LayoutOrder = 5
 	local gl = Instance.new("UIGridLayout")
 	gl.CellSize = UDim2.fromOffset(176, 150)
 	gl.CellPadding = UDim2.fromOffset(8, 8)
@@ -650,8 +718,9 @@ end
 
 local function renderFinishes(state: any)
 	local finish = state.finish or {}
-	local labels = { floor = "🟫 Floor", wall = "🧱 Walls", apron = "👕 Barista apron" }
-	for i, kind in { "floor", "wall", "apron" } do
+	local labels = FINISH_LABELS
+	cozyCard(state, 1)
+	for i, kind in { "floor", "wall", "accent", "roof", "apron" } do
 		local c = card(120, 10 + i)
 		Theme.label(labels[kind], 20, Theme.Heading, Theme.C("Ink"), { Position = UDim2.fromOffset(14, 4), Size = UDim2.new(1, -20, 0, 30) }).Parent = c
 		local row = Instance.new("Frame")
@@ -682,7 +751,7 @@ local function renderFinishes(state: any)
 			b.Parent = row
 		end
 	end
-	Theme.label("Floors and walls go on top of your shop theme. Changing them is free.", 13, Theme.Body, Theme.C("InkSoft"),
+	Theme.label("Paint goes on top of your shop theme, and changing it is free. Outside colours are seen by every visitor.", 13, Theme.Body, Theme.C("InkSoft"),
 		{ LayoutOrder = 999, TextXAlignment = Enum.TextXAlignment.Center }).Parent = body
 end
 
@@ -753,7 +822,7 @@ local function renderDecorate(state: any)
 	titleLabel.Text = "🎨 Decorate"
 	local tabs = chipRow(1, 50)
 	tabs.Name = "DecorTabs"
-	for i, t in { { "furniture", "🛋 Furniture" }, { "themes", "🎨 Themes" }, { "finishes", "🧱 Floors & walls" }, { "name", "🪧 Café name" } } do
+	for i, t in { { "furniture", "🛋 Furniture" }, { "themes", "🎨 Themes" }, { "finishes", "🖌 Paint" }, { "name", "🪧 Café name" } } do
 		decorButton(t[2], if decorTab == t[1] then "Strawberry" else "Cream", function()
 			decorTab = t[1]
 			body.CanvasPosition = Vector2.zero

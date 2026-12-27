@@ -989,9 +989,10 @@ function WorldService.applyCosmetics(plot: Plot, upgrades: { [string]: boolean }
 	local theme = Themes.ById[themeId or Themes.Default] or Themes.ById[Themes.Default]
 	local colors = theme.colors :: any
 	local accentHex = colors.accent or plot.accent
-	-- Floor / wall finishes picked in Decorate override the theme for those roles only.
+	-- Floor / wall / outside finishes picked in Decorate override the theme for those roles only.
+	-- "accent" also repaints the second awning stripe a lighter tone so the stripes stay visible.
 	local over: { [string]: any } = {}
-	for _, kind in { "floor", "wall" } do
+	for _, kind in { "floor", "wall", "accent", "roof" } do
 		local opt = finish and Furniture.FinishById[kind][finish[kind] or "theme"]
 		if opt and opt.color then
 			over[kind] = opt
@@ -1006,7 +1007,7 @@ function WorldService.applyCosmetics(plot: Plot, upgrades: { [string]: boolean }
 				end
 				local o = over[role]
 				d.Color = C(if o then o.color else if role == "accent" then accentHex else colors[role])
-				d.Material = if o then FurnitureBuilder.Materials[o.material] else (Enum.Material :: any)[d:GetAttribute("BaseMaterial")]
+				d.Material = if o and o.material then FurnitureBuilder.Materials[o.material] else (Enum.Material :: any)[d:GetAttribute("BaseMaterial")]
 			end
 		end
 	end

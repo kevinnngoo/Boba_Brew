@@ -41,6 +41,7 @@ export type RewardMods = {
 	streak: number?, -- perfect streak INCLUDING this serve
 	special: boolean?, -- this recipe is today's daily special
 	staffTip: number?, -- extra tip on 2+ star drinks from hired staff
+	cozyTip: number?, -- extra tip on 2+ star drinks from the café's Cozy rating
 	eventBonus: number?, -- extra share of base coins during an event (rush hour)
 	guestBonus: number?, -- extra share of base coins for this guest (VIP)
 	guestTip: number?, -- loyalty tip from a Regular on 2+ star drinks
@@ -95,7 +96,7 @@ function EconomyLogic.drinkReward(Economy: any, recipe: any, stars: number, larg
 		tip = EconomyLogic.upgradeEffect(Economy, "tip_jar", "tip") or 0
 	end
 	if stars >= 2 then
-		tip += (m.staffTip or 0) + (m.guestTip or 0) -- Cashier + a Regular's loyalty tip
+		tip += (m.staffTip or 0) + (m.guestTip or 0) + (m.cozyTip or 0) -- Cashier + a Regular's loyalty tip + Cozy rating
 	end
 	local event = math.floor(base * (m.eventBonus or 0) + 0.5)
 	local guest = math.floor(base * (m.guestBonus or 0) + 0.5)

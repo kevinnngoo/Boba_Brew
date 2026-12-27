@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.7.1 (dev) — Café Style
+Decorating now matters for the business, not just the look. **Not playtested in Studio** (still no Studio in
+this build environment); results are from the headless suite and the new bot playtest.
+
+- **Cozy rating** for every café (Plain → Cozy → Snug → Charming → Dreamy → Legendary):
+  - Points come from furniture, with **variety** counting most: each kind of piece (tables, seats, plants,
+    lights, rugs, shelves, signs, decor) and a matching theme set of 4 or 7 *different* pieces.
+  - Your own paint and a shop theme count too.
+  - Copies past a small limit add nothing (4 for seats, 2 for everything else), so piling up 40 stools
+    doesn't work.
+  - Each level adds +1 coin tip on every 2–3 star drink, and guests wait 1.5 s longer.
+  - The Decorate menu shows the rating, perks, a progress bar and one "💡 Next" suggestion, such as "add a 🏮 light
+    (+6)" or "1 more Sakura piece for a matching set (+8)".
+  - A toast and confetti mark each new level.
+  - Seated guests sometimes comment on what they like ("So many lovely plants!", "Everything matches so
+    nicely!"). A bare café gets a gentle nudge.
+- **Outside paint:** awning & trim colour (6 options) and roof (6 colours/materials), next to floor, walls and
+  apron in the renamed **🖌 Paint** tab. Every visitor sees them. Free to change.
+- **Plaza board:** a second list, **🛋 Coziest Cafés**, so decorators get on the board as well as fast
+  baristas (top 3 of each).
+- **Goal bar fix:** once the next shop expansion is unlocked, the Upgrades goal bar points at it instead of the
+  cheapest upgrade. The new bot playtest showed that a player who always buys the cheapest thing never
+  expanded in 90 minutes. A bot following the goal bar now reaches Tier 3 at about 62 min.
+- **Bot playtest** (`tools/bot_playtest.luau`, part of `test.sh`): 4 bots play 90 virtual minutes through
+  the real server code and remotes. They brew, serve, buy, decorate and wander off. The run fails on any thread
+  error, stuck customers or staff, negative coins, Bao working while the owner is away, save-sanitize changes or
+  NPC leaks. Results go to `docs/bot_playtest_output.txt`. This is not a Studio playtest.
+- Test fix found by the bots: the bot's furniture placement now snaps 1×1 pieces to the grid the way the
+  client does.
+
 ## 0.7.0-rc1 — Friends playtest release candidate
 Completes 0.7.0 on top of 0.7.0-dev and keeps everything it had:
 - player saves

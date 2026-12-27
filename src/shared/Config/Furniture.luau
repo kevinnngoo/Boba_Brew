@@ -163,7 +163,7 @@ local list: { Item } = {
 			{ "c", 2.4, 0.3, 2.4, 0, 0.15, 0, CREAM } } },
 }
 
--- Floors, walls and apron colours: chosen on their own, on top of whatever shop theme is active.
+-- Floors, walls, outside paint and apron colours: chosen on their own, on top of whatever shop theme is active.
 local Finishes = {
 	floor = {
 		{ id = "theme", name = "Match theme" },
@@ -182,6 +182,25 @@ local Finishes = {
 		{ id = "lilac", name = "Lilac Mist", color = "#E7DFF3", material = "Plaster" },
 		{ id = "caramel", name = "Caramel Wood", color = "#C89B74", material = "Wood" },
 		{ id = "paper", name = "Shoji Paper", color = "#F1ECE2", material = "Fabric" },
+	},
+	-- 0.7.1: outside paint, seen by every visitor. "accent" = awning stripes, umbrellas, sign posts, trim.
+	accent = {
+		{ id = "theme", name = "Match theme" },
+		{ id = "berry", name = "Berry Pink", color = "#F08DA8" },
+		{ id = "matcha", name = "Matcha Green", color = "#8DB36A" },
+		{ id = "taro", name = "Taro Purple", color = "#A88BD8" },
+		{ id = "sky", name = "Sky Blue", color = "#8EC5E8" },
+		{ id = "sunny", name = "Sunny Mango", color = "#F2C14E" },
+		{ id = "caramel", name = "Caramel", color = "#C98A4B" },
+	},
+	roof = {
+		{ id = "theme", name = "Match theme" },
+		{ id = "cocoa", name = "Cocoa Wood", color = "#6B4A3A", material = "Wood" },
+		{ id = "rose", name = "Rose Tiles", color = "#C97B8E", material = "Slate" },
+		{ id = "sage", name = "Sage Tiles", color = "#7E9C6A", material = "Slate" },
+		{ id = "slate", name = "Blue Slate", color = "#6E7F95", material = "Slate" },
+		{ id = "lilac", name = "Lilac Tiles", color = "#9C86C9", material = "Slate" },
+		{ id = "cream", name = "Cream Thatch", color = "#E8D7B5", material = "Fabric" },
 	},
 	apron = {
 		{ id = "none", name = "No apron" },

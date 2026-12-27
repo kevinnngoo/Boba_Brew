@@ -15,6 +15,8 @@ local Customers = require(Shared.Config.Customers)
 local Furniture = require(Shared.Config.Furniture)
 local JournalConfig = require(Shared.Config.Journal)
 local Journal = require(Shared.Logic.Journal)
+local CozyConfig = require(Shared.Config.Cozy)
+local CozyLogic = require(Shared.Logic.Cozy)
 local ShopSession = require(Shared.Logic.ShopSession)
 local DrinkLogic = require(Shared.Logic.DrinkLogic)
 local EconomyLogic = require(Shared.Logic.EconomyLogic)
@@ -68,6 +70,16 @@ local function specialFor(player: Player): string?
 	return s and s:dailySpecial(today())
 end
 
+-- 0.7.1 Cozy rating: recomputed from the saved furniture/finishes/theme on every state push (cheap).
+local function cozyFor(player: Player): any?
+	local data = PlayerDataService.get(player)
+	if not data then
+		return nil
+	end
+	return CozyLogic.compute(CozyConfig, Furniture, data.furniture and data.furniture.placed, data.finish, data.cosmetics.equipped.theme, Themes.Default)
+end
+OrderService.cozyFor = cozyFor
+
 local function pushState(player: Player)
 	local s = sessions[player]
 	local data = PlayerDataService.get(player)
@@ -76,6 +88,17 @@ local function pushState(player: Player)
 	end
 	local into, need = EconomyLogic.levelProgress(Economy, data.xp)
 	local order = s.order
+	local cozy = cozyFor(player)
+	if cozy and s.cozyLevel ~= nil and cozy.level ~= s.cozyLevel then
+		FxEvent:FireClient(player, "cozy", { level = cozy.level, up = cozy.level > s.cozyLevel, name = cozy.name, icon = cozy.icon, tip = cozy.tip, patience = cozy.patience })
+		if cozy.level > s.cozyLevel then
+			BobaAnalytics.event(player, "CozyLevel", cozy.level, { name = cozy.name })
+		end
+	end
+	if cozy and cozy.level ~= s.cozyLevel then
+		s.cozyLevel = cozy.level
+		CustomerService.configure(player, s:perk("patience") + cozy.patience, s:queueSize())
+	end
 	StateEvent:FireClient(player, {
 		coins = data.coins,
 		xp = data.xp,
@@ -105,6 +128,7 @@ local function pushState(player: Player)
 		collections = data.collections,
 		furniture = data.furniture,
 		finish = data.finish,
+		cozy = cozy,
 		employees = data.employees,
 		staffWork = data.staffWork,
 		journal = data.journal,
@@ -157,7 +181,8 @@ local function refreshMenu(player: Player)
 	s.boardSpecial = s:dailySpecial(today())
 	WorldService.setMenu(plot, s:availableRecipes(), s.boardSpecial)
 	WorldService.applyCosmetics(plot, s.data.upgrades, s.data.shopTier, s.data.cosmetics.equipped.theme, s.data.finish)
-	CustomerService.configure(player, s:perk("patience"), s:queueSize())
+	local cozy = cozyFor(player)
+	CustomerService.configure(player, s:perk("patience") + (cozy and cozy.patience or 0), s:queueSize())
 end
 
 local function spawnAtShop(player: Player, char: Model)
@@ -259,6 +284,7 @@ local function handleServe(player: Player): (boolean, string?)
 		eventBonus = em.coinBonus or 0,
 		guestBonus = gm.guestBonus,
 		guestTip = gm.guestTip,
+		cozyTip = (cozyFor(player) or { tip = 0 }).tip,
 	})
 	if not result.ok then
 		return false, result.err
@@ -533,6 +559,10 @@ function OrderService.Start()
 	table.insert(OrderService.guestHooks, function(player: Player, def: any, _byPlayer: boolean)
 		journalServe(player, def)
 	end)
+	CustomerService.remarkFor = function(player: Player): string?
+		local cozy = cozyFor(player)
+		return cozy and CozyLogic.remark(CozyConfig, cozy, math.random)
+	end
 	Net.func(Net.Functions.Act).OnServerInvoke = onAct
 	Net.func(Net.Functions.Shop).OnServerInvoke = onShop
 	Net.event(Net.Events.Settings).OnServerEvent:Connect(onSettings)

@@ -5,7 +5,8 @@ rebuilding the place file. No production experience or player data is involved.
 
 | Version | Where it lives |
 |---|---|
-| 0.7.0-rc1 | `main` and branch `release/v0.7.0-rc1` on GitHub (see RELEASE_MANIFEST.json for the commit) |
+| 0.7.1 (dev) | `main` (see RELEASE_MANIFEST.json for the commit) |
+| 0.7.0-rc1 | branch `release/v0.7.0-rc1` on GitHub (see RELEASE_MANIFEST.json for the commit) |
 | 0.7.0-dev | commit f9559d8 on `main` (staff + Tier 3 only) |
 | 0.6.0 (dev) | `main` and branch `release/v0.6.0-dev` (commit 9cb1578) on GitHub (kevinnngoo/Boba_Brew) |
 | 0.5.0 (dev) | branch `release/v0.5.0` (commit 3e39aaa). The `v0.5.0` tag exists locally only; the git proxy refused tag pushes. |
@@ -38,6 +39,14 @@ rojo build default.project.json -o BobaBaristaSimulator_rollback.rbxlx
 - **Journal:** the rewards are inside OrderService. To pause them, set the `Levels` coins/gift/title/photo
   fields in `Config/Journal.luau` to nil. Counting continues and nothing is lost.
 - **8 plots:** go back to the 6 entries in `PLOT_POS` (WorldService). Saves don't store plot ids.
+
+## If the 0.7.1 Cozy rating misbehaves
+- Set `TipPerLevel = 0` and `PatiencePerLevel = 0` in `src/shared/Config/Cozy.luau` to remove its effect.
+  The card still shows the rating.
+- Set `RemarkChance = 0` to silence guest remarks.
+- Outside paint: remove `accent` and `roof` from `Finishes` in `Config/Furniture.luau`. Saved choices are then
+  ignored, and the theme colours return.
+- 0.7.1 only adds `finish.accent` and `finish.roof` to saves. Older servers keep them untouched.
 
 ## Save data (0.7.0-rc1)
 rc1 only adds fields (`journal`, `hints`, `titles`, `photos`, `staffWork`, `stats.rushes`). An older server keeps

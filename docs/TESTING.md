@@ -45,6 +45,9 @@ Legend — **Automated** (runs code), **Static** (compile/syntax only), **Simula
 | 0.7.0-rc1 layout: 5-button menu row (Journal added) on 9 devices | Simulated | ✅ 836 checks, 0 problems |
 | 0.7.0-rc1 economy sim with journal + rush | Simulated | ✅ ran; see [ECONOMY_VALIDATION.md](ECONOMY_VALIDATION.md) |
 | 0.7.0-rc1 preview renders (17 views incl. plaza, boards, stage, seating) | Simulated (approximate) | ✅ reviewed (found and fixed: overlapping board titles; a lantern blocking plaza shots) |
+| 0.7.1 Cozy rating rules: points, variety, copy limits, sets need different pieces, paint/theme, levels and perks, hints, remarks, cozy tip on 2-3 stars only, old saves get outside finishes | Automated | ✅ 125/125 unit tests total |
+| 0.7.1 e2e: outside paint recolours accent parts and the roof; decorating levels up the Cozy rating with fx; tip and remarks wired; plaza lists Coziest Cafés. UI: Cozy card, hint texts, Paint tab with 5 rows, goal bar points at expansion | Simulated | ✅ e2e 23/23, smoke 28/28 |
+| 0.7.1 bot playtest: 4 bots × 90 virtual minutes (brew, serve, buy, decorate, wander) | Simulated | ✅ 0 errors, 0 anomalies; no instance leak (late growth = furniture + menu rows). See docs/bot_playtest_output.txt |
 | **0.7.0-rc1 Phase 1 Studio verification** | Studio | ❌ **Blocked** — no Studio, Studio MCP or attached computer in this environment. Nothing claimed. |
 | **30-minute fresh-session playtest** (brief, phase 11) | Studio | ❌ **Not run** — no Roblox Studio in this environment. See B52. |
 | Type checking (luau-analyze strict) | Static | ❌ Not run — tool unavailable in this environment |
@@ -127,5 +130,10 @@ The owner playtested 0.4.1 and sent screenshots. The fixes are in 0.4.2, but no 
 | B72 | rc1: performance, 8 players, rush + all staff + rain at night | Frame rate stable on phone emulation; note in PERFORMANCE.md | ☐ |
 | B73 | rc1: Output window during all of the above | No errors | ☐ |
 | B74 | rc1: kid tester (9–12) | Finds the Journal and understands Regulars without help | ☐ |
+| B75 | 0.7.1: Cozy card in Decorate | Rating, perks, progress bar and hint readable on a phone; updates right after placing | ☐ |
+| B76 | 0.7.1: Cozy level-up | Toast + confetti; guests occasionally comment on decor; bubble readable | ☐ |
+| B77 | 0.7.1: Outside paint | Awning, umbrellas, posts and roof change colour for you AND for a second player | ☐ |
+| B78 | 0.7.1: Coziest Cafés board | Second list fills in within 15 s of decorating | ☐ |
+| B79 | 0.7.1: goal bar | After reaching level 3 the Upgrades bar tracks the expansion cost | ☐ |
 | B52 | 0.6.0: **30-minute fresh session** (wipe save, play 30 min, note times) | First drink, first purchase, first furniture placed, first secret found; anything confusing or boring; any errors in Output | ☐ |
 | B25 | Time the first minute with a kid (9–12) who hasn't played | Note the second they first look confused; whether they find Skip; whether they read the coach line | ☐ |

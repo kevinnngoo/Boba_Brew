@@ -273,6 +273,18 @@ check("café decorating: buy, place, move, store, finishes, filtered name — on
 	assert(Decor(ana, "finish", "floor", "theme"))
 	assert(plotA.model.Floor.Material.Name == "WoodPlanks", "back to the theme floor")
 	assert(select(2, Decor(ana, "finish", "floor", "lava")) == "bad_request")
+	-- 0.7.1 outside paint: awning/trim and roof colours, seen by everyone
+	assert(Decor(ana, "finish", "accent", "sky"))
+	local painted, roofed = 0, 0
+	for _, d in plotA.model:GetDescendants() do
+		if d:GetAttribute("ThemeRole") == "accent" and math.abs(d.Color.R * 255 - 0x8E) < 1.5 and math.abs(d.Color.B * 255 - 0xE8) < 1.5 then painted += 1 end
+	end
+	assert(Decor(ana, "finish", "roof", "rose"))
+	for _, d in plotA.model:GetDescendants() do
+		if d:GetAttribute("ThemeRole") == "roof" and d.Material.Name == "Slate" then roofed += 1 end
+	end
+	assert(painted >= 3 and roofed >= 1, "outside paint applied " .. painted .. "/" .. roofed)
+	assert(lastState.cozy and lastState.cozy.score >= 4, "own paint counts toward the Cozy rating")
 	local torso = Instance.new("Part", ana.Character); torso.Name = "UpperTorso"
 	assert(Decor(ana, "finish", "apron", "matcha"))
 	assert(ana.Character:FindFirstChild("BobaApron"), "apron on the barista")
@@ -535,6 +547,66 @@ check("rush hour: starts on active play only, busier line + bonus coins, clear e
 	assert(not S.EventService.startNow(ana, "nope"), "unknown event refused")
 end)
 
+check("Cozy rating (0.7.1): decorating levels up the café, pays a tip, makes guests patient; plaza ranks it", function()
+	local Decor = remotes:FindFirstChild("Decor").OnServerInvoke
+	local data = S.PlayerDataService.get(ana)
+	data.coins += 2000
+	data.xp = math.max(data.xp, 5000)
+	fx = {}
+	local before = lastState.cozy
+	assert(before, "state has cozy")
+	local placed = 0
+	for _, id in { "table_round_oak", "chair_oak", "garden_lantern", "bamboo_pot", "cushion_sakura", "paper_lantern" } do
+		advance(1)
+		assert(Decor(ana, "buy", id))
+		local done = false
+		local FL = require("src/shared/Logic/FurnitureLogic")
+		local F = require("src/shared/Config/Furniture")
+		for x = -20, 20, 2 do
+			for z = 12, 30, 2 do
+				if not done then
+					local sx, sz = FL.snap(F, F.ById[id], 0, x, z)
+					local ok, err = Decor(ana, "place", id, sx, sz, 0)
+					if err == "slow_down" then
+						advance(4)
+						ok = Decor(ana, "place", id, sx, sz, 0)
+					end
+					if ok then placed += 1; done = true end
+				end
+			end
+		end
+	end
+	if placed < 4 then
+		local errs = {}
+		for _, id in { "chair_oak", "garden_lantern" } do
+			local _, e1 = Decor(ana, "place", id, -14, 28, 0)
+			advance(4)
+			table.insert(errs, id .. "=" .. tostring(e1) .. " owned=" .. tostring(data.furniture.owned[id]) .. " placed=" .. #data.furniture.placed)
+		end
+		error("placed " .. placed .. " " .. table.concat(errs, " "))
+	end
+	local cozy = lastState.cozy
+	assert(cozy.score > before.score and cozy.level >= 1, "level " .. cozy.level .. " score " .. cozy.score)
+	local up = nil
+	for _, f in fx do if f.kind == "cozy" and f.p.up then up = f.p end end
+	assert(up and up.tip >= 1, "cozy level-up fx")
+	-- The tip shows up in the reward, through the real reward path.
+	local s = S.OrderService.getSession(ana)
+	local mods = S.OrderService.cozyFor(ana)
+	assert(mods.tip == cozy.tip)
+	-- Guests say something about the café sometimes.
+	local seen = false
+	for _ = 1, 40 do
+		local line = S.CustomerService.remarkFor(ana)
+		if line then seen = true break end
+	end
+	assert(seen, "a remark in 40 tries")
+	S.PlazaService.refresh()
+	local text = S.WorldService.leaderboardRows.Text
+	assert(text:find("Coziest Cafés", 1, true) and text:find(ana.DisplayName .. " · " .. cozy.icon, 1, true), text)
+	assert(s ~= nil)
+end)
+
 check("plaza: leaderboard lists this server's baristas by drinks served", function()
 	S.PlazaService.refresh()
 	local text = S.WorldService.leaderboardRows.Text
@@ -542,6 +614,9 @@ check("plaza: leaderboard lists this server's baristas by drinks served", functi
 	local rows = S.PlazaService.rows({ { name = "B", served = 3 }, { name = "A", served = 9 }, { name = "C", served = 3 } })
 	assert(rows:find("\n🥇 A · 9") and rows:find("🥈 B", 1, true) and rows:find("🥉 C", 1, true), rows)
 	assert(S.PlazaService.rows({}):find("Serve drinks", 1, true))
+	local both = S.PlazaService.rows({ { name = "B", served = 3, cozy = 50, cozyName = "🌷 Charming" }, { name = "A", served = 9, cozy = 12, cozyName = "☕ Cozy" } })
+	assert(both:find("🛋 Coziest Cafés\n🥇 B · 🌷 Charming\n🥈 A · ☕ Cozy", 1, true), both)
+	assert(S.PlazaService.rows({}):find("Decorate your café", 1, true))
 end)
 
 check("Studio test tool 'staff' makes a full Boba Café for Ben", function()

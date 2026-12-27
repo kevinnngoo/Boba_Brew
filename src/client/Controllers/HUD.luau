@@ -555,9 +555,13 @@ function HUD.closeResult()
 end
 
 -- Goal bar on 🛠 Upgrades: progress toward the cheapest upgrade you can buy at your level.
-updateGoal = function(state: any)
-	if not upgradesButton or not upgradesFill then
-		return
+-- The goal bar on the Upgrades button: the cheapest upgrade, except that once the next shop
+-- expansion is unlocked it becomes the goal (0.7.1: bot playtests showed players who always buy the
+-- cheapest thing never expand). Upgrades can still be bought any time.
+function HUD.goalFor(state: any): any?
+	local nextTier = Economy.ShopTiers[(state.shopTier or 1) + 1]
+	if nextTier and state.level >= nextTier.unlockLevel then
+		return { id = "expand", cost = nextTier.cost }
 	end
 	local goal = nil
 	for _, u in Economy.Upgrades do
@@ -565,6 +569,14 @@ updateGoal = function(state: any)
 			goal = u
 		end
 	end
+	return goal
+end
+
+updateGoal = function(state: any)
+	if not upgradesButton or not upgradesFill then
+		return
+	end
+	local goal = HUD.goalFor(state)
 	local bar = upgradesFill.Parent :: GuiObject
 	bar.Visible = goal ~= nil
 	local badge = upgradesButton:FindFirstChild("Badge") :: GuiObject?
@@ -579,6 +591,14 @@ end
 
 HUD._resetWelcome = function() -- headless tests: replay the brand-new-player banner
 	welcomeDone = false
+end
+
+-- 0.7.1 Cozy rating changed (after placing / storing furniture or repainting).
+function HUD.cozyMessage(p: any): (string?, string?)
+	if p.up then
+		return string.format("%s Your café is now %s! Guests tip +%d 🪙 and wait +%gs longer.", p.icon, p.name, p.tip, p.patience), "Matcha"
+	end
+	return string.format("%s Cozy rating is now %s.", p.icon, p.name), "Cream"
 end
 
 -- Staff news. Seat tips come often, so they toast at most every 25s (coins still count every time).
@@ -701,6 +721,15 @@ local function onFx(kind: string, p: any)
 		else
 			AudioController.play("coins")
 			AudioController.eventMusic(nil)
+		end
+	elseif kind == "cozy" then
+		local msg, color = HUD.cozyMessage(p)
+		if msg then
+			HUD.toast(msg, color)
+			if p.up then
+				AudioController.play("mastery")
+				HUD.confetti(12)
+			end
 		end
 	elseif kind == "journal" then
 		local msg, color = HUD.journalMessage(p)

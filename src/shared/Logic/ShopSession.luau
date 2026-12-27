@@ -214,6 +214,7 @@ function ShopSession.serve(self: any, now: number?, special: string?, extra: { [
 		eventBonus = extra and extra.eventBonus,
 		guestBonus = extra and extra.guestBonus,
 		guestTip = extra and extra.guestTip,
+		cozyTip = extra and extra.cozyTip,
 	})
 	local before = self:level()
 	self.data.coins += reward.coins

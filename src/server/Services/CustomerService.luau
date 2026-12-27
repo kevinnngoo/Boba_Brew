@@ -20,6 +20,7 @@ local C = Util.color
 local CustomerService = {}
 -- Staff (EmployeeService) listens here. ordered(player, npc): a guest at the counter just ordered.
 -- sipDone(player, seatCF): a seated guest finished their drink and is about to leave.
+CustomerService.remarkFor = nil :: ((Player) -> string?)?
 CustomerService.listeners = { ordered = {}, sipDone = {} } :: { ordered: { (Player, any) -> () }, sipDone: { (Player, CFrame) -> () } }
 
 local FACES = {
@@ -681,6 +682,11 @@ local function enjoy(ctx: ShopCtx, npc: Npc, snapshot: any, recipeId: string?, s
 			end
 			task.wait(0.8)
 			npc.face.Text = if perfect then FACES.starry else FACES.happy
+		end
+		-- 0.7.1: sometimes a word about the café's decor (Cozy rating).
+		local remark = ctx.all[npc] and CustomerService.remarkFor and CustomerService.remarkFor(ctx.player)
+		if remark then
+			say(npc, remark, 3)
 		end
 		task.wait(rng:NextNumber(0.5, 1.5))
 		if ctx.all[npc] then
